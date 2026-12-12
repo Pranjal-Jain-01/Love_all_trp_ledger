@@ -1,5 +1,5 @@
 
-export const mockFundSources = [
+const mockFundSources = [
   {
     id: "FUND001",
     type: "CORPORATE_CSR",
@@ -19,3 +19,5 @@ export const mockFundSources = [
     allowedPurposes: ["EDUCATION", "HEALTH"]
   }
 ];
+
+module.exports = mockFundSources;
