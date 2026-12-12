@@ -1,6 +1,6 @@
 
-import { mockPartners } from "../data/mockPartners.js";
-import { mockFundSources } from "../data/mockFundSources.js";
+import { mockPartners } from "../models/mockPartners.models.js";
+import { mockFundSources } from "../models/mockFundSources.models.js";
 
 export function validateTransfer({
   sourceId,
