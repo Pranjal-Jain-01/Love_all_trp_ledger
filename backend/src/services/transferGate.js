@@ -1,4 +1,3 @@
-
 import { mockPartners } from "../models/mockPartners.models.js";
 import { mockFundSources } from "../models/mockFundSources.models.js";
 
