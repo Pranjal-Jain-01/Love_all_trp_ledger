@@ -1,6 +1,5 @@
-
-import express from "express";
-import { validateTransfer } from "../services/transferGate.js";
+const express = require("express");
+const { validateTransfer } = require("../services/transferGate.js");
 
 const router = express.Router();
 
@@ -67,4 +66,4 @@ router.post("/release", (req, res) => {
   });
 });
 
-export default router;
+module.exports = router;

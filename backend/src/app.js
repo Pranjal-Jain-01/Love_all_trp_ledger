@@ -1,6 +1,5 @@
-
-import express from "express";
-import transferRoutes from "./routes/transfers.js";
+const express = require('express'); 
+const transferRoutes = require("./routes/transfers.js");
 
 const app = express();
 
@@ -17,8 +16,7 @@ app.get("/api/health", (req, res) => {
 // Transfer routes
 app.use("/api/transfers", transferRoutes);
 
-const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`LoveAll server running on port ${PORT}`);
-});
+
+
+module.exports = app;
