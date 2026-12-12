@@ -1,5 +1,5 @@
-const JWT=require("jsonwebtoken");
-const {prisma}=require(".../prisma/schema.prisma");
+const jwt =require("jsonwebtoken");
+const prisma = require("../database/prisma");
 
 async function createUser(req, res){
         const {username, email, password } = req.body;
