@@ -1,5 +1,4 @@
-
-export const mockPartners = [
+ const mockPartners = [
   {
     id: "PARTNER001",
     name: "Hope Foundation",
@@ -37,3 +36,4 @@ export const mockPartners = [
     }
   }
 ];
+module.exports=mockPartners;
