@@ -1,3 +1,5 @@
+
+
  const mockPartners = [
   {
     id: "PARTNER001",
@@ -36,4 +38,5 @@
     }
   }
 ];
-module.exports=mockPartners;
+
+module.exports = mockPartners;

@@ -8,3 +8,53 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   @default("USER")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Contribution {
+  id            String   @id @default(uuid()) @db.Uuid
+  referenceCode String   @unique @map("reference_code")
+  source        String
+  purpose       String
+  totalAmount   Decimal  @map("total_amount") @db.Decimal(14, 2)
+  isSimulated   Boolean  @default(true) @map("is_simulated")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  allocations ContributionAllocation[]
+
+  @@map("contributions")
+}
+
+model FundPool {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @unique
+  description String?
+
+  allocations ContributionAllocation[]
+
+  @@map("fund_pools")
+}
+
+model ContributionAllocation {
+  id             String   @id @default(uuid()) @db.Uuid
+  contributionId String   @map("contribution_id") @db.Uuid
+  fundPoolId     String   @map("fund_pool_id") @db.Uuid
+  amount         Decimal  @db.Decimal(14, 2)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  contribution Contribution @relation(fields: [contributionId], references: [id])
+  fundPool     FundPool     @relation(fields: [fundPoolId], references: [id])
+
+  @@unique([contributionId, fundPoolId])
+  @@map("contribution_allocations")
+}
