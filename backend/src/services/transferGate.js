@@ -1,7 +1,7 @@
-import { mockPartners } from "../models/mockPartners.models.js";
-import { mockFundSources } from "../models/mockFundSources.models.js";
+const { mockPartners } = require("../models/mockPartners.models.js");
+const { mockFundSources } = require("../models/mockFundSources.models.js");
 
-export function validateTransfer({
+function validateTransfer({
   sourceId,
   purpose,
   destinationPartnerId
@@ -95,3 +95,5 @@ export function validateTransfer({
     reasons: ["All transfer validation checks passed."]
   };
 }
+
+module.exports = { validateTransfer };
