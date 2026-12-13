@@ -149,7 +149,7 @@ async function loginNgo(req, res) {
     }
 }
 
-async function logoutUser(req, res) {
+async function logoutUser(res) {
     try {
         res.clearCookie("token");
 
@@ -166,7 +166,7 @@ async function logoutUser(req, res) {
     }
 }
 
-async function logoutNgo(req, res) {
+async function logoutNgo(res) {
     try {
         res.clearCookie("token");
 
@@ -183,5 +183,11 @@ async function logoutNgo(req, res) {
     }
 }
 
-module.exports={createUser,loginUser,loginNgo,logoutUser,logoutNgo};
+module.exports={
+    createUser
+    ,loginUser
+    ,loginNgo
+    ,logoutUser
+    ,logoutNgo
+};
 

@@ -1,5 +1,5 @@
-const express=require("express");
-const { createUser,loginUser, loginngo, loginNgo, logoutUser, logoutNgo } = require("../controllers/auth.controler");
+const express = require("express");
+const { createUser,loginUser } = require("../controllers/auth.controller");
 const router = express.Router();
 
 

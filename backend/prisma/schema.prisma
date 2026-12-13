@@ -6,6 +6,38 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+enum FundingSourceType {
+  DOMESTIC_DONATION
+  CORPORATE_CSR
+  FOREIGN_CONTRIBUTION
+}
+
+enum FundingPurpose {
+  FOOD
+  EDUCATION
+  HEALTHCARE
+  BIO_DIVERSITY
+  OPERATIONS
+}
+
+enum RegistrationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CertificateStatus {
+  NOT_REQUIRED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum TransferStatus {
+  PROPOSED
+  RELEASED
+  REJECTED
+}
 
 model User {
   id           String   @id @default(uuid()) @db.Uuid
@@ -55,4 +87,75 @@ model ContributionAllocation {
 
   @@unique([contributionId, fundPoolId])
   @@map("contribution_allocations")
+}
+
+model FundingSource {
+  id              String            @id @default(uuid())
+  name            String
+  sourceType      FundingSourceType
+  allowedPurposes FundingPurpose[]  @default([])
+  availableBalance Decimal          @default(0) @db.Decimal(14, 2)
+  currency        String            @default("INR")
+  isActive        Boolean           @default(true)
+
+  transfers       Transfer[]
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([sourceType])
+}
+
+model Partner {
+  id                 String              @id @default(uuid())
+  name               String
+
+  registrationStatus RegistrationStatus  @default(PENDING)
+  isActive           Boolean             @default(true)
+
+  eligiblePurposes   FundingPurpose[]    @default([])
+
+  // CSR certificate verification
+  csr1Status         CertificateStatus   @default(NOT_REQUIRED)
+  twelveABStatus     CertificateStatus   @default(NOT_REQUIRED)
+  eightyGStatus      CertificateStatus   @default(NOT_REQUIRED)
+
+  transfers          Transfer[]
+
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([registrationStatus])
+}
+
+model Transfer {
+  id              String         @id @default(uuid())
+
+  sourceId        String
+  partnerId       String
+
+  source          FundingSource  @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  partner         Partner        @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+
+  purpose         FundingPurpose
+  amount          Decimal        @db.Decimal(14, 2)
+  currency        String         @default("INR")
+
+  isOnwardTransfer Boolean       @default(true)
+
+  status          TransferStatus @default(REJECTED)
+
+  rejectionReason String?
+  validationErrors String[]      @default([])
+
+  checkedAt       DateTime?
+  releasedAt      DateTime?
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([sourceId])
+  @@index([partnerId])
+  @@index([status])
+  @@index([createdAt])
 }
