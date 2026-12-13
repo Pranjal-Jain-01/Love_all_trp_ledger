@@ -13,21 +13,14 @@ const VALID_PURPOSES = new Set([
 
 
 function validateInput(input) {
-    try {
   const { sourceId, partnerId, purpose, amount } = input;
 
   if (!sourceId || !partnerId) {
-   return res.status(400).json({
-    success: false,
-    message: "Source id and partnerId are required"
-   });
+    throw new Error("Source ID and Partner ID are required");
   }
 
   if (!VALID_PURPOSES.has(purpose)) {
-    return res.status(400).json({
-    success: false,
-    message: "Purpose not defined properly"
-   });
+    throw new Error("Invalid funding purpose");
   }
 
   if (
@@ -36,10 +29,7 @@ function validateInput(input) {
     amount === "" ||
     !["string", "number"].includes(typeof amount)
   ) {
-       return res.status(400).json({
-    success: false,
-    message: "enter valid amount"
-   });;
+    throw new Error("A valid transfer amount is required");
   }
 
   let decimalAmount;
@@ -56,11 +46,9 @@ function validateInput(input) {
     decimalAmount.decimalPlaces() > 2 ||
     decimalAmount.gt("999999999999.99")
   ) {
-       return res.status(400).json({
-    success: false,
-    message: "Transfer amount must be positive and have at most 2 decimal places"
-   });
-    
+    throw new Error(
+      "Transfer amount must be positive and have at most 2 decimal places"
+    );
   }
 
   return {
@@ -69,15 +57,6 @@ function validateInput(input) {
     purpose,
     amount: decimalAmount
   };
-}
-catch(err){
-    console.log(err);
-
-        return res.staus(500).json({
-        success: false,
-        message: "Internal Servor error"
-        });
-}
 }
 
 // --------------------------------------
@@ -304,9 +283,7 @@ async function validateAndReleaseTransfer(input) {
         {
               maxWait: 10000,
               timeout: 20000
-        },
-
-        {
+      ,
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable
         }
       );

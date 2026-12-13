@@ -28,29 +28,32 @@ async function createTransfer(req, res) {
         });
 
     } catch (error) {
-        console.error("Transfer controller error:", error);
 
-        const inputErrors = [
-            "Source ID and Partner ID are required",
-            "Invalid funding purpose",
-            "A valid transfer amount is required",
-            "Invalid transfer amount",
-            "Transfer amount must be positive and have at most 2 decimal places"
-        ];
+    const inputErrors = [
+        "Source ID and Partner ID are required",
+        "Invalid funding purpose",
+        "A valid transfer amount is required",
+        "Invalid transfer amount",
+        "Transfer amount must be positive and have at most 2 decimal places"
+    ];
 
-        if (inputErrors.includes(error.message)) {
-            return res.status(400).json({
-                success: false,
-                status: "REJECTED",
-                message: error.message
-            });
-        }
-
-        return res.status(500).json({
+    // Expected validation errors
+    if (inputErrors.includes(error.message)) {
+        return res.status(400).json({
             success: false,
-            message: "Internal server error while processing transfer"
+            status: "REJECTED",
+            message: error.message
         });
     }
+
+    // Unexpected server errors
+    console.error("Transfer controller error:", error);
+
+    return res.status(500).json({
+        success: false,
+        message: "Internal server error while processing transfer"
+    });
+}
 }
 
 module.exports = {
