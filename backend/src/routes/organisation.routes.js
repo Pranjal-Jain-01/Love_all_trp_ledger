@@ -2,15 +2,18 @@ const express = require("express");
 
 const router = express.Router();
 
-const {registerOrganisation} = require("../controllers/organisation.controller");
+const {updateNgoProfile, registerOrganisation} = require("../controllers/organisation.controller");
 
-const { authenticate } =require("../middleware/auth.middleware");
+router.post('/registerOrganisation', registerOrganisation);
+
+router.post('/updateNgoProfile', updateNgoProfile);
+
+
 
 // Register organisation
 router.post(
-    "/register",
-    authenticate,
-    registerOrganisation
+    registerOrganisation,
+    updateNgoProfile
 );
 
 module.exports = router;
