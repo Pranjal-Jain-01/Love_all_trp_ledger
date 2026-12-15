@@ -50,6 +50,16 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   @@map("users")
+    organisationId String? @db.Uuid
+
+  organisationRole String?
+
+  organisationMembershipStatus String? @default("NOT_LINKED")
+
+  organisation Organisation? @relation(
+    fields: [organisationId],
+    references: [id]
+  )
 }
 
 model Contribution {
@@ -159,4 +169,32 @@ model Transfer {
   @@index([partnerId])
   @@index([status])
   @@index([createdAt])
+}
+
+model Organisation {
+  id String @id @default(uuid()) @db.Uuid
+
+  legalName String @db.VarChar(255)
+  displayName String?
+
+  organisationType String
+  legalForm String
+
+  registrationNumber String @unique
+
+  officialEmail String
+  phone String?
+
+  address String?
+  city String?
+  state String?
+  pincode String?
+  website String?
+
+  status String @default("PENDING_REVIEW")
+
+  users User[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
