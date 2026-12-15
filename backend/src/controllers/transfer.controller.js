@@ -16,8 +16,10 @@ async function createTransfer(req, res) {
             purpose,
             amount
         });
+        console.log(result);
 
         return res.status(200).json({
+            
             success: result.accepted,
             message: result.accepted
                 ? "Transfer successfully validated and released"

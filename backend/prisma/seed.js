@@ -4,10 +4,9 @@ require("dotenv").config();
 // Reuse your existing Prisma Client connection
 const prisma = require("../src/database/prisma");
 
-// ---------------------------------------
-// MOCK FUNDING SOURCES
-// ---------------------------------------
 
+
+//mock funding sources
 const fundingSources = [
   {
     id: "seed-general-fund",
@@ -56,10 +55,8 @@ const fundingSources = [
   }
 ];
 
-// ---------------------------------------
-// MOCK PARTNERS
-// ---------------------------------------
 
+//mock partner records
 const partners = [
   {
     id: "seed-education-partner",
@@ -129,9 +126,8 @@ const partners = [
   }
 ];
 
-// ---------------------------------------
-// SEED DATABASE
-// ---------------------------------------
+
+//seed database
 
 async function main() {
 
