@@ -1,5 +1,6 @@
 const jwt =require("jsonwebtoken");
 const prisma = require("../database/prisma");
+const bcrypt = require('bcrypt');
 
 async function createUser(req, res){
         const {username, email, password } = req.body;
@@ -96,19 +97,23 @@ async function loginNgo(req, res) {
         }
 
         const user = await prisma.user.findFirst({
-            where: {
-                ngoId: ngoid,
-                role: "NGO"
-            }
-        });
+    where: {
+        username: ngoid
+    }
+});
 
-        if (!user) {
-            return res.status(400).json({
-                message: "Invalid NGO ID or password"
-            });
-        }
+if (!user) {
+    return res.status(400).json({
+        message: "Invalid NGO ID or password"
+    });
+}
 
-        const isPasswordValid = await bcrypt.compare(password,user.password);
+const isPasswordValid = await bcrypt.compare(
+    password,
+    user.passwordHash
+);
+
+      
 
         if (!isPasswordValid) {
             return res.status(400).json({

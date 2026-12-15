@@ -40,6 +40,54 @@ enum TransferStatus {
   REJECTED
 }
 
+enum RegistrationType {
+  TRUST_DEED
+  SOCIETY_CERTIFICATE
+  SECTION_8_CERTIFICATE
+  CSR1
+  TWELVE_AB
+  EIGHTY_G
+  FCRA
+}
+
+enum RegistrationVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  EXPIRED
+}
+
+model OrganisationRegistration {
+  id                  String   @id @default(uuid())
+  organisationId      String
+
+  registrationType    RegistrationType
+  registrationNumber  String
+  issuingAuthority    String?
+
+  validFrom           DateTime?
+  validUntil          DateTime?
+
+  imageKitFileId      String   @unique
+  imageKitFilePath    String
+  documentName        String
+  mimeType            String
+  fileSize            Int
+
+  verificationStatus  RegistrationVerificationStatus @default(PENDING)
+  submittedBy         String
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  organisation        Organisation @relation(
+    fields: [organisationId],
+    references: [id]
+  )
+
+  @@index([organisationId])
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   username     String   @unique
@@ -181,6 +229,7 @@ model Organisation {
   legalForm String
 
   registrationNumber String @unique
+  registrations OrganisationRegistration[]
 
   officialEmail String
   phone String?

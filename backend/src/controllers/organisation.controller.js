@@ -1,4 +1,4 @@
-const organisationService =require("../services/organisation.servies");
+const organisationService =require("../services/organisation.service");
 
 async function registerOrganisation(req, res, next) {
 
@@ -90,7 +90,43 @@ async function registerOrganisation(req, res, next) {
         next(error);
     }
 }
+const {
+  getOrganisationById
+} = require("../services/organisation.service");
+
+async function getMyOrganisation(req, res, next) {
+  try {
+    const organisationId = req.user.organisationId;
+
+    if (!organisationId) {
+      return res.status(404).json({
+        success: false,
+        message: "No organisation linked to this account"
+      });
+    }
+
+    const organisation = await getOrganisationById(organisationId);
+
+    if (!organisation) {
+      return res.status(404).json({
+        success: false,
+        message: "Organisation not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Organisation details fetched successfully",
+      data: organisation
+    });
+
+  } catch (error) {
+    next(error);
+  }
+}
+
 
 module.exports = {
-    registerOrganisation
+    registerOrganisation,
+    getMyOrganisation
 };

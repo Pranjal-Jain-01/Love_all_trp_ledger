@@ -3,9 +3,13 @@ const authroutes= require("./routes/auth.routes.js");
 const transferRoutes = require("./routes/transfer.routes.js");
 const organisationRoutes = require("./routes/organisation.routes");
 
+
 const app = express();
 
 app.use(express.json());
+const cookieParser = require("cookie-parser");
+
+app.use(cookieParser());
 
 
 app.use("/api/v1/organisations",organisationRoutes);
