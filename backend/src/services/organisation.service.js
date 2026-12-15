@@ -1,5 +1,6 @@
 const prisma = require("../database/prisma");
 
+
 function createError(message, statusCode) {
     const error = new Error(message);
     error.statusCode = statusCode;
@@ -98,6 +99,36 @@ async function registerOrganisation(userId, data) {
     });
 }
 
+
+async function getOrganisationById(organisationId) {
+  return await prisma.organisation.findUnique({
+    where: {
+      id: organisationId
+    },
+    select: {
+      id: true,
+      legalName: true,
+      displayName: true,
+      organisationType: true,
+      legalForm: true,
+      registrationNumber: true,
+      officialEmail: true,
+      phone: true,
+      address: true,
+      city: true,
+      state: true,
+      pincode: true,
+      website: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true
+    }
+  });
+}
+
+
 module.exports = {
-    registerOrganisation
+    registerOrganisation,
+    getOrganisationById, 
+    createError
 };
