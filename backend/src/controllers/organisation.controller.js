@@ -126,7 +126,82 @@ async function getMyOrganisation(req, res, next) {
 }
 
 
+
+async function updateNgoProfile(req, res) {
+    try {
+        // 1. Get logged-in user and NGO ID
+        const userId = req.user.id;
+        const organisationId = req.params.organisationId;
+
+        // 2. Get updated details
+        const { name } = req.body;
+
+        // 3. Validate input
+        if (!name || !name.trim()) {
+            return res.status(400).json({
+                message: "NGO name is required"
+            });
+        }
+
+        // 4. Check whether user is an NGO Admin
+        const admin = await prisma.organisationMembership.findFirst({
+            where: {
+                userId,
+                organisationId,
+                role: "ORG_ADMIN",
+                isActive: true
+            }
+        });
+
+        if (!admin) {
+            return res.status(403).json({
+                message: "Only NGO Admin can update NGO profile"
+            });
+        }
+
+        // 5. Check whether NGO exists
+        const ngo = await prisma.organisation.findFirst({
+            where: {
+                id: organisationId,
+                organisationType: "NGO",
+                status: "ACTIVE"
+            }
+        });
+
+        if (!ngo) {
+            return res.status(404).json({
+                message: "NGO not found"
+            });
+        }
+
+        // 6. Update NGO profile
+        const updatedNgo = await prisma.organisation.update({
+            where: {
+                id: organisationId
+            },
+            data: {
+                name: name.trim()
+            }
+        });
+
+        // 7. Send response
+        return res.status(200).json({
+            message: "NGO profile updated successfully",
+            ngo: updatedNgo
+        });
+
+    } catch (error) {
+        console.error("Update NGO Profile Error:", error);
+
+        return res.status(500).json({
+            message: "Internal server error"
+        });
+    }
+}
+
 module.exports = {
+    registerOrganisation
+    ,updateNgoProfile
     registerOrganisation,
     getMyOrganisation
 };

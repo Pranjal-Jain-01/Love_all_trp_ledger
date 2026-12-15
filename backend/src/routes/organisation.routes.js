@@ -2,8 +2,19 @@ const express = require("express");
 
 const router = express.Router();
 
-const {registerOrganisation} = require("../controllers/organisation.controller");
+const {updateNgoProfile, registerOrganisation} = require("../controllers/organisation.controller");
 
+router.post('/registerOrganisation', registerOrganisation);
+
+router.post('/updateNgoProfile', updateNgoProfile);
+
+
+
+// Register organisation
+router.post(
+    registerOrganisation,
+    updateNgoProfile
+);
 const { authenticate } =require("../middleware/auth.middleware");
 const {getMyOrganisation} = require("../controllers/organisation.controller");
 const {updateEmployeeRole} = require("../controllers/employee.controller");
