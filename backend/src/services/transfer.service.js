@@ -11,6 +11,12 @@ const VALID_PURPOSES = new Set([
   "OPERATIONS"
 ]);
 
+const VALID_SOURCE_TYPES = new Set([
+  "DOMESTIC_DONATION",
+  "CORPORATE_CSR",
+  "FOREIGN_CONTRIBUTION"
+]);
+
 
 function validateInput(input) {
   const { sourceId, partnerId, purpose, amount } = input;
@@ -110,10 +116,14 @@ async function validateAndReleaseTransfer(input) {
             };
           }
 
-          // 3. Source validation
-          if (!source.isActive) {
-            errors.push("Funding source is inactive");
-          }
+         // 3. Source validation
+              if (!source.isActive) {
+                errors.push("Funding source is inactive");
+              }
+
+              if (!VALID_SOURCE_TYPES.has(source.sourceType)) {
+                errors.push("Unknown or unsupported funding source type");
+              }
 
           // Every transfer through this partner-disbursement
           // service is an onward transfer.

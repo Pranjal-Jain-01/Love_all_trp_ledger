@@ -7,6 +7,7 @@ const upload = require("../middleware/upload.middleware");
 const {uploadOrganisationRegistration}  = require("../controllers/organisationRegistration.controller");
 const express = require("express");
 
+
 const router = express.Router();
 
 const {updateNgoProfile, registerOrganisation} = require("../controllers/organisation.controller");
@@ -15,10 +16,8 @@ router.post('/registerOrganisation', registerOrganisation);
 
 router.post('/updateNgoProfile', updateNgoProfile);
 
+router.post('/registerOrganisation',updateNgoProfile);
 
-
-// Register organisation
-router.post('registerOrganisation', updateNgoProfile);
 
 router.post("/me/registrations",authenticate, requireRole("ORG_ADMIN"), upload.single("document"), uploadOrganisationRegistration);
 

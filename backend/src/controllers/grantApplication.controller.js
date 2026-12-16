@@ -1,7 +1,5 @@
 
-const {
-  calculateGrantApplication: calculateGrantApplicationService
-} = require("../services/grantApplication.service");
+const { calculateGrantApplication: calculateGrantApplicationService} = require("../services/grantApplication.service");
 
 function calculateGrantApplication(req, res) {
   try {
