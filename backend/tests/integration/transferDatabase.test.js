@@ -17,7 +17,8 @@ const sourceIds = {
 const partnerIds = {
   education: `test-education-${testId}`,
   csr: `test-csr-partner-${testId}`,
-  incompleteCsr: `test-incomplete-csr-${testId}`
+  incompleteCsr: `test-incomplete-csr-${testId}`,
+  unverified: `test-unverified-${testId}`
 };
 
 // ---------------------------------------
@@ -86,7 +87,14 @@ beforeAll(async () => {
         csr1Status: "VERIFIED",
         twelveABStatus: "VERIFIED",
         eightyGStatus: "PENDING"
+      },
+            {
+        id: partnerIds.unverified,
+        name: "Test Partner Missing Registration",
+        isActive: true,
+        eligiblePurposes: ["EDUCATION"]
       }
+
     ]
   });
 
@@ -146,6 +154,50 @@ const createTransfer = (sourceId, partnerId, amount) => {
 // ---------------------------------------
 
 describe("Real Database Transfer Tests", () => {
+
+  test("should reject partner with missing registration information", async () => {
+
+  const sourceBefore = await prisma.fundingSource.findUnique({
+    where: { id: sourceIds.domestic }
+  });
+
+  const response = await createTransfer(
+    sourceIds.domestic,
+    partnerIds.unverified,
+    "500.00"
+  );
+
+  expect(response.status).toBe(200);
+  expect(response.body.success).toBe(false);
+  expect(response.body.status).toBe("REJECTED");
+
+  expect(response.body.errors).toContain(
+    "Partner registration is not verified"
+  );
+
+  const sourceAfter = await prisma.fundingSource.findUnique({
+    where: { id: sourceIds.domestic }
+  });
+
+  // Balance must remain unchanged.
+  expect(sourceAfter.availableBalance.toString()).toBe(
+    sourceBefore.availableBalance.toString()
+  );
+
+  // Confirm the rejected transfer is saved in the database.
+  const savedTransfer = await prisma.transfer.findFirst({
+    where: {
+      sourceId: sourceIds.domestic,
+      partnerId: partnerIds.unverified
+    },
+    orderBy: {
+      createdAt: "desc"
+    }
+  });
+
+  expect(savedTransfer.status).toBe("REJECTED");
+  expect(savedTransfer.releasedAt).toBeNull();
+});
 
   test("should release a valid domestic transfer", async () => {
 

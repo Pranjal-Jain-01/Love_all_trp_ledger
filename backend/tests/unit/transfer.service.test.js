@@ -140,20 +140,45 @@ describe("Transfer Service Unit Tests", () => {
 
   // 5. Foreign contribution
 
-  test("should block foreign contribution onward transfers", async () => {
-    setupTransaction({
-      source: {
-        sourceType: "FOREIGN_CONTRIBUTION"
-      }
-    });
-
-    const result = await validateAndReleaseTransfer(validInput);
-
-    expect(result.accepted).toBe(false);
-    expect(result.errors).toContain(
-      "Foreign-contribution onward transfers are prohibited"
-    );
+test("should block foreign contribution onward transfers", async () => {
+  const tx = setupTransaction({
+    source: {
+      sourceType: "FOREIGN_CONTRIBUTION"
+    }
   });
+
+  const result = await validateAndReleaseTransfer(validInput);
+
+  expect(result.accepted).toBe(false);
+  expect(result.status).toBe("REJECTED");
+
+  expect(result.errors).toContain(
+    "Foreign-contribution onward transfers are prohibited"
+  );
+
+  expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+});
+
+// 6. Unknown funding source type
+
+test("should reject an unknown funding source type", async () => {
+  const tx = setupTransaction({
+    source: {
+      sourceType: "UNKNOWN_DONATION"
+    }
+  });
+
+  const result = await validateAndReleaseTransfer(validInput);
+
+  expect(result.accepted).toBe(false);
+  expect(result.status).toBe("REJECTED");
+
+  expect(result.errors).toContain(
+    "Unknown or unsupported funding source type"
+  );
+
+  expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+});
 
   // 6. Purpose compatibility
 
@@ -186,18 +211,32 @@ describe("Transfer Service Unit Tests", () => {
 
   // 8. Unverified registration
 
-  test("should reject an unverified partner registration", async () => {
-    setupTransaction({
-      partner: { registrationStatus: "PENDING" }
+ test.each([
+  ["PENDING", "pending"],
+  ["REJECTED", "rejected"],
+  [null, "missing/null"],
+  [undefined, "missing/undefined"]
+])(
+  "should reject partner when registration status is %s",
+  async (status) => {
+    const tx = setupTransaction({
+      partner: {
+        registrationStatus: status
+      }
     });
 
     const result = await validateAndReleaseTransfer(validInput);
 
     expect(result.accepted).toBe(false);
+    expect(result.status).toBe("REJECTED");
+
     expect(result.errors).toContain(
       "Partner registration is not verified"
     );
-  });
+
+    expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+  }
+);
 
   // 9. Partner purpose eligibility
 

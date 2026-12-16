@@ -1,5 +1,7 @@
 const jwt =require("jsonwebtoken");
 const prisma = require("../database/prisma");
+const { changeEmployeeRole } = require("../services/employee.service");
+const { deactivateEmployee } = require("../services/employee.service");
 
 
 async function viewEmployees(req, res) {
@@ -78,14 +80,6 @@ async function viewEmployees(req, res) {
         });
     }
 }
-
-
-
-
-module.exports = {
-    viewEmployees
-const { changeEmployeeRole } = require("../services/employee.service");
-const { deactivateEmployee } = require("../services/employee.service");
 
 const ALLOWED_ROLES = [
   "ORG_ADMIN",
@@ -188,5 +182,6 @@ async function deactivateEmployeeAccount(req, res, next) {
 
 module.exports = {
   updateEmployeeRole,
-  deactivateEmployeeAccount
+  deactivateEmployeeAccount,
+    viewEmployees
 };
