@@ -5,9 +5,7 @@ jest.mock("../../src/database/prisma.js", () => ({
 const prisma = require("../../src/database/prisma.js");
 const { Prisma } = require("@prisma/client");
 
-const {
-  validateAndReleaseTransfer
-} = require("../../src/services/transfer.service.js");
+const {validateAndReleaseTransfer} = require("../../src/services/transfer.service.js");
 
 const validInput = {
   sourceId: "FUND-1",
