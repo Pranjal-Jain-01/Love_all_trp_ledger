@@ -81,6 +81,7 @@ async function viewEmployees(req, res) {
     }
 }
 
+
 const ALLOWED_ROLES = [
   "ORG_ADMIN",
   "FINANCE_OFFICER",
@@ -183,5 +184,5 @@ async function deactivateEmployeeAccount(req, res, next) {
 module.exports = {
   updateEmployeeRole,
   deactivateEmployeeAccount,
-    viewEmployees
+   viewEmployees
 };

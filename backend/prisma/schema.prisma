@@ -80,10 +80,7 @@ model OrganisationRegistration {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  organisation        Organisation @relation(
-    fields: [organisationId],
-    references: [id]
-  )
+organisation        Organisation @relation(fields: [organisationId], references: [id])
 
   @@index([organisationId])
 }
@@ -97,17 +94,16 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  @@map("users")
+
     organisationId String? @db.Uuid
 
   organisationRole String?
 
   organisationMembershipStatus String? @default("NOT_LINKED")
 
-  organisation Organisation? @relation(
-    fields: [organisationId],
-    references: [id]
-  )
+  organisation Organisation? @relation(fields: [organisationId], references: [id])
+  @@map("users")
+
 }
 
 model Contribution {
