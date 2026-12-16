@@ -1,5 +1,5 @@
 const organisationService =require("../services/organisation.service");
-const {getOrganisationById} = require("../services/organisation.service");
+const { getOrganisationById } = require("../services/organisation.service");
 
 async function registerOrganisation(req, res, next) {
 

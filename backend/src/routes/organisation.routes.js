@@ -1,4 +1,3 @@
-const express = require("express");
 const { authenticate } =require("../middleware/auth.middleware");
 const {getMyOrganisation} = require("../controllers/organisation.controller");
 const {updateEmployeeRole} = require("../controllers/employee.controller");
@@ -6,6 +5,8 @@ const {deactivateEmployeeAccount} = require("../controllers/employee.controller"
 const { requireRole } = require("../middleware/role.middleware");
 const upload = require("../middleware/upload.middleware");
 const {uploadOrganisationRegistration}  = require("../controllers/organisationRegistration.controller");
+const express = require("express");
+
 
 const router = express.Router();
 
