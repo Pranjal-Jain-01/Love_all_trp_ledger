@@ -1,3 +1,10 @@
+const { authenticate } =require("../middleware/auth.middleware");
+const {getMyOrganisation} = require("../controllers/organisation.controller");
+const {updateEmployeeRole} = require("../controllers/employee.controller");
+const {deactivateEmployeeAccount} = require("../controllers/employee.controller");
+const { requireRole } = require("../middleware/role.middleware");
+const upload = require("../middleware/upload.middleware");
+const {uploadOrganisationRegistration}  = require("../controllers/organisationRegistration.controller");
 const express = require("express");
 
 const router = express.Router();
@@ -11,21 +18,7 @@ router.post('/updateNgoProfile', updateNgoProfile);
 
 
 // Register organisation
-router.post(
-    registerOrganisation,
-    updateNgoProfile
-);
-const { authenticate } =require("../middleware/auth.middleware");
-const {getMyOrganisation} = require("../controllers/organisation.controller");
-const {updateEmployeeRole} = require("../controllers/employee.controller");
-const {deactivateEmployeeAccount} = require("../controllers/employee.controller");
-
-
-
-const { requireRole } = require("../middleware/role.middleware");
-const upload = require("../middleware/upload.middleware");
-
-const {uploadOrganisationRegistration}  = require("../controllers/organisationRegistration.controller");
+router.post('registerOrganisation', updateNgoProfile);
 
 router.post("/me/registrations",authenticate, requireRole("ORG_ADMIN"), upload.single("document"), uploadOrganisationRegistration);
 

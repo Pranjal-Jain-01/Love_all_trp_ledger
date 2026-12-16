@@ -1,4 +1,5 @@
 const organisationService =require("../services/organisation.service");
+const { getOrganisationById } = require("../services/organisation.service");
 
 async function registerOrganisation(req, res, next) {
 
@@ -90,9 +91,7 @@ async function registerOrganisation(req, res, next) {
         next(error);
     }
 }
-const {
-  getOrganisationById
-} = require("../services/organisation.service");
+
 
 async function getMyOrganisation(req, res, next) {
   try {
@@ -201,7 +200,6 @@ async function updateNgoProfile(req, res) {
 
 module.exports = {
     registerOrganisation
-    ,updateNgoProfile
-    registerOrganisation,
+    ,updateNgoProfile,
     getMyOrganisation
 };

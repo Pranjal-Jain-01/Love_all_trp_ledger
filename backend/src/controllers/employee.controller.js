@@ -78,12 +78,6 @@ async function viewEmployees(req, res) {
         });
     }
 }
-
-
-
-
-module.exports = {
-    viewEmployees
 const { changeEmployeeRole } = require("../services/employee.service");
 const { deactivateEmployee } = require("../services/employee.service");
 
@@ -188,5 +182,6 @@ async function deactivateEmployeeAccount(req, res, next) {
 
 module.exports = {
   updateEmployeeRole,
-  deactivateEmployeeAccount
+  deactivateEmployeeAccount,
+   viewEmployees
 };
