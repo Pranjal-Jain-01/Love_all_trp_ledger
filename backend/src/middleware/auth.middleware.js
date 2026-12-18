@@ -2,61 +2,62 @@ const jwt = require("jsonwebtoken");
 const prisma = require("../database/prisma");
 
 async function authenticate(req, res, next) {
-    try {
-        // Get token from cookie or Bearer header
-        const authHeader = req.headers.authorization;
+  try {
+    // Get token from cookie or Bearer header
+    const authHeader = req.headers.authorization;
 
-        const bearerToken = authHeader?.startsWith("Bearer ")
-            ? authHeader.split(" ")[1]
-            : null;
+    const bearerToken = authHeader?.startsWith("Bearer ")
+      ? authHeader.split(" ")[1]
+      : null;
 
-        const token = req.cookies?.accessToken || bearerToken;
+    const token = req.cookies?.token || bearerToken;
 
-        if (!token) {
-            return res.status(401).json({
-                success: false,
-                message: "Authentication required"
-            });
-        }
-
-        // Verify JWT
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
-
-        // Find user in database
-        const user = await prisma.user.findUnique({
-            where: {
-                id: decoded.id
-            }
-        });
-
-        if (!user) {
-            return res.status(401).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        if (user.status !== "ACTIVE") {
-            return res.status(403).json({
-                success: false,
-                message: "Account is not active"
-            });
-        }
-
-        // Attach authenticated user
-        req.user = user;
-
-        next();
-
-    } catch (error) {
-        return res.status(401).json({
-            success: false,
-            message: "Invalid or expired token"
-        });
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required"
+      });
     }
+
+    // Verify JWT
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET
+    );
+
+    // Find user in database
+    const user = await prisma.User.findUnique({
+      where: {
+        id: decoded.id
+      }
+    });
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    // Check if user is active (using organisationMembershipStatus)
+    if (user.organisationMembershipStatus !== "ACTIVE" && user.organisationMembershipStatus !== "PENDING") {
+      return res.status(403).json({
+        success: false,
+        message: "Account is not active"
+      });
+    }
+
+    // Attach authenticated user
+    req.user = user;
+
+    next();
+
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token"
+    });
+  }
 }
 
 module.exports = { authenticate };

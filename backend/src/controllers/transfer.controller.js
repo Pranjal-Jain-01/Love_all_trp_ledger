@@ -55,9 +55,9 @@ async function createTransfer(req, res) {
         success: false,
         message: "Internal server error while processing transfer"
     });
-}
+  }
 }
 
 module.exports = {
-    createTransfer
+  createTransfer
 };

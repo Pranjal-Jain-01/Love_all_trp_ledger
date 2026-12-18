@@ -1,8 +1,6 @@
 const prisma = require("../database/prisma");
 const { Prisma } = require("@prisma/client");
 
-
-
 async function deactivateEmployee({
   organisationId,
   employeeUserId,
@@ -12,7 +10,7 @@ async function deactivateEmployee({
     async (tx) => {
 
       // Find employee in the same organisation
-      const employee = await tx.user.findFirst({
+      const employee = await tx.User.findFirst({
         where: {
           id: employeeUserId,
           organisationId
@@ -28,18 +26,18 @@ async function deactivateEmployee({
         return { error: "CANNOT_DEACTIVATE_SELF" };
       }
 
-      // Already inactive
-      if (employee.status === "INACTIVE") {
+      // Already inactive (check organisationMembershipStatus)
+      if (employee.organisationMembershipStatus === "INACTIVE") {
         return { employee };
       }
 
       // Protect the last active organisation admin
       if (employee.organisationRole === "ORG_ADMIN") {
-        const activeAdminCount = await tx.user.count({
+        const activeAdminCount = await tx.User.count({
           where: {
             organisationId,
             organisationRole: "ORG_ADMIN",
-            status: "ACTIVE"
+            organisationMembershipStatus: "ACTIVE"
           }
         });
 
@@ -48,19 +46,19 @@ async function deactivateEmployee({
         }
       }
 
-      const updatedEmployee = await tx.user.update({
+      const updatedEmployee = await tx.User.update({
         where: {
           id: employeeUserId
         },
         data: {
-          status: "INACTIVE"
+          organisationMembershipStatus: "INACTIVE"
         },
         select: {
           id: true,
-          fullName: true,
+          username: true,
           email: true,
           organisationRole: true,
-          status: true
+          organisationMembershipStatus: true
         }
       });
 
@@ -72,8 +70,6 @@ async function deactivateEmployee({
   );
 }
 
-
-
 async function changeEmployeeRole({
   organisationId,
   employeeUserId,
@@ -84,7 +80,7 @@ async function changeEmployeeRole({
     async (tx) => {
 
       // Find employee within the admin's organisation
-      const employee = await tx.user.findFirst({
+      const employee = await tx.User.findFirst({
         where: {
           id: employeeUserId,
           organisationId: organisationId
@@ -105,10 +101,11 @@ async function changeEmployeeRole({
         employee.organisationRole === "ORG_ADMIN" &&
         newRole !== "ORG_ADMIN"
       ) {
-        const adminCount = await tx.user.count({
+        const adminCount = await tx.User.count({
           where: {
             organisationId,
-            organisationRole: "ORG_ADMIN"
+            organisationRole: "ORG_ADMIN",
+            organisationMembershipStatus: "ACTIVE"
           }
         });
 
@@ -117,7 +114,7 @@ async function changeEmployeeRole({
         }
       }
 
-      const updatedEmployee = await tx.user.update({
+      const updatedEmployee = await tx.User.update({
         where: {
           id: employeeUserId
         },
@@ -126,7 +123,7 @@ async function changeEmployeeRole({
         },
         select: {
           id: true,
-          fullName: true,
+          username: true,
           email: true,
           organisationRole: true
         }
@@ -139,7 +136,6 @@ async function changeEmployeeRole({
     }
   );
 }
-
 
 module.exports = {
   changeEmployeeRole,

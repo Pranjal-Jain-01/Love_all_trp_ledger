@@ -1,15 +1,105 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
-// Admin Programme Management Page
-// NGO Administrator - Programme Management with detail card, table, and create form
+const API_BASE = '/api/programmes'; // Update to match your backend route
+
+const INITIAL_FORM = {
+  title: '',
+  code: 'PRG-HLT-09',
+  category: 'HEALTHCARE',
+  description: '',
+  budget: '1250000',
+  startDate: '2027-01-01',
+  endDate: '2027-12-31',
+  status: 'Active',
+};
+
+// Helper to format numbers as INR (e.g., 1820000 -> "18,20,000")
+const formatINR = (val) => {
+  const num = Number(String(val).replace(/,/g, ''));
+  return Number.isNaN(num) ? val : num.toLocaleString('en-IN');
+};
 
 export function AdminProgrammesPage() {
-  const [showSaved, setShowSaved] = useState(false);
+  const [programmes, setProgrammes] = useState([]);
+  const [selectedProgramme, setSelectedProgramme] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [saving, setSaving] = useState(false);
+  const [savedCode, setSavedCode] = useState('');
+  const [saveError, setSaveError] = useState('');
+
+  // 1. Load programmes from backend on mount
+  useEffect(() => {
+    const fetchProgrammes = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const res = await fetch(API_BASE, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error(`Failed to load programmes (${res.status})`);
+        const data = await res.json();
+
+        setProgrammes(data);
+        if (data.length > 0) setSelectedProgramme(data[0]);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProgrammes();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  // 2. Submit new programme to backend
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setShowSaved(true);
-    // In real app: submit form data
+    setSaving(true);
+    setSaveError('');
+    setSavedCode('');
+
+    const payload = {
+      ...formData,
+      budget: Number(String(formData.budget).replace(/,/g, '')),
+    };
+
+    try {
+      const res = await fetch(API_BASE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || `Request failed (${res.status})`);
+      }
+
+      const created = await res.json();
+
+      // Update table and detail card immediately
+      setProgrammes((prev) => [created, ...prev]);
+      setSelectedProgramme(created);
+      setSavedCode(created.code || formData.code);
+      setFormData(INITIAL_FORM);
+    } catch (err) {
+      setSaveError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = () => {
+    setFormData(INITIAL_FORM);
+    setSavedCode('');
+    setSaveError('');
   };
 
   return (
@@ -80,7 +170,6 @@ export function AdminProgrammesPage() {
             <span className="font-label text-label-lg text-umber truncate">Programme Management</span>
           </nav>
           <div className="flex items-center gap-gutter-md shrink-0">
-            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">SIMULATED DATA</span>
             <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant">
               <div className="w-8 h-8 rounded-full bg-umber text-on-umber flex items-center justify-center font-label text-label-md shrink-0">PN</div>
               <div className="hidden sm:flex flex-col">
@@ -97,39 +186,53 @@ export function AdminProgrammesPage() {
             <p className="font-body text-body-md text-on-surface-variant">Create programmes across the five approved purpose categories and inspect programme details.</p>
           </div>
 
-          {/* Stacked: Programme Detail Card at Top */}
-          <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
-              <div>
-                <span className="font-mono text-mono-sm text-primary">PRG-EDU-02 · EDUCATION</span>
-                <h3 className="font-title text-title-lg text-umber">Rural STEM Bridge Labs — Programme Detail</h3>
-              </div>
-              <a href="/admin-assignments" className="font-label text-label-md text-primary hover:underline">Manage Assigned Staff →</a>
+          {error && (
+            <div className="p-gutter-md rounded-md bg-error-container text-on-error-container font-body text-body-md">
+              {error}
             </div>
-            <p className="font-body text-body-md text-on-surface-variant">
-              Equips 14 district secondary schools with solar-backed science kits, teacher training workshops, and quarterly student learning assessments.
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md pt-gutter-xs">
-              <div>
-                <span className="font-label text-label-sm text-on-surface-variant">Start Date</span>
-                <p className="font-body text-body-md text-umber">01 Apr 2026</p>
-              </div>
-              <div>
-                <span className="font-label text-label-sm text-on-surface-variant">End Date</span>
-                <p className="font-body text-body-md text-umber">31 Mar 2027</p>
-              </div>
-              <div>
-                <span className="font-label text-label-sm text-on-surface-variant">Assigned Staff</span>
-                <p className="font-body text-body-md text-umber">5 Employees</p>
-              </div>
-              <div>
-                <span className="font-label text-label-sm text-on-surface-variant">Budget (SIMULATED)</span>
-                <p className="font-mono text-mono-sm text-umber">INR 18,20,000</p>
-              </div>
-            </div>
-          </article>
+          )}
 
-          {/* Stacked: Full-Width Programme Table */}
+          {/* Stacked: Dynamic Programme Detail Card */}
+          {selectedProgramme && (
+            <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+                <div>
+                  <span className="font-mono text-mono-sm text-primary">
+                    {selectedProgramme.code} · {selectedProgramme.category}
+                  </span>
+                  <h3 className="font-title text-title-lg text-umber">
+                    {selectedProgramme.title} — Programme Detail
+                  </h3>
+                </div>
+                <a href="/admin-assignments" className="font-label text-label-md text-primary hover:underline">
+                  Manage Assigned Staff →
+                </a>
+              </div>
+              <p className="font-body text-body-md text-on-surface-variant">
+                {selectedProgramme.description || 'No description provided.'}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md pt-gutter-xs">
+                <div>
+                  <span className="font-label text-label-sm text-on-surface-variant">Start Date</span>
+                  <p className="font-body text-body-md text-umber">{selectedProgramme.startDate}</p>
+                </div>
+                <div>
+                  <span className="font-label text-label-sm text-on-surface-variant">End Date</span>
+                  <p className="font-body text-body-md text-umber">{selectedProgramme.endDate}</p>
+                </div>
+                <div>
+                  <span className="font-label text-label-sm text-on-surface-variant">Assigned Staff</span>
+                  <p className="font-body text-body-md text-umber">{selectedProgramme.assignedStaffCount ?? 0} Employees</p>
+                </div>
+                <div>
+                  <span className="font-label text-label-sm text-on-surface-variant">Budget</span>
+                  <p className="font-mono text-mono-sm text-umber">INR {formatINR(selectedProgramme.budget)}</p>
+                </div>
+              </div>
+            </article>
+          )}
+
+          {/* Stacked: Full-Width Dynamic Programme Table */}
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="bg-surface-container-low border-b border-outline-variant">
@@ -137,44 +240,58 @@ export function AdminProgrammesPage() {
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Code</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Programme Title</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Category</th>
-                  <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Approved Budget (SIMULATED)</th>
+                  <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Approved Budget</th>
                   <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
-                <tr className="bg-primary-container/25">
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">PRG-EDU-02</td>
-                  <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">Rural STEM Bridge Labs</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">EDUCATION</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR 18,20,000</td>
-                  <td className="px-gutter-md py-3"><span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active</span></td>
-                </tr>
-                <tr>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">PRG-FOD-01</td>
-                  <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">Mid-Day Nutrition Drive</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">FOOD</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR 14,50,000</td>
-                  <td className="px-gutter-md py-3"><span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active</span></td>
-                </tr>
-                <tr>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">PRG-BIO-04</td>
-                  <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">Western Ghats Reforestation</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">BIO_DIVERSITY</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR 9,80,000</td>
-                  <td className="px-gutter-md py-3"><span className="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Planned</span></td>
-                </tr>
-                <tr>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">PRG-OPS-05</td>
-                  <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">Core Compliance &amp; Field Ops</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">OPERATIONS</td>
-                  <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR 6,40,000</td>
-                  <td className="px-gutter-md py-3"><span className="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Active</span></td>
-                </tr>
+                {loading ? (
+                  <tr>
+                    <td colSpan={5} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
+                      Loading programmes...
+                    </td>
+                  </tr>
+                ) : programmes.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
+                      No programmes found. Create one below.
+                    </td>
+                  </tr>
+                ) : (
+                  programmes.map((prog) => {
+                    const isSelected = selectedProgramme?.code === prog.code;
+                    return (
+                      <tr
+                        key={prog.id ?? prog.code}
+                        onClick={() => setSelectedProgramme(prog)}
+                        className={`cursor-pointer transition-colors hover:bg-primary-container/15 ${
+                          isSelected ? 'bg-primary-container/25' : ''
+                        }`}
+                      >
+                        <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">{prog.code}</td>
+                        <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">{prog.title}</td>
+                        <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">{prog.category}</td>
+                        <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR {formatINR(prog.budget)}</td>
+                        <td className="px-gutter-md py-3">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                              prog.status === 'Active'
+                                ? 'bg-success-container text-on-success-container'
+                                : 'bg-warning-container text-on-warning-container'
+                            }`}
+                          >
+                            {prog.status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </section>
 
-          {/* Stacked: Horizontal Create Programme Form at Bottom */}
+          {/* Stacked: Create Programme Form */}
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
             <h2 className="font-title text-title-lg text-umber border-b border-outline-variant pb-gutter-xs">Create Programme</h2>
             <form id="create-prog-form" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-end" onSubmit={handleSubmit}>
@@ -182,74 +299,124 @@ export function AdminProgrammesPage() {
                 <span className="font-label text-label-md text-on-surface">Programme Title</span>
                 <input
                   type="text"
+                  name="title"
+                  value={formData.title}
+                  onChange={handleChange}
                   placeholder="e.g. Tribal Primary Health Vans"
                   className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  required
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface">Programme Code</span>
                 <input
                   type="text"
-                  defaultValue="PRG-HLT-09"
+                  name="code"
+                  value={formData.code}
+                  onChange={handleChange}
                   className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  required
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface">Purpose Category</span>
-                <select className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
-                  <option>FOOD</option>
-                  <option>EDUCATION</option>
-                  <option defaultValue>HEALTHCARE</option>
-                  <option>BIO_DIVERSITY</option>
-                  <option>OPERATIONS</option>
+                <select
+                  name="category"
+                  value={formData.category}
+                  onChange={handleChange}
+                  className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  <option value="FOOD">FOOD</option>
+                  <option value="EDUCATION">EDUCATION</option>
+                  <option value="HEALTHCARE">HEALTHCARE</option>
+                  <option value="BIO_DIVERSITY">BIO_DIVERSITY</option>
+                  <option value="OPERATIONS">OPERATIONS</option>
                 </select>
               </label>
               <label className="flex flex-col gap-1 md:col-span-2">
                 <span className="font-label text-label-md text-on-surface">Description</span>
                 <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
                   rows="2"
                   placeholder="Scope, target district, and expected deliverables..."
                   className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface">Approved Budget (INR · SIMULATED)</span>
+                <span className="font-label text-label-md text-on-surface">Approved Budget (INR)</span>
                 <input
                   type="text"
-                  defaultValue="12,50,000"
+                  name="budget"
+                  value={formData.budget}
+                  onChange={handleChange}
                   className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  required
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface">Start Date</span>
                 <input
                   type="date"
-                  defaultValue="2027-01-01"
+                  name="startDate"
+                  value={formData.startDate}
+                  onChange={handleChange}
                   className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  required
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface">End Date</span>
                 <input
                   type="date"
-                  defaultValue="2027-12-31"
+                  name="endDate"
+                  value={formData.endDate}
+                  onChange={handleChange}
                   className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  required
                 />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface">Status</span>
-                <select className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
-                  <option>Active</option>
-                  <option>Planned</option>
-                  <option>On Hold</option>
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleChange}
+                  className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Planned">Planned</option>
+                  <option value="On Hold">On Hold</option>
                 </select>
               </label>
-              <div className="md:col-span-3 flex justify-end">
-                <button type="submit" className="inline-flex items-center justify-center px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer">
-                  Save Programme
+              <div className="md:col-span-3 flex justify-end gap-gutter-sm">
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  disabled={saving}
+                  className="inline-flex items-center justify-center px-gutter-lg py-2.5 rounded-md bg-surface-container border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container-high transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Reset
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center justify-center px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Save Programme'}
                 </button>
               </div>
-              <p id="prog-saved" role="status" hidden className="md:col-span-3 font-body text-body-sm text-success">Programme PRG-HLT-09 registered (SIMULATED).</p>
+              {savedCode && (
+                <p role="status" className="md:col-span-3 font-body text-body-sm text-success">
+                  Programme {savedCode} saved successfully.
+                </p>
+              )}
+              {saveError && (
+                <p role="alert" className="md:col-span-3 font-body text-body-sm text-error">
+                  Error: {saveError}
+                </p>
+              )}
             </form>
           </section>
         </main>

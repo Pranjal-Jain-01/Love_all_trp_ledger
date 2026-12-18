@@ -1,9 +1,7 @@
 
 const express = require("express");
 
-const {
-  calculateGrantApplication
-} = require("../controllers/grantApplication.controller");
+const {calculateGrantApplication} = require("../controllers/grantApplication.controller");
 
 const router = express.Router();
 
