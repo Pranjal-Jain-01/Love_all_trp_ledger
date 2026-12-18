@@ -1,7 +1,5 @@
 
-const {
-  calculateGrantApplication
-} = require("../../src/services/grantApplication.service");
+const {calculateGrantApplication} = require("../../src/services/grantApplication.service");
 
 describe("Grant Application Service Unit Tests", () => {
 

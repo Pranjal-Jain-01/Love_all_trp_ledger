@@ -2,19 +2,12 @@
 const express = require("express");
 const request = require("supertest");
 
-const grantApplicationRoutes = require(
-  "../../src/routes/grantApplication.routes"
-);
-
-// Create an isolated Express app for testing this module.
+const grantApplicationRoutes = require("../../src/routes/grantApplication.routes");
 const app = express();
 
 app.use(express.json());
 
-app.use(
-  "/api/grant-applications",
-  grantApplicationRoutes
-);
+app.use("/api/grant-applications", grantApplicationRoutes);
 
 describe("Grant Application API Integration Tests", () => {
 
