@@ -1,15 +1,118 @@
-// AuthContext - Global authentication state management
-// Provides auth state and methods to all components
+// AuthContext - Global authentication state management with role-based access
+// Provides auth state, role, and methods to all components
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/auth/auth.service';
 import { routes } from '../routes';
+
+// Define available roles and their permissions
+export const USER_ROLES = {
+  NGO_ADMIN: 'ngo_admin',
+  FINANCE_OFFICER: 'finance_officer',
+  FIELD_WORKER: 'field_worker',
+  SUPERVISOR: 'supervisor',
+  PROGRAMME_MANAGER: 'programme_manager',
+};
+
+// Role to route mapping for login redirects
+export const ROLE_DEFAULT_ROUTES = {
+  [USER_ROLES.NGO_ADMIN]: '/admin-dashboard',
+  [USER_ROLES.FINANCE_OFFICER]: '/finance-dashboard',
+  [USER_ROLES.FIELD_WORKER]: '/field-dashboard',
+  [USER_ROLES.SUPERVISOR]: '/admin-dashboard',
+  [USER_ROLES.PROGRAMME_MANAGER]: '/admin-programmes',
+};
+
+// Pages accessible by each role
+export const ROLE_PERMISSIONS = {
+  [USER_ROLES.NGO_ADMIN]: [
+    'admin-dashboard', 'admin-org-profile', 'admin-employees', 'admin-employees-split',
+    'admin-programmes', 'admin-assignments', 'admin-settings', 'admin-users',
+    'admin-organisations', 'admin-analytics', 'admin-documents',
+    'finance-dashboard', 'finance-contributions', 'finance-transfers',
+    'field-dashboard', 'field-submissions', 'field-submit-activity',
+    'public-ledger', 'public-traceability',
+  ],
+  [USER_ROLES.FINANCE_OFFICER]: [
+    'finance-dashboard', 'finance-contributions', 'finance-transfers',
+    'public-ledger',
+  ],
+  [USER_ROLES.FIELD_WORKER]: [
+    'field-dashboard', 'field-submissions', 'field-submit-activity',
+    'public-ledger',
+  ],
+  [USER_ROLES.SUPERVISOR]: [
+    'admin-dashboard', 'admin-employees', 'admin-programmes', 'admin-assignments',
+    'finance-dashboard', 'field-dashboard', 'field-submissions',
+    'public-ledger',
+  ],
+  [USER_ROLES.PROGRAMME_MANAGER]: [
+    'admin-dashboard', 'admin-programmes', 'admin-assignments',
+    'finance-dashboard', 'field-dashboard',
+    'public-ledger',
+  ],
+};
+
+// Mock user data for each role (for demo purposes)
+export const MOCK_USERS = {
+  [USER_ROLES.NGO_ADMIN]: {
+    id: 'EMP-042-001',
+    name: 'Priya Nair',
+    email: 'priya.nair@sahyadritrust.org.sim',
+    role: USER_ROLES.NGO_ADMIN,
+    roleLabel: 'NGO Administrator',
+    employeeId: 'ASIP-NGO-042',
+    organisation: 'Sahyadri Rural Trust',
+    avatar: 'PN',
+  },
+  [USER_ROLES.FINANCE_OFFICER]: {
+    id: 'EMP-042-008',
+    name: 'Arjun Deshmukh',
+    email: 'arjun.d@sahyadritrust.org.sim',
+    role: USER_ROLES.FINANCE_OFFICER,
+    roleLabel: 'Finance Officer',
+    employeeId: 'ASIP-NGO-043',
+    organisation: 'Sahyadri Rural Trust',
+    avatar: 'AD',
+  },
+  [USER_ROLES.FIELD_WORKER]: {
+    id: 'EMP-042-019',
+    name: 'Vikram Patil',
+    email: 'vikram.p@sahyadritrust.org.sim',
+    role: USER_ROLES.FIELD_WORKER,
+    roleLabel: 'Field Worker',
+    employeeId: 'ASIP-NGO-044',
+    organisation: 'Sahyadri Rural Trust',
+    avatar: 'VP',
+  },
+  [USER_ROLES.SUPERVISOR]: {
+    id: 'EMP-042-014',
+    name: 'Meera Joshi',
+    email: 'meera.j@sahyadritrust.org.sim',
+    role: USER_ROLES.SUPERVISOR,
+    roleLabel: 'Supervisor',
+    employeeId: 'ASIP-NGO-045',
+    organisation: 'Sahyadri Rural Trust',
+    avatar: 'MJ',
+  },
+  [USER_ROLES.PROGRAMME_MANAGER]: {
+    id: 'EMP-042-003',
+    name: 'Anita Desai',
+    email: 'anita.desai@sahyadritrust.org.sim',
+    role: USER_ROLES.PROGRAMME_MANAGER,
+    roleLabel: 'Programme Manager',
+    employeeId: 'ASIP-NGO-046',
+    organisation: 'Sahyadri Rural Trust',
+    avatar: 'AD',
+  },
+};
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [selectedRole, setSelectedRole] = useState(null);
 
   // Initialize auth on mount
   useEffect(() => {
@@ -26,7 +129,6 @@ export function AuthProvider({ children }) {
       const response = await authService.getProfile();
       setUser(response.user || response);
     } catch (err) {
-      // Try to refresh token
       try {
         await authService.refreshToken();
         const response = await authService.getProfile();
@@ -34,16 +136,25 @@ export function AuthProvider({ children }) {
       } catch {
         authService.logout();
         setUser(null);
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
     }
   }, []);
 
-  const login = useCallback(async (credentials) => {
+  const login = useCallback(async (credentials, role) => {
     const response = await authService.login(credentials);
-    setUser(response.user);
-    return response;
+    const userData = response.user || MOCK_USERS[role];
+    setUser(userData);
+    setSelectedRole(role);
+    return { ...response, user: userData, role };
+  }, []);
+
+  const setRole = useCallback((role) => {
+    setSelectedRole(role);
+    if (MOCK_USERS[role]) {
+      setUser(MOCK_USERS[role]);
+    }
   }, []);
 
   const register = useCallback(async (userData) => {
@@ -53,6 +164,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await authService.logout();
     setUser(null);
+    setSelectedRole(null);
     window.location.href = routes.auth.login;
   }, []);
 
@@ -60,15 +172,42 @@ export function AuthProvider({ children }) {
     setUser(prev => prev ? { ...prev, ...userData } : null);
   }, []);
 
+  const hasPermission = useCallback((routeName) => {
+    if (!selectedRole) return false;
+    const permissions = ROLE_PERMISSIONS[selectedRole] || [];
+    return permissions.includes(routeName);
+  }, [selectedRole]);
+
+  const canAccess = useCallback((routeNames) => {
+    if (!selectedRole) return false;
+    const permissions = ROLE_PERMISSIONS[selectedRole] || [];
+    return routeNames.some(name => permissions.includes(name));
+  }, [selectedRole]);
+
+  const isAdmin = selectedRole === USER_ROLES.NGO_ADMIN;
+  const isFinance = selectedRole === USER_ROLES.FINANCE_OFFICER;
+  const isField = selectedRole === USER_ROLES.FIELD_WORKER;
+
   const value = {
     user,
     loading,
+    selectedRole,
+    setSelectedRole: setRole,
     isAuthenticated: !!user,
     login,
     register,
     logout,
     updateUser,
     refreshAuth: initAuth,
+    hasPermission,
+    canAccess,
+    isAdmin,
+    isFinance,
+    isField,
+    ROLE_PERMISSIONS,
+    USER_ROLES,
+    ROLE_DEFAULT_ROUTES,
+    MOCK_USERS,
   };
 
   return (
@@ -78,10 +217,10 @@ export function AuthProvider({ children }) {
   );
 }
 
-export function useAuthContext() {
+export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuthContext must be used within AuthProvider');
+    throw new Error('useAuth must be used within AuthProvider');
   }
   return context;
 }

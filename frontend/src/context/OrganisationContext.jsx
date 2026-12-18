@@ -3,12 +3,12 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { organisationService } from '../services/organisation/organisation.service';
-import { useAuthContext } from './AuthContext';
+import { useAuth } from './AuthContext';
 
 const OrganisationContext = createContext(null);
 
 export function OrganisationProvider({ children }) {
-  const { user } = useAuthContext();
+  const { user } = useAuth();
   const [organisations, setOrganisations] = useState([]);
   const [currentOrg, setCurrentOrg] = useState(null);
   const [loading, setLoading] = useState(false);
