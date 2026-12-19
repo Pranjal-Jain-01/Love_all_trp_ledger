@@ -2,3 +2,4 @@ node_modules/
 .env
 /src/generated/prisma
 /data/ledger-prototype.sqlite
+/data/private-ledger.sqlite

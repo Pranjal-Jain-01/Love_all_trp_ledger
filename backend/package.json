@@ -15,7 +15,12 @@
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "db:seed": "node prisma/seed.js",
-    "db:reset": "prisma migrate reset --force && node prisma/seed.js"
+    "db:reset": "prisma migrate reset --force && node prisma/seed.js",
+    "ledger:seed": "node src/ledger-prototype/seedEvents.js",
+    "ledger:verify": "node src/ledger-prototype/verifyEvents.js",
+    "ledger:build-blocks": "node src/ledger-prototype/buildBlocks.js",
+    "ledger:verify-chain": "node src/ledger-prototype/verifyChain.js",
+    "ledger:verify-event": "node src/ledger-prototype/verifyEvent.js"
   },
   "keywords": [],
   "author": "",
