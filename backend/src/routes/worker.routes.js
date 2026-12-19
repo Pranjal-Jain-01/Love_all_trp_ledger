@@ -9,8 +9,8 @@ const {viewAssignedProgrammes , viewJobDetails} = require("../controllers/worker
 router.use(authenticate);
 router.use(requireRole("FIELD_WORKER"));
 
-router.post('/viewAssignedProgrammes' , viewAssignedProgrammes);
+router.get('/assigned-programmes' , viewAssignedProgrammes);
 
-router.post('/viewJobDetails' , viewJobDetails);
+router.get('/job-details/:jobCode' , viewJobDetails);
 
 module.exports = router;
