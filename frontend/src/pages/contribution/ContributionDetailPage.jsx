@@ -154,7 +154,7 @@ export function ContributionDetailPage() {
           <div className="card">
             <div className="card-header">
               <h3>Documents</h3>
-              <Link to={routes.contribution.detail(id)}/documents className="btn btn-sm btn-primary">Add Document</Link>
+              <Link to={`${routes.contribution.detail(id)}/documents`} className="btn btn-sm btn-primary">Add Document</Link>
             </div>
             <div className="table-responsive">
               <table className="data-table">

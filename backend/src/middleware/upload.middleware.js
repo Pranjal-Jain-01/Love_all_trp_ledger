@@ -10,13 +10,19 @@ const upload = multer({
   fileFilter: (req, file, cb) => {
     const allowedTypes = [
       "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "text/plain",
       "image/jpeg",
-      "image/png"
+      "image/png",
+      "image/gif"
     ];
 
     if (!allowedTypes.includes(file.mimetype)) {
       return cb(
-        new Error("Only PDF, JPG and PNG files are allowed")
+        new Error("Only PDF, DOC, DOCX, XLS, XLSX, JPG, PNG and GIF files are allowed")
       );
     }
 

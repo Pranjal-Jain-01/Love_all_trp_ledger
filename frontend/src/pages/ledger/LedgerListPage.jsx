@@ -77,7 +77,7 @@ export function LedgerListPage() {
         </div>
         <div className="page-actions">
           {canCreate && (
-            <Link to={routes.ledger.entries}/new className="btn btn-primary">
+            <Link to={`${routes.ledger.entries}/new`} className="btn btn-primary">
               New Entry
             </Link>
           )}

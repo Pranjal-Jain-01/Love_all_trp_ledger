@@ -1,38 +1,106 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 export function ASIPLoginPage() {
   const navigate = useNavigate();
-  const [selectedRole, setSelectedRole] = useState('');
-  const [email, setEmail] = useState('priya.nair@sahyadritrust.org.sim');
-  const [password, setPassword] = useState('DemoPass#2026');
+  const { login } = useAuth();
+  const [selectedRole, setSelectedRoleState] = useState('');
+  const [email, setEmail] = useState('orgadmin@test.org');
+  const [password, setPassword] = useState('password123');
   const [showPassword, setShowPassword] = useState(false);
   const [showError, setShowError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
 
   const roles = [
-    { value: '/admin-dashboard', label: 'NGO Administrator — Priya Nair (ASIP-NGO-042)' },
-    { value: '/admin-programmes', label: 'NGO Administrator — Programme Management' },
-    { value: '/admin-employees', label: 'NGO Administrator — Employee Management' },
-    { value: '/org-register', label: 'New Organisation Onboarding' },
+    { value: 'ngo_admin', label: 'NGO Administrator — Org Admin (orgadmin@test.org)' },
+    { value: 'finance_officer', label: 'Finance Officer' },
+    { value: 'programme_manager', label: 'Programme Manager' },
+    { value: 'supervisor', label: 'Supervisor (superadmin@loveall.org)' },
+    { value: 'field_worker', label: 'Field Worker (fieldworker@test.org)' },
   ];
 
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Validate required fields
     if (!email.trim() || !password) {
       setShowError(true);
+      setErrorMessage('Please enter your email and password.');
       return;
     }
+
+    // Validate workspace role is selected
+    if (!selectedRole) {
+      setShowError(true);
+      setErrorMessage('Please select your workspace role. Each account is tied to a specific role.');
+      return;
+    }
+
     setShowError(false);
-    if (selectedRole) {
-      navigate(selectedRole);
-    } else {
-      navigate('/admin-dashboard');
+    setErrorMessage('');
+    setIsLoading(true);
+
+    try {
+      // Call backend login API
+      const response = await login({ email, password }, selectedRole);
+      const userData = response.user;
+
+      // Map backend role to frontend role
+      const backendToFrontendRole = {
+        'ORG_ADMIN': 'ngo_admin',
+        'FINANCE_OFFICER': 'finance_officer',
+        'PROGRAMME_MANAGER': 'programme_manager',
+        'SUPERVISOR': 'supervisor',
+        'FIELD_WORKER': 'field_worker',
+        'USER': 'ngo_admin',
+      };
+      const actualUserRole = backendToFrontendRole[userData?.role] || 'ngo_admin';
+
+      // SECURITY CHECK: Verify selected role matches actual user role
+      if (selectedRole !== actualUserRole) {
+        const roleLabels = {
+          'ngo_admin': 'NGO Administrator',
+          'finance_officer': 'Finance Officer',
+          'programme_manager': 'Programme Manager',
+          'supervisor': 'Supervisor',
+          'field_worker': 'Field Worker',
+        };
+        const selectedLabel = roleLabels[selectedRole] || selectedRole;
+        const actualLabel = roleLabels[actualUserRole] || actualUserRole;
+
+        setShowError(true);
+        setErrorMessage(
+          `Access denied: This account is registered as "${actualLabel}". ` +
+          `You selected "${selectedLabel}". ` +
+          `Please select the correct workspace role for this account.`
+        );
+        setIsLoading(false);
+        return;
+      }
+
+      // Navigate based on verified role
+      const roleRoutes = {
+        'ngo_admin': '/admin-dashboard',
+        'finance_officer': '/finance-dashboard',
+        'programme_manager': '/admin-programmes',
+        'supervisor': '/admin-dashboard',
+        'field_worker': '/field-dashboard',
+      };
+
+      navigate(roleRoutes[actualUserRole] || '/admin-dashboard');
+    } catch (err) {
+      setShowError(true);
+      setErrorMessage(err.message || 'Login failed. Please check your credentials.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -75,17 +143,18 @@ export function ASIPLoginPage() {
             className="flex items-start gap-gutter-sm p-gutter-md rounded-md bg-error-container border border-error/25 text-on-error-container"
           >
             <span className="material-symbols-outlined text-[18px] text-error shrink-0 mt-0.5" aria-hidden="true">error</span>
-            <p className="font-body text-body-sm flex-1">Please enter your official email or Employee ID and password.</p>
+            <p className="font-body text-body-sm flex-1">{errorMessage || 'Please enter your official email or Employee ID and password.'}</p>
           </div>
 
           <form id="app-login-form" className="flex flex-col gap-gutter-md" onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-gutter-xs">
-              <label htmlFor="role-select" className="font-label text-label-lg text-umber">Workspace Role (Prototype Routing)</label>
+              <label htmlFor="role-select" className="font-label text-label-lg text-umber">Workspace Role</label>
               <select
                 id="role-select"
                 value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value)}
+                onChange={(e) => setSelectedRoleState(e.target.value)}
                 className="w-full px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-umber focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                disabled={isLoading}
               >
                 <option value="">Select your workspace role</option>
                 {roles.map((role, index) => (
@@ -145,10 +214,17 @@ export function ASIPLoginPage() {
 
             <button
               type="submit"
-              className="w-full mt-gutter-xs inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer"
+              disabled={isLoading}
+              className="w-full mt-gutter-xs inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>Sign In to Workspace</span>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              <span>{isLoading ? 'Signing in...' : 'Sign In to Workspace'}</span>
+              {isLoading && (
+                <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+              )}
+              {!isLoading && <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>}
             </button>
           </form>
 

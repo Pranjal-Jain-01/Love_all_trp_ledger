@@ -6,52 +6,34 @@ import { AuthProvider } from './context/AuthContext';
 import { OrganisationProvider } from './context/OrganisationContext';
 import { ASIPLoginPage } from './pages/auth/ASIPLoginPage';
 import { FieldworkLoginPage } from './pages/auth/FieldworkLoginPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
+import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { VerifyEmailPage } from './pages/auth/VerifyEmailPage';
 import { OrgRegisterPage } from './pages/auth/OrgRegisterPage';
 import { AdminEmployeesPage } from './pages/admin/AdminEmployeesPage';
 import { AdminEmployeesSplitPage } from './pages/admin/AdminEmployeesSplitPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { AdminOrgProfilePage } from './pages/admin/AdminOrgProfilePage';
+import { AdminOrganisationsPage } from './pages/admin/AdminOrganisationsPage';
 import { AdminProgrammesPage } from './pages/admin/AdminProgrammesPage';
 import { AdminAssignmentsPage } from './pages/admin/AdminAssignmentsPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
+import { AdminDocumentsPage } from './pages/admin/AdminDocumentsPage';
 import { FinanceDashboardPage } from './pages/finance/FinanceDashboardPage';
 import { FinanceContributionsPage } from './pages/finance/FinanceContributionsPage';
 import { FinanceTransfersPage } from './pages/finance/FinanceTransfersPage';
+import { FinanceExpenseNewPage } from './pages/finance/FinanceExpenseNewPage';
 import { FieldSubmissionsPage } from './pages/field/FieldSubmissionsPage';
 import { FieldDashboardPage } from './pages/field/FieldDashboardPage';
 import { FieldSubmitActivityPage } from './pages/field/FieldSubmitActivityPage';
+import { VerifierCentrePage } from './pages/verifier/VerifierCentrePage';
+import { VerifierDashboardPage } from './pages/verifier/VerifierDashboardPage';
 import { PublicLedgerPage } from './pages/public/PublicLedgerPage';
+import { PublicTraceabilityPage } from './pages/public/PublicTraceabilityPage';
+import { DocUploadPage } from './pages/documents/DocUploadPage';
 import './App.css';
-
-// Placeholder components for routes referenced in login page
-function ForgotPassword() {
-  return (
-    <div className="p-8 bg-surface min-h-screen">
-      <h1 className="font-headline text-headline-lg text-umber mb-4">Forgot Password</h1>
-      <p className="text-on-surface-variant">Forgot Password - Coming Soon</p>
-      <a href="/" className="mt-4 inline-block text-primary hover:underline">← Back to Login</a>
-    </div>
-  );
-}
-
-function DocUpload() {
-  return (
-    <div className="p-8 bg-surface min-h-screen">
-      <h1 className="font-headline text-headline-lg text-umber mb-4">Document Upload</h1>
-      <p className="text-on-surface-variant">Continue Pending Certificate Upload - Coming Soon</p>
-      <a href="/" className="mt-4 inline-block text-primary hover:underline">← Back to Login</a>
-    </div>
-  );
-}
-
-function PublicTraceabilityPage() {
-  return (
-    <div className="p-8 bg-surface min-h-screen">
-      <h1 className="font-headline text-headline-lg text-umber mb-4">Traceability Explorer</h1>
-      <p className="text-on-surface-variant">Traceability Explorer - Coming Soon</p>
-      <a href="/public-ledger" className="mt-4 inline-block text-primary hover:underline">← Back to Public Ledger</a>
-    </div>
-  );
-}
 
 function App() {
   return (
@@ -61,23 +43,34 @@ function App() {
           <Routes>
             {/* Auth Routes */}
             <Route path="/" element={<ASIPLoginPage />} />
+            <Route path="/login" element={<ASIPLoginPage />} />
             <Route path="/field-login" element={<FieldworkLoginPage />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/org-register" element={<OrgRegisterPage />} />
-            <Route path="/doc-upload" element={<DocUpload />} />
+            <Route path="/doc-upload" element={<DocUploadPage />} />
 
             {/* Admin Routes */}
             <Route path="/admin-dashboard" element={<AdminDashboardPage />} />
             <Route path="/admin-org-profile" element={<AdminOrgProfilePage />} />
+            <Route path="/admin-organisations" element={<AdminOrganisationsPage />} />
             <Route path="/admin-employees" element={<AdminEmployeesPage />} />
             <Route path="/admin-employees-split" element={<AdminEmployeesSplitPage />} />
             <Route path="/admin-programmes" element={<AdminProgrammesPage />} />
             <Route path="/admin-assignments" element={<AdminAssignmentsPage />} />
+            <Route path="/admin-users" element={<AdminUsersPage />} />
+            <Route path="/admin-documents" element={<AdminDocumentsPage />} />
+            <Route path="/verifier-dashboard" element={<VerifierDashboardPage />} />
+            <Route path="/verifier-centre" element={<VerifierCentrePage />} />
+            <Route path="/admin-analytics" element={<AdminAnalyticsPage />} />
+            <Route path="/admin-settings" element={<AdminSettingsPage />} />
 
             {/* Finance Routes */}
             <Route path="/finance-dashboard" element={<FinanceDashboardPage />} />
             <Route path="/finance-contributions" element={<FinanceContributionsPage />} />
             <Route path="/finance-transfers" element={<FinanceTransfersPage />} />
+            <Route path="/finance-expense-new" element={<FinanceExpenseNewPage />} />
 
             {/* Field Routes */}
             <Route path="/field-dashboard" element={<FieldDashboardPage />} />

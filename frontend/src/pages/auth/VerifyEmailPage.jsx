@@ -2,15 +2,14 @@
 // Mirrors backend auth verify-email route
 
 import { useState, useEffect } from 'react';
-import { useAuthContext } from '../../context/AuthContext';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { routes } from '../../routes';
+import { authService } from '../../services/auth/auth.service';
 
 export function VerifyEmailPage() {
   const [status, setStatus] = useState('verifying'); // verifying, success, error
   const [message, setMessage] = useState('');
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   const token = searchParams.get('token');
 
@@ -23,7 +22,6 @@ export function VerifyEmailPage() {
       }
 
       try {
-        const { authService } = await import('../../services/auth/auth.service');
         await authService.verifyEmail(token);
         setStatus('success');
         setMessage('Email verified successfully!');
@@ -38,7 +36,6 @@ export function VerifyEmailPage() {
 
   const handleResend = async () => {
     try {
-      const { authService } = await import('../../services/auth/auth.service');
       await authService.resendVerification();
       setMessage('Verification email sent!');
     } catch (err) {

@@ -40,21 +40,25 @@ async function viewAssignedProgrammes(req, res) {
                             organisationId: {
                                 in: organisationIds
                             },
-                            isActive: true
+                            status: { not: "ARCHIVED" }
                         }
                     }
                 },
                 select: {
                     id: true,
                     assignedAt: true,
+                    role: true,
 
                     programme: {
                         select: {
                             id: true,
-                            programmeCode: true,
                             name: true,
-                            purpose: true,
-                            description: true
+                            description: true,
+                            status: true,
+                            startDate: true,
+                            endDate: true,
+                            location: true,
+                            targetAudience: true
                         }
                     }
                 },

@@ -2,6 +2,12 @@
 // Central export for common/shared components
 // Individual feature components should be imported from their specific directories
 
+// Layout components
+export { Sidebar } from './layout/Sidebar';
+export { Header } from './layout/Header';
+export { MobileDrawer } from './layout/MobileDrawer';
+export { PageLayout } from './layout/PageLayout';
+
 // Common components (already exist in components/common/)
 // export { Button } from './common/Button';
 // export { Input } from './common/Input';
@@ -24,13 +30,6 @@
 // export { Radio } from './forms/Radio';
 // export { DatePicker } from './forms/DatePicker';
 // export { FileUpload } from './forms/FileUpload';
-
-// Layout components (already exist in components/layout/)
-// export { Header } from './layout/Header';
-// export { Sidebar } from './layout/Sidebar';
-// export { Footer } from './layout/Footer';
-// export { PageLayout } from './layout/PageLayout';
-// export { Container } from './layout/Container';
 
 // Table components (already exist in components/tables/)
 // export { DataTable } from './tables/DataTable';

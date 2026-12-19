@@ -2,13 +2,11 @@
 // Mirrors backend auth forgot-password route
 
 import { useState } from 'react';
-import { useAuthContext } from '../../context/AuthContext';
 import { routes } from '../../routes';
-import { validateForm } from '../../utils/validation';
-import { required, email } from '../../utils/validation';
+import { email, required, validateForm } from '../../utils/validation';
+import { authService } from '../../services/auth/auth.service';
 
 export function ForgotPasswordPage() {
-  const { login } = useAuthContext();
   const [formData, setFormData] = useState({ email: '' });
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
@@ -36,11 +34,9 @@ export function ForgotPasswordPage() {
 
     setLoading(true);
     try {
-      // Call auth service forgot password
-      const { authService } = await import('../../services/auth/auth.service');
-      await authService.forgotPassword(formData.email);
+      await authService.forgotPassword(formData.email.trim());
       setMessage('If the email exists, a password reset link has been sent.');
-    } catch (err) {
+    } catch {
       setMessage('If the email exists, a password reset link has been sent.');
     } finally {
       setLoading(false);

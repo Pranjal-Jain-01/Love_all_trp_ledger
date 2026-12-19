@@ -26,7 +26,7 @@ async function authenticate(req, res, next) {
     );
 
     // Find user in database
-    const user = await prisma.User.findUnique({
+    const user = await prisma.user.findUnique({
       where: {
         id: decoded.id
       }
@@ -39,11 +39,12 @@ async function authenticate(req, res, next) {
       });
     }
 
-    // Check if user is active (using organisationMembershipStatus)
-    if (user.organisationMembershipStatus !== "ACTIVE" && user.organisationMembershipStatus !== "PENDING") {
+    // Check if user is explicitly deactivated (not just missing org membership)
+    // Users can exist without organisation membership - org checks are done at route level
+    if (user.organisationMembershipStatus === "INACTIVE" || user.organisationMembershipStatus === "REJECTED") {
       return res.status(403).json({
         success: false,
-        message: "Account is not active"
+        message: "Account is deactivated"
       });
     }
 

@@ -133,9 +133,16 @@ class ApiClient {
   }
 
   // File upload
-  upload(endpoint, file, onProgress) {
+  upload(endpoint, file, metadata = {}, onProgress) {
     const formData = new FormData();
     formData.append('file', file);
+
+    // Append metadata fields
+    Object.entries(metadata).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        formData.append(key, value);
+      }
+    });
 
     return this.request(endpoint, {
       method: 'POST',

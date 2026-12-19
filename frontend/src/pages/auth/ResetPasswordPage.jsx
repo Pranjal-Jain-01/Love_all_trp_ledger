@@ -1,12 +1,11 @@
 // Reset Password Page
 // Mirrors backend auth reset-password route
 
-import { useState, useEffect } from 'react';
-import { useAuthContext } from '../../context/AuthContext';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routes } from '../../routes';
-import { validateForm } from '../../utils/validation';
-import { required, minLength, password, confirmPassword } from '../../utils/validation';
+import { confirmPassword, minLength, password, required, validateForm } from '../../utils/validation';
+import { authService } from '../../services/auth/auth.service';
 
 export function ResetPasswordPage() {
   const [formData, setFormData] = useState({
@@ -16,18 +15,10 @@ export function ResetPasswordPage() {
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [tokenValid, setTokenValid] = useState(true);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const token = searchParams.get('token');
-
-  useEffect(() => {
-    if (!token) {
-      setTokenValid(false);
-      setError('Invalid or missing reset token');
-    }
-  }, [token]);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -54,7 +45,6 @@ export function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      const { authService } = await import('../../services/auth/auth.service');
       await authService.resetPassword(token, formData.password);
       navigate(routes.auth.login);
     } catch (err) {
@@ -64,7 +54,7 @@ export function ResetPasswordPage() {
     }
   };
 
-  if (!tokenValid) {
+  if (!token) {
     return (
       <div className="auth-page reset-password-page">
         <div className="auth-container">
@@ -72,7 +62,7 @@ export function ResetPasswordPage() {
             <div className="auth-header">
               <h1>Invalid Reset Link</h1>
             </div>
-            <div className="alert alert-error">{error}</div>
+            <div className="alert alert-error">{error || 'Invalid or missing reset token'}</div>
             <a href={routes.auth.forgotPassword} className="btn btn-primary">
               Request New Link
             </a>

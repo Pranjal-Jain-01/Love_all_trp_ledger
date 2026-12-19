@@ -29,12 +29,13 @@ export const ROLE_PERMISSIONS = {
     'admin-dashboard', 'admin-org-profile', 'admin-employees', 'admin-employees-split',
     'admin-programmes', 'admin-assignments', 'admin-settings', 'admin-users',
     'admin-organisations', 'admin-analytics', 'admin-documents',
-    'finance-dashboard', 'finance-contributions', 'finance-transfers',
+    'finance-dashboard', 'finance-contributions', 'finance-transfers', 'finance-expense-new',
     'field-dashboard', 'field-submissions', 'field-submit-activity',
     'public-ledger', 'public-traceability',
+    'verifier-dashboard', 'verifier-centre',
   ],
   [USER_ROLES.FINANCE_OFFICER]: [
-    'finance-dashboard', 'finance-contributions', 'finance-transfers',
+    'finance-dashboard', 'finance-contributions', 'finance-transfers', 'finance-expense-new',
     'public-ledger',
   ],
   [USER_ROLES.FIELD_WORKER]: [
@@ -45,6 +46,7 @@ export const ROLE_PERMISSIONS = {
     'admin-dashboard', 'admin-employees', 'admin-programmes', 'admin-assignments',
     'finance-dashboard', 'field-dashboard', 'field-submissions',
     'public-ledger',
+    'verifier-dashboard', 'verifier-centre',
   ],
   [USER_ROLES.PROGRAMME_MANAGER]: [
     'admin-dashboard', 'admin-programmes', 'admin-assignments',
@@ -128,6 +130,7 @@ export function AuthProvider({ children }) {
     try {
       const response = await authService.getProfile();
       setUser(response.user || response);
+      setLoading(false);
     } catch (err) {
       try {
         await authService.refreshToken();

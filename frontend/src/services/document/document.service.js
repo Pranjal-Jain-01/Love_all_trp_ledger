@@ -30,8 +30,8 @@ export const documentService = {
   },
 
   // Upload document file
-  async upload(file, onProgress) {
-    return apiClient.upload('/documents/upload', file, onProgress);
+  async upload(file, metadata, onProgress) {
+    return apiClient.upload('/documents/upload', file, metadata, onProgress);
   },
 
   // Download document

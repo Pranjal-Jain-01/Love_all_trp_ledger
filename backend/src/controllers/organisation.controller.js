@@ -1,5 +1,5 @@
 const organisationService = require("../services/organisation.service");
-const { getOrganisationById } = require("../services/organisation.service");
+const { createError } = require("../services/organisation.service");
 
 async function registerOrganisation(req, res, next) {
   try {
@@ -96,7 +96,7 @@ async function getMyOrganisation(req, res, next) {
       });
     }
 
-    const organisation = await getOrganisationById(organisationId);
+    const organisation = await organisationService.getOrganisationById(organisationId);
 
     if (!organisation) {
       return res.status(404).json({
@@ -116,7 +116,324 @@ async function getMyOrganisation(req, res, next) {
   }
 }
 
+// List organisations (admin endpoint)
+async function listOrganisations(req, res, next) {
+  try {
+    const { page = 1, limit = 10, search, status } = req.query;
+    const result = await organisationService.listOrganisations({
+      page: parseInt(page),
+      limit: parseInt(limit),
+      search,
+      status
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Organisations fetched successfully",
+      data: result.organisations,
+      pagination: result.pagination
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Get organisation by ID
+async function getOrganisationById(req, res, next) {
+  try {
+    const { id } = req.params;
+    const organisation = await organisationService.getOrganisationById(id);
+
+    if (!organisation) {
+      return res.status(404).json({
+        success: false,
+        message: "Organisation not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Organisation fetched successfully",
+      data: organisation
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Update organisation
+async function updateOrganisation(req, res, next) {
+  try {
+    const { id } = req.params;
+    const data = req.body;
+
+    const organisation = await organisationService.updateOrganisation(id, data);
+
+    return res.status(200).json({
+      success: true,
+      message: "Organisation updated successfully",
+      data: organisation
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        success: false,
+        message: "Organisation not found"
+      });
+    }
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
+// Delete organisation
+async function deleteOrganisation(req, res, next) {
+  try {
+    const { id } = req.params;
+    await organisationService.deleteOrganisation(id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Organisation deleted successfully"
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        success: false,
+        message: "Organisation not found"
+      });
+    }
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
+// Get organisation members
+async function getOrganisationMembers(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { page = 1, limit = 10, role, status } = req.query;
+
+    const result = await organisationService.getOrganisationMembers(id, {
+      page: parseInt(page),
+      limit: parseInt(limit),
+      role,
+      status
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Members fetched successfully",
+      data: result.members,
+      pagination: result.pagination
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Add member to organisation (invite)
+async function addOrganisationMember(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { email, role } = req.body;
+
+    if (!email || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "Email and role are required"
+      });
+    }
+
+    const result = await organisationService.inviteUser(id, email, role, req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: result.message,
+      data: result
+    });
+  } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
+// Update member role
+async function updateOrganisationMember(req, res, next) {
+  try {
+    const { id, userId } = req.params;
+    const { organisationRole } = req.body;
+
+    if (!organisationRole) {
+      return res.status(400).json({
+        success: false,
+        message: "organisationRole is required"
+      });
+    }
+
+    const member = await organisationService.updateMemberRole(id, userId, organisationRole, req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Member role updated successfully",
+      data: member
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        success: false,
+        message: error.message
+      });
+    }
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
+// Remove member (deactivate)
+async function removeOrganisationMember(req, res, next) {
+  try {
+    const { id, userId } = req.params;
+
+    const member = await organisationService.removeMember(id, userId, req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Member removed successfully",
+      data: member
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        success: false,
+        message: error.message
+      });
+    }
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
+// Get organisation settings
+async function getOrganisationSettings(req, res, next) {
+  try {
+    const { id } = req.params;
+    const settings = await organisationService.getOrganisationSettings(id);
+
+    if (!settings) {
+      return res.status(404).json({
+        success: false,
+        message: "Organisation not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Settings fetched successfully",
+      data: settings
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Update organisation settings
+async function updateOrganisationSettings(req, res, next) {
+  try {
+    const { id } = req.params;
+    const data = req.body;
+
+    const settings = await organisationService.updateOrganisationSettings(id, data);
+
+    return res.status(200).json({
+      success: true,
+      message: "Settings updated successfully",
+      data: settings
+    });
+  } catch (error) {
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        success: false,
+        message: "Organisation not found"
+      });
+    }
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
+// Accept invitation
+async function acceptInvitation(req, res, next) {
+  try {
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "Token is required"
+      });
+    }
+
+    const result = await organisationService.acceptInvitation(token);
+
+    return res.status(200).json({
+      success: true,
+      message: "Invitation accepted successfully",
+      data: result
+    });
+  } catch (error) {
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+    next(error);
+  }
+}
+
 module.exports = {
   registerOrganisation,
-  getMyOrganisation
+  getMyOrganisation,
+  listOrganisations,
+  getOrganisationById,
+  updateOrganisation,
+  deleteOrganisation,
+  getOrganisationMembers,
+  addOrganisationMember,
+  updateOrganisationMember,
+  removeOrganisationMember,
+  getOrganisationSettings,
+  updateOrganisationSettings,
+  acceptInvitation
 };
