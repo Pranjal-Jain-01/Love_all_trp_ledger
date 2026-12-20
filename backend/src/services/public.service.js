@@ -1,5 +1,7 @@
 const prisma = require("../database/prisma");
 
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 async function getPublicOrganisations(filters = {}, pagination = {}) {
   const { page = 1, limit = 10 } = pagination;
   const skip = (page - 1) * limit;
@@ -68,7 +70,9 @@ async function getPublicProgrammes(filters = {}, pagination = {}) {
   const take = limit;
 
   const where = { status: "ACTIVE" };
-  if (filters.organisationId) where.organisationId = filters.organisationId;
+  if (filters.organisationId && UUID_REGEX.test(filters.organisationId)) {
+    where.organisationId = filters.organisationId;
+  }
   if (filters.search) {
     where.OR = [
       { name: { contains: filters.search, mode: "insensitive" } },
@@ -103,7 +107,9 @@ async function getPublicActivities(filters = {}, pagination = {}) {
   const take = limit;
 
   const where = { impactState: { in: ["PLANNED", "IN_PROGRESS", "COMPLETED"] } };
-  if (filters.programmeId) where.programmeId = filters.programmeId;
+  if (filters.programmeId && UUID_REGEX.test(filters.programmeId)) {
+    where.programmeId = filters.programmeId;
+  }
   if (filters.search) {
     where.OR = [
       { jobCode: { contains: filters.search, mode: "insensitive" } },

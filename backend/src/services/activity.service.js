@@ -1,5 +1,7 @@
 const prisma = require("../database/prisma");
 
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 class ActivityService {
   // List activities with filters and pagination
   async listActivities(organisationId, params = {}) {
@@ -10,8 +12,8 @@ class ActivityService {
     const where = {
       organisationId,
       ...(status && { impactState: status }),
-      ...(programmeId && { programmeId }),
-      ...(userId && { submittedById: userId }),
+      ...(programmeId && UUID_REGEX.test(programmeId) && { programmeId }),
+      ...(userId && UUID_REGEX.test(userId) && { submittedById: userId }),
       ...(activityKind && { activityKind }),
       ...((startDate || endDate) && {
         occurredAt: {

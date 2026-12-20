@@ -168,12 +168,12 @@ export function AdminDocumentsPage() {
         page: currentPage,
         limit: pageSize,
         search: searchQuery,
-        status: filterStatus !== 'all' ? filterStatus : undefined,
-        type: filterType !== 'all' ? filterType : undefined,
-        entityType: filterEntityType !== 'all' ? filterEntityType : undefined,
         sortBy,
         sortOrder,
       };
+      if (filterStatus !== 'all') params.status = filterStatus;
+      if (filterType !== 'all') params.type = filterType;
+      if (filterEntityType !== 'all') params.entityType = filterEntityType;
       const response = await documentService.list(params);
       // Handle backend response format: { success, message, data, pagination }
       const docs = response.data || response.documents || [];
@@ -222,7 +222,11 @@ export function AdminDocumentsPage() {
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
       return next;
     });
   };
@@ -288,7 +292,7 @@ export function AdminDocumentsPage() {
         tags: uploadForm.tags.split(',').map(t => t.trim()).filter(Boolean),
       };
 
-      const response = await documentService.upload(
+      await documentService.upload(
         uploadForm.file,
         metadata,
         (progress) => setUploadProgress(progress)

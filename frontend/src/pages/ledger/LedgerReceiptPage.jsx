@@ -8,6 +8,10 @@ import apiClient from '../../services/api';
 // Shows: receipt ID, Merkle proof, containing block, and the day's block hash.
 // A receipt proves ledger inclusion only - it does not independently verify
 // field activity or spending. All values are simulated prototype data.
+//
+// Visual design mirrors the Stitch-generated HTML mock:
+// deep umber sidebar, surface tokens, material-symbols-outlined icons,
+// headline-lg Lora / title-md Plus Jakarta Sans typography.
 
 export function LedgerReceiptPage() {
   const { eventId } = useParams();
@@ -32,7 +36,7 @@ export function LedgerReceiptPage() {
     {
       path: '/ledger-receipt/EVT-SIM-001',
       label: 'Ledger Receipt',
-      icon: 'receipt',
+      icon: 'receipt_long',
       badge: 'SIMULATED',
       badgeClass: 'bg-warning-container text-on-warning-container',
     },
@@ -80,13 +84,6 @@ export function LedgerReceiptPage() {
     fetchDailyHash();
   };
 
-  const truncateHash = (hash, keep = 12) => {
-    if (!hash) return '-';
-    return hash.length > keep * 2 + 1
-      ? `${hash.slice(0, keep)}…${hash.slice(-keep)}`
-      : hash;
-  };
-
   if (loading) {
     return (
       <PageLayout
@@ -94,10 +91,16 @@ export function LedgerReceiptPage() {
         activeRoute="/ledger-receipt"
         organisation={{ name: 'Sahyadri Rural Trust' }}
         sidebarTitle="Admin Workspace"
+        sidebarSubtitle="ASIP · Atria Foundation"
         breadcrumbs={breadcrumbs}
         user={{ name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' }}
+        profileMenuItems={[
+          { href: '/admin-org-profile', label: 'Organisation Profile' },
+          { href: '/admin-settings', label: 'Platform Settings' },
+          { href: '/', label: 'Sign Out' },
+        ]}
       >
-        <div className="flex flex-col items-center justify-center min-h-[300px] gap-gutter-md">
+        <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
           <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
             hourglass_empty
           </span>
@@ -114,8 +117,14 @@ export function LedgerReceiptPage() {
         activeRoute="/ledger-receipt"
         organisation={{ name: 'Sahyadri Rural Trust' }}
         sidebarTitle="Admin Workspace"
+        sidebarSubtitle="ASIP · Atria Foundation"
         breadcrumbs={breadcrumbs}
         user={{ name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' }}
+        profileMenuItems={[
+          { href: '/admin-org-profile', label: 'Organisation Profile' },
+          { href: '/admin-settings', label: 'Platform Settings' },
+          { href: '/', label: 'Sign Out' },
+        ]}
       >
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col items-center justify-center gap-gutter-md min-h-[300px]">
           <span className="material-symbols-outlined text-[40px] text-error" aria-hidden="true">
@@ -131,7 +140,7 @@ export function LedgerReceiptPage() {
               className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                receipt
+                receipt_long
               </span>
               <span>View sample receipt (EVT-SIM-001)</span>
             </a>
@@ -141,7 +150,7 @@ export function LedgerReceiptPage() {
     );
   }
 
-  const { verified, verificationNote, block, proof, eventsInBlock, receiptId, simulated } = receipt;
+  const { verified: receiptVerified, verificationNote, block, proof, eventsInBlock, receiptId, simulated } = receipt;
 
   return (
     <PageLayout
@@ -149,263 +158,225 @@ export function LedgerReceiptPage() {
       activeRoute={`/ledger-receipt/${eventId}`}
       organisation={{ name: 'Sahyadri Rural Trust' }}
       sidebarTitle="Admin Workspace"
+      sidebarSubtitle="ASIP · Atria Foundation"
       breadcrumbs={breadcrumbs}
       user={{ name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' }}
+      profileMenuItems={[
+        { href: '/admin-org-profile', label: 'Organisation Profile' },
+        { href: '/admin-settings', label: 'Platform Settings' },
+        { href: '/', label: 'Sign Out' },
+      ]}
     >
-      {/* Page header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
-        <div className="flex flex-col gap-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-xs">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">receipt</span>
-            <span>LEDGER RECEIPT · PROTOTYPE</span>
-          </div>
-          <h1 className="font-headline text-headline-lg text-umber">Receipt {receiptId}</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Proof of ledger inclusion for simulated event{' '}
-            <span className="font-mono text-mono-sm text-umber">{eventId}</span>.{' '}
-            {simulated ? '(SIMULATED data)' : ''}
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-center gap-gutter-sm">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label text-label-sm ${
-              verified
-                ? 'bg-success-container text-on-success-container'
-                : 'bg-error-container text-on-error-container'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-              {verified ? 'verified' : 'error'}
-            </span>
-            <span>{verified ? 'VERIFIED' : 'INVALID'}</span>
+      {/* Page Title & Chips */}
+      <section className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">
+            LEDGER RECEIPT · PROTOTYPE
           </span>
-          <button
-            onClick={handleVerify}
-            className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-md hover:bg-surface-container-low transition-colors"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              refresh
-            </span>
-            <span>Verify receipt</span>
-          </button>
+          <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">
+            SIMULATED
+          </span>
         </div>
-      </div>
-
-      {/* Receipt ID card */}
-      <section className="mt-gutter-md bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-          <div>
-            <p className="font-label text-label-sm text-on-surface-variant">Receipt ID</p>
-            <p className="font-display text-headline-lg text-umber tabular-nums tracking-wider">{receiptId}</p>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Points to event <span className="font-mono text-mono-sm text-umber">{eventId}</span> in block{' '}
-              <span className="font-mono text-mono-sm text-umber">#{block.blockNumber}</span>. No private record or salt is exposed.
-            </p>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span
-              className={`font-mono text-mono-xs uppercase tracking-wider px-2 py-1 rounded ${
-                simulated ? 'bg-warning-container text-on-warning-container' : 'bg-surface-container-low text-on-surface-variant'
-              }`}
-            >
-              SIMULATED
-            </span>
-            <span className="font-label text-label-xs text-on-surface-variant/70">
-              Prototype only
-            </span>
-          </div>
-        </div>
+        <h1 className="font-headline text-headline-lg text-umber">
+          Receipt {receiptId}
+        </h1>
       </section>
 
-      {/* Verification note */}
-      <p className="mt-gutter-md font-body text-body-sm text-on-surface-variant/80 italic max-w-2xl">
-        {verificationNote}
-      </p>
+      {/* Receipt ID & Verification Card */}
+      <section aria-label="Receipt verification summary" className="mt-gutter-md bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Receipt Identifier</span>
+            <p className="font-display text-headline-lg text-umber tabular-nums break-all">{receiptId}</p>
+            <p className="font-body text-body-md text-on-surface-variant">
+              Points to event <span className="font-mono text-mono-sm text-umber">{eventId}</span> in block <span className="font-mono text-mono-sm text-umber">#{block.blockNumber}</span>. No private record or salt is exposed.
+            </p>
+          </div>
 
-      <div className="mt-gutter-lg grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
-        {/* Merkle Proof */}
-        <section className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+          <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-md ${
+                receiptVerified
+                  ? 'bg-success-container text-on-success-container'
+                  : 'bg-error-container text-on-error-container'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                {receiptVerified ? 'verified' : 'error'}
+              </span>
+              <span>{receiptVerified ? 'VERIFIED' : 'INVALID'}</span>
+            </span>
+            <button
+              type="button"
+              onClick={handleVerify}
+              className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors cursor-pointer shadow-sm"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+              <span>Verify receipt</span>
+            </button>
+          </div>
+        </div>
+
+        <p className="font-body text-body-sm text-on-surface-variant italic pt-gutter-sm border-t border-outline-variant">
+          Prototype only. Proves ledger inclusion of this simulated event; does not independently verify field activity or spending.
+        </p>
+      </section>
+
+      {/* Two-Column Grid: Merkle Proof & Containing Block */}
+      <div className="mt-gutter-lg grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start">
+        {/* Left Column: Merkle Proof */}
+        <section aria-labelledby="merkle-heading" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
             <div>
-              <h2 className="font-title text-title-lg text-umber">Merkle Proof</h2>
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Lets a verifier check that this event is included in the block.
-              </p>
+              <h2 id="merkle-heading" className="font-headline text-headline-md text-umber">Merkle Proof</h2>
+              <span className="font-mono text-mono-sm text-on-surface-variant">SHA-256 · SIMULATED</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Event Hash</p>
-              <p className="font-mono text-mono-xs text-umber break-all">{proof.eventHash}</p>
+          <dl className="flex flex-col gap-3 text-body-sm">
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-label text-label-sm text-on-surface-variant uppercase">Event Hash</dt>
+              <dd className="font-mono text-mono-sm text-umber break-all bg-surface p-2 rounded border border-outline-variant">{proof.eventHash}</dd>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Leaf Hash</p>
-              <p className="font-mono text-mono-xs text-umber break-all">{proof.leafHash}</p>
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-label text-label-sm text-on-surface-variant uppercase">Leaf Hash</dt>
+              <dd className="font-mono text-mono-sm text-umber break-all bg-surface p-2 rounded border border-outline-variant">{proof.leafHash}</dd>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Leaf Index</p>
-              <p className="font-mono text-mono-sm text-umber tabular-nums">{proof.leafIndex}</p>
+            <div className="grid grid-cols-3 gap-gutter-sm">
+              <div className="p-2.5 rounded bg-surface border border-outline-variant">
+                <dt className="font-label text-label-sm text-on-surface-variant">Leaf Index</dt>
+                <dd className="font-mono text-title-md text-umber tabular-nums">{proof.leafIndex}</dd>
+              </div>
+              <div className="p-2.5 rounded bg-surface border border-outline-variant">
+                <dt className="font-label text-label-sm text-on-surface-variant">Leaf Count</dt>
+                <dd className="font-mono text-title-md text-umber tabular-nums">{proof.leafCount}</dd>
+              </div>
+              <div className="p-2.5 rounded bg-surface border border-outline-variant">
+                <dt className="font-label text-label-sm text-on-surface-variant">Block Number</dt>
+                <dd className="font-mono text-title-md text-umber tabular-nums">#{proof.blockNumber}</dd>
+              </div>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Leaf Count</p>
-              <p className="font-mono text-mono-sm text-umber tabular-nums">{proof.leafCount}</p>
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-label text-label-sm text-on-surface-variant uppercase">Merkle Root</dt>
+              <dd className="font-mono text-mono-sm text-umber break-all bg-surface p-2 rounded border border-outline-variant">{proof.merkleRoot}</dd>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Merkle Root</p>
-              <p className="font-mono text-mono-xs text-umber break-all">{proof.merkleRoot}</p>
-            </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Block Number</p>
-              <p className="font-mono text-mono-sm text-umber tabular-nums">{proof.blockNumber}</p>
-            </div>
-          </div>
+          </dl>
 
-          <div className="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md">
-            <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm mb-gutter-sm">
-              <p className="font-label text-label-sm text-on-surface-variant">Proof Siblings</p>
-              <span className="font-label text-label-xs text-on-surface-variant/70">{proof.siblings.length} sibling(s)</span>
-            </div>
-            <ul className="divide-y divide-outline-variant">
+          {/* Siblings List */}
+          <div className="flex flex-col gap-2 pt-2 border-t border-outline-variant">
+            <h3 className="font-label text-label-md text-umber uppercase tracking-wider">Siblings Path</h3>
+            <ul className="flex flex-col gap-2">
               {proof.siblings.map((sibling, i) => (
-                <li key={i} className="px-gutter-md py-3 flex items-center justify-between">
-                  <div className="flex items-center gap-gutter-sm">
-                    <span
-                      className={`font-mono text-mono-sm px-2 py-0.5 rounded text-xs font-medium ${
-                        sibling.position === 'LEFT'
-                          ? 'bg-success-container/20 text-success'
-                          : 'bg-warning-container/20 text-warning'
-                      }`}
-                    >
-                      {sibling.position}
-                    </span>
-                    <span className="font-body text-body-sm text-on-surface-variant">sibling hash</span>
-                  </div>
-                  <p className="font-mono text-mono-sm text-umber break-all text-right max-w-[200px]">
-                    {sibling.hash}
-                  </p>
+                <li key={i} className="flex items-center justify-between gap-2 p-2.5 rounded bg-surface border border-outline-variant">
+                  <span className={`px-2 py-0.5 rounded bg-surface-container text-umber font-label text-label-sm shrink-0`}>
+                    {sibling.position}
+                  </span>
+                  <span className="font-mono text-mono-sm text-on-surface-variant truncate">{sibling.hash}</span>
                 </li>
               ))}
             </ul>
           </div>
-
-          <p className="font-body text-body-sm text-on-surface-variant/70 text-right mt-auto">
-            Hash algorithm: {proof.hashAlgorithm} · Pairing: {proof.pairingRule}
-          </p>
         </section>
 
-        {/* Containing Block */}
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+        {/* Right Column: Containing Block */}
+        <section aria-labelledby="block-heading" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
             <div>
-              <h2 className="font-title text-title-lg text-umber">Containing Block</h2>
-              <p className="font-body text-body-sm text-on-surface-variant">
-                Block that finalises this event's inclusion.
-              </p>
+              <h2 id="block-heading" className="font-headline text-headline-md text-umber">Containing Block</h2>
+              <p className="font-body text-body-sm text-on-surface-variant">Block that finalises this event's inclusion.</p>
             </div>
+            <span
+              className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                block.blockHashValid
+                  ? 'bg-success-container text-on-success-container'
+                  : 'bg-error-container text-on-error-container'
+              }`}
+            >
+              {block.blockHashValid ? 'Block Hash Valid ✔' : 'Block Hash Invalid ✘'}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Block Number</p>
-              <p className="font-mono text-mono-sm text-umber tabular-nums">#{block.blockNumber}</p>
+          <dl className="flex flex-col gap-3 text-body-sm">
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <div className="p-2.5 rounded bg-surface border border-outline-variant">
+                <dt className="font-label text-label-sm text-on-surface-variant">Block Number</dt>
+                <dd className="font-mono text-title-md text-umber tabular-nums">#{block.blockNumber}</dd>
+              </div>
+              <div className="p-2.5 rounded bg-surface border border-outline-variant">
+                <dt className="font-label text-label-sm text-on-surface-variant">Event Count</dt>
+                <dd className="font-mono text-title-md text-umber tabular-nums">{block.eventCount}</dd>
+              </div>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Block Hash</p>
-              <p className="font-mono text-mono-xs text-umber break-all">{block.blockHash}</p>
+
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-label text-label-sm text-on-surface-variant uppercase">Block Hash</dt>
+              <dd className="font-mono text-mono-sm text-umber break-all bg-surface p-2 rounded border border-outline-variant">{block.blockHash}</dd>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Merkle Root</p>
-              <p className="font-mono text-mono-xs text-umber break-all">{block.merkleRoot}</p>
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-label text-label-sm text-on-surface-variant uppercase">Merkle Root</dt>
+              <dd className="font-mono text-mono-sm text-umber break-all bg-surface p-2 rounded border border-outline-variant">{block.merkleRoot}</dd>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Previous Hash</p>
-              <p className="font-mono text-mono-xs text-umber break-all">{block.previousBlockHash}</p>
+            <div className="flex flex-col gap-0.5">
+              <dt className="font-label text-label-sm text-on-surface-variant uppercase">Previous Hash</dt>
+              <dd className="font-mono text-mono-sm text-on-surface-variant break-all bg-surface p-2 rounded border border-outline-variant">{block.previousBlockHash}</dd>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Event Count</p>
-              <p className="font-mono text-mono-sm text-umber tabular-nums">{block.eventCount}</p>
-            </div>
-            <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Block Hash Valid</p>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-xs ${
-                  block.blockHashValid ? 'bg-success-container/20 text-success' : 'bg-error-container/20 text-error'
-                }`}
-              >
-                {block.blockHashValid ? '✔' : '✘'}
-              </span>
+          </dl>
+
+          <div className="flex flex-col gap-2 pt-2 border-t border-outline-variant">
+            <h3 className="font-label text-label-md text-umber uppercase tracking-wider">Events in Block #{block.blockNumber}</h3>
+            <div className="flex flex-wrap gap-2">
+              {eventsInBlock.map((e) => (
+                <span
+                  key={e.eventId}
+                  className={`px-2.5 py-1 rounded-full font-mono text-mono-sm border ${
+                    e.eventId === eventId
+                      ? 'bg-primary-container text-on-primary-container border-primary/30'
+                      : 'bg-surface-container text-on-surface-variant border-outline-variant/30'
+                  }`}
+                >
+                  {e.eventId}
+                </span>
+              ))}
             </div>
           </div>
-
-          <div className="bg-surface-container-low border border-outline-variant rounded-md p-gutter-md">
-            <div className="flex flex-col gap-gutter-xs">
-              <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Events in this block</p>
-              <ul className="flex flex-wrap gap-gutter-xs">
-                {eventsInBlock.map((e) => (
-                  <li key={e.eventId} className="px-2 py-1 rounded bg-surface-container-lowest text-[11px] font-mono text-mono-xs text-on-surface-variant border border-outline-variant/30">
-                    {e.eventId} (leaf {e.leafIndex})
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <p className="font-body text-body-sm text-on-surface-variant/70 text-right mt-auto">
-            {block.createdAt} · {block.hashAlgorithm}
-          </p>
         </section>
       </div>
 
-      {/* Daily Block Hash */}
-      <section className="mt-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
-        <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
-          <div>
-            <h2 className="font-title text-title-lg text-umber">Daily Block Hash</h2>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Hash of the most recent (final) block for the day.
-            </p>
+      {/* Bottom Section: Daily Block Hash */}
+      <section aria-labelledby="daily-block-heading" className="mt-gutter-lg bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex items-center gap-2">
+            <h2 id="daily-block-heading" className="font-headline text-headline-md text-umber">Daily Block Hash</h2>
+            <span className="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label text-label-sm">SIMULATED</span>
           </div>
           <span
-            className="font-mono text-mono-xs uppercase tracking-wider px-2 py-1 rounded bg-warning-container text-on-warning-container"
+            className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+              dailyHash.blockHashValid
+                ? 'bg-success-container text-on-success-container'
+                : 'bg-error-container text-on-error-container'
+            }`}
           >
-            SIMULATED
+            {dailyHash.blockHashValid ? 'Hash Valid ✔' : 'Hash Invalid ✘'}
           </span>
         </div>
 
-        <div className="pt-gutter-sm">
-          {dailyHash ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-              <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-                <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Block Number</p>
-                <p className="font-mono text-mono-sm text-umber tabular-nums">#{dailyHash.blockNumber}</p>
-              </div>
-              <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-                <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Daily Block Hash</p>
-                <p className="font-mono text-mono-xs text-umber break-all">{dailyHash.blockHash}</p>
-              </div>
-              <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-                <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Merkle Root</p>
-                <p className="font-mono text-mono-xs text-umber break-all">{dailyHash.merkleRoot}</p>
-              </div>
-              <div className="bg-surface-container-low border border-outline-variant/50 rounded-md p-gutter-md">
-                <p className="font-label text-label-xs text-on-surface-variant/70 uppercase tracking-wider">Hash Valid</p>
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-xs ${
-                    dailyHash.blockHashValid ? 'bg-success-container/20 text-success' : 'bg-error-container/20 text-error'
-                  }`}
-                >
-                  {dailyHash.blockHashValid ? '✔' : '✘'}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <p className="font-body text-body-sm text-on-surface-variant/70">Daily block hash unavailable.</p>
-          )}
-        </div>
+        <dl className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+          <div className="p-3 rounded-md bg-surface-container-lowest border border-outline-variant">
+            <dt className="font-label text-label-sm text-on-surface-variant">Block Number</dt>
+            <dd className="font-mono text-title-md text-umber tabular-nums mt-0.5">#{dailyHash.blockNumber}</dd>
+          </div>
+          <div className="p-3 rounded-md bg-surface-container-lowest border border-outline-variant">
+            <dt className="font-label text-label-sm text-on-surface-variant">Daily Block Hash</dt>
+            <dd className="font-mono text-mono-sm text-umber break-all mt-0.5">{dailyHash.blockHash}</dd>
+          </div>
+          <div className="p-3 rounded-md bg-surface-container-lowest border border-outline-variant">
+            <dt className="font-label text-label-sm text-on-surface-variant">Merkle Root</dt>
+            <dd className="font-mono text-mono-sm text-umber break-all mt-0.5">{dailyHash.merkleRoot}</dd>
+          </div>
+        </dl>
 
-        <p className="mt-gutter-sm font-label text-label-xs text-on-surface-variant/60 italic">
-          {dailyHash?.note || 'Prototype only. Labelled simulated; do not publish outside the prototype.'}
+        <p className="font-body text-body-sm text-on-surface-variant italic">
+          Prototype only. Labelled simulated; do not publish outside the prototype.
         </p>
       </section>
     </PageLayout>

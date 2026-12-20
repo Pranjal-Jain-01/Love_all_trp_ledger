@@ -1,15 +1,34 @@
 const prisma = require("../database/prisma");
 
+const VALID_DISBURSEMENT_STATUSES = new Set([
+  "PENDING",
+  "SCHEDULED",
+  "PROCESSED",
+  "FAILED",
+  "CANCELLED",
+]);
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 async function listDisbursements(filters = {}, pagination = {}) {
   const { page = 1, limit = 10 } = pagination;
   const skip = (page - 1) * limit;
   const take = limit;
 
   const where = {};
-  if (filters.transferId) where.transferId = filters.transferId;
-  if (filters.status) where.status = filters.status;
-  if (filters.scheduledDateBefore) where.scheduledDate = { lte: new Date(filters.scheduledDateBefore) };
-  if (filters.scheduledDateAfter) where.scheduledDate = { ...where.scheduledDate, gte: new Date(filters.scheduledDateAfter) };
+  if (filters.transferId && UUID_REGEX.test(filters.transferId)) {
+    where.transferId = filters.transferId;
+  }
+  if (filters.status && VALID_DISBURSEMENT_STATUSES.has(filters.status)) {
+    where.status = filters.status;
+  }
+  if (filters.scheduledDateBefore) {
+    const d = new Date(filters.scheduledDateBefore);
+    if (!Number.isNaN(d.getTime())) where.scheduledDate = { lte: d };
+  }
+  if (filters.scheduledDateAfter) {
+    const d = new Date(filters.scheduledDateAfter);
+    if (!Number.isNaN(d.getTime())) where.scheduledDate = { ...where.scheduledDate, gte: d };
+  }
 
   const [disbursements, total] = await Promise.all([
     prisma.disbursementSchedule.findMany({
@@ -119,8 +138,12 @@ async function getUpcomingDisbursements(days = 7) {
 
 async function exportDisbursements(filters = {}) {
   const where = {};
-  if (filters.status) where.status = filters.status;
-  if (filters.transferId) where.transferId = filters.transferId;
+  if (filters.status && VALID_DISBURSEMENT_STATUSES.has(filters.status)) {
+    where.status = filters.status;
+  }
+  if (filters.transferId && UUID_REGEX.test(filters.transferId)) {
+    where.transferId = filters.transferId;
+  }
 
   return prisma.disbursementSchedule.findMany({
     where,

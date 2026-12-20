@@ -1,11 +1,24 @@
 const prisma = require("../database/prisma");
 
+const VALID_LEDGER_ENTRY_TYPES = new Set(["DEBIT", "CREDIT"]);
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 async function listLedgerAccounts(filters = {}, pagination = {}) {
   const { page = 1, limit = 50 } = pagination;
   const skip = (page - 1) * limit;
   const take = limit;
 
-  const where = { organisationId: filters.organisationId };
+  const where = {};
+  if (filters.organisationId && UUID_REGEX.test(filters.organisationId)) {
+    where.organisationId = filters.organisationId;
+  } else {
+    // No valid organisation scope: return nothing rather than leaking accounts
+    // across organisations, and never let a bad UUID reach Prisma.
+    return {
+      data: [],
+      pagination: { page, limit, total: 0, totalPages: 0 },
+    };
+  }
   if (filters.type) where.type = filters.type;
   if (filters.isActive !== undefined) where.isActive = filters.isActive;
   if (filters.parentId !== undefined) where.parentId = filters.parentId === "null" ? null : filters.parentId;
@@ -77,12 +90,26 @@ async function listLedgerEntries(filters = {}, pagination = {}) {
   const skip = (page - 1) * limit;
   const take = limit;
 
-  const where = { organisationId: filters.organisationId };
-  if (filters.accountId) where.accountId = filters.accountId;
-  if (filters.entryType) where.entryType = filters.entryType;
+  const where = {};
+  if (filters.organisationId && UUID_REGEX.test(filters.organisationId)) {
+    where.organisationId = filters.organisationId;
+  } else {
+    return {
+      data: [],
+      pagination: { page, limit, total: 0, totalPages: 0 },
+    };
+  }
+  if (filters.accountId && UUID_REGEX.test(filters.accountId)) {
+    where.accountId = filters.accountId;
+  }
+  if (filters.entryType && VALID_LEDGER_ENTRY_TYPES.has(filters.entryType)) {
+    where.entryType = filters.entryType;
+  }
   if (filters.isPosted !== undefined) where.isPosted = filters.isPosted;
   if (filters.referenceType) where.referenceType = filters.referenceType;
-  if (filters.referenceId) where.referenceId = filters.referenceId;
+  if (filters.referenceId && UUID_REGEX.test(filters.referenceId)) {
+    where.referenceId = filters.referenceId;
+  }
   if (filters.entryDateFrom) where.entryDate = { gte: new Date(filters.entryDateFrom) };
   if (filters.entryDateTo) where.entryDate = { ...where.entryDate, lte: new Date(filters.entryDateTo) };
 
@@ -155,6 +182,9 @@ async function postLedgerEntry(id) {
 }
 
 async function getLedgerSummary(filters = {}) {
+  if (!(filters.organisationId && UUID_REGEX.test(filters.organisationId))) {
+    return { totalDebits: 0, totalCredits: 0, balance: 0, byType: {} };
+  }
   const where = { organisationId: filters.organisationId, isPosted: true };
   if (filters.entryDateFrom) where.entryDate = { gte: new Date(filters.entryDateFrom) };
   if (filters.entryDateTo) where.entryDate = { ...where.entryDate, lte: new Date(filters.entryDateTo) };
@@ -183,6 +213,9 @@ async function getLedgerSummary(filters = {}) {
 }
 
 async function getTrialBalance(filters = {}) {
+  if (!(filters.organisationId && UUID_REGEX.test(filters.organisationId))) {
+    return [];
+  }
   const where = { organisationId: filters.organisationId, isPosted: true };
   if (filters.asOfDate) where.entryDate = { lte: new Date(filters.asOfDate) };
 

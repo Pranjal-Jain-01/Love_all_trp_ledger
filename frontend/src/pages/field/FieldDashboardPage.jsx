@@ -9,7 +9,7 @@ import { routes } from '../../routes';
 // through the admin dashboard; unauthenticated users are sent to login.
 
 export function FieldDashboardPage() {
-  const { user, loading, isAuthenticated, isField, logout } = useAuthContext();
+  const { user, loading, isAuthenticated, isField, logout } = useAuth();
   const navigate = useNavigate();
 
   // Role guard: field worker dashboard is for field workers only.
@@ -361,7 +361,7 @@ export function FieldDashboardPage() {
                         Record Activity
                       </a>
                     ) : (
-                      <a href="../field-submissions/FieldSubmissions.html" className="px-3 py-2 rounded-md border border-outline-variant text-umber font-label text-label-md hover:bg-surface-container-low">
+                      <a href="/field-submissions" className="px-3 py-2 rounded-md border border-outline-variant text-umber font-label text-label-md hover:bg-surface-container-low">
                         View Submission
                       </a>
                     )}

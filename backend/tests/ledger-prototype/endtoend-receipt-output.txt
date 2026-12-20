@@ -1,0 +1,100 @@
+  console.log
+    ℹ️  Keys for FOUNDATION already exist, loading existing keys...
+
+      at log (src/ledger-prototype/generateKeys.js:42:13)
+
+  console.log
+    ℹ️  Keys for INDEPENDENT_WITNESS already exist, loading existing keys...
+
+      at log (src/ledger-prototype/generateKeys.js:42:13)
+
+  console.log
+    ✅ Ledger prototype database initialized at: /Users/pranjaljain/Love_all_trp_ledger_fixed/backend/data/ledger-prototype.sqlite
+
+      at log (src/ledger-prototype/database.js:47:11)
+
+  console.log
+    ✅ Private ledger database initialized at: /Users/pranjaljain/Love_all_trp_ledger_fixed/backend/data/private-ledger.sqlite
+
+      at log (src/ledger-prototype/block.service.js:71:11)
+
+  console.log
+    ✅ Signature database tables initialized
+
+      at log (src/ledger-prototype/signature.service.js:90:11)
+
+  console.log
+    ✅ Ledger prototype database initialized at: /Users/pranjaljain/Love_all_trp_ledger_fixed/backend/data/ledger-prototype.sqlite
+
+      at log (src/ledger-prototype/database.js:47:11)
+
+  console.log
+    ✅ Block 1 created with 1 event(s) | Root: 1d08b915868d99aa... | Hash: 08334f6c51c00843...
+
+      at log (src/ledger-prototype/block.service.js:283:15)
+
+  console.log
+    ✅ Block 1 signed by FOUNDATION
+
+      at log (src/ledger-prototype/signature.service.js:274:11)
+
+  console.log
+       Fingerprint: CEA6ADF5F30D48E7
+
+      at log (src/ledger-prototype/signature.service.js:275:11)
+
+  console.log
+       Signature: 4b676f23e301ef11c479117c3591895a...
+
+      at log (src/ledger-prototype/signature.service.js:276:11)
+
+  console.log
+       Block Hash: 08334f6c51c008430ca4d941eba657c6c059ce6406a9f3516893ba7b075f67b3
+
+      at log (src/ledger-prototype/signature.service.js:277:11)
+
+  console.log
+    ✅ Block 1 signed by INDEPENDENT_WITNESS
+
+      at log (src/ledger-prototype/signature.service.js:274:11)
+
+  console.log
+       Fingerprint: A377FB22A7E3AE6E
+
+      at log (src/ledger-prototype/signature.service.js:275:11)
+
+  console.log
+       Signature: bf3f7e687284333238457e226163b70f...
+
+      at log (src/ledger-prototype/signature.service.js:276:11)
+
+  console.log
+       Block Hash: 08334f6c51c008430ca4d941eba657c6c059ce6406a9f3516893ba7b075f67b3
+
+      at log (src/ledger-prototype/signature.service.js:277:11)
+
+  console.log
+    🎉 Block 1 FINALISED!
+
+      at log (src/ledger-prototype/signature.service.js:523:11)
+
+  console.log
+       Both signatures verified and all conditions met.
+
+      at log (src/ledger-prototype/signature.service.js:524:11)
+
+  console.log
+    🔒 Ledger prototype database connection closed
+
+      at log (src/ledger-prototype/database.js:63:11)
+
+  console.log
+    🔒 Private ledger database connection closed
+
+      at log (src/ledger-prototype/block.service.js:93:13)
+
+Test Suites: 1 passed, 1 total
+Tests:       4 passed, 4 total
+Snapshots:   0 total
+Time:        0.315 s, estimated 1 s
+Ran all test suites matching tests/ledger-prototype/endtoend.receipt.test.js.

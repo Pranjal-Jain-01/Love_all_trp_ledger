@@ -7,6 +7,7 @@ export const routes = {
     resetPassword: '/reset-password',
     verifyEmail: '/verify-email',
     orgRegister: '/org-register',
+    register: '/org-register',
     docUpload: '/doc-upload',
   },
   admin: {
@@ -33,6 +34,7 @@ export const routes = {
     dashboard: '/field-dashboard',
     submissions: '/field-submissions',
     submitActivity: '/field-submit-activity',
+    idPass: '/field-id-pass',
   },
   verifier: {
     dashboard: '/verifier-dashboard',
@@ -46,6 +48,69 @@ export const routes = {
     home: '/public-home',
     about: '/public-about',
     contact: '/public-contact',
+    grant: (id) => `/public-grants/${id}`,
+    programme: (id) => `/public-programmes/${id}`,
+  },
+  organisation: {
+    list: '/organisations',
+    create: '/organisations/create',
+    detail: (id) => `/organisations/${id}`,
+    edit: (id) => `/organisations/${id}/edit`,
+    members: (id) => `/organisations/${id}/members`,
+  },
+  activity: {
+    list: '/activities',
+    log: '/activities/log',
+  },
+  contribution: {
+    list: '/contributions',
+    create: '/contributions/create',
+    detail: (id) => `/contributions/${id}`,
+    edit: (id) => `/contributions/${id}/edit`,
+    documents: (id) => `/contributions/${id}/documents`,
+  },
+  disbursement: {
+    list: '/disbursements',
+    create: '/disbursements/create',
+    detail: (id) => `/disbursements/${id}`,
+    schedule: '/disbursements/schedule',
+  },
+  document: {
+    list: '/documents',
+    upload: '/documents/upload',
+    detail: (id) => `/documents/${id}`,
+    edit: (id) => `/documents/${id}/edit`,
+  },
+  assignment: {
+    list: '/assignments',
+    create: '/assignments/create',
+    detail: (id) => `/assignments/${id}`,
+    edit: (id) => `/assignments/${id}/edit`,
+  },
+  programme: {
+    list: '/programmes',
+    create: '/programmes/create',
+    detail: (id) => `/programmes/${id}`,
+    edit: (id) => `/programmes/${id}/edit`,
+    applications: (id) => `/programmes/${id}/applications`,
+  },
+  ledger: {
+    list: '/ledger',
+    entries: '/ledger/entries',
+    detail: (id) => `/ledger/${id}`,
+    export: '/ledger/export',
+  },
+  compliance: {
+    dashboard: '/compliance',
+    list: '/compliance/list',
+    reports: '/compliance/reports',
+    audit: '/compliance/audit',
+  },
+  attestation: {
+    list: '/attestations',
+    create: '/attestations/create',
+    detail: (id) => `/attestations/${id}`,
+    edit: (id) => `/attestations/${id}/edit`,
   },
 };
 

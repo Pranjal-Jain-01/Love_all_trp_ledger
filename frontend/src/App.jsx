@@ -29,6 +29,12 @@ import { FinanceExpenseNewPage } from './pages/finance/FinanceExpenseNewPage';
 import { FieldSubmissionsPage } from './pages/field/FieldSubmissionsPage';
 import { FieldDashboardPage } from './pages/field/FieldDashboardPage';
 import { FieldSubmitActivityPage } from './pages/field/FieldSubmitActivityPage';
+import { FieldIDPass } from './pages/field/FieldIDPass';
+import { OrganisationListPage } from './pages/organisation/OrganisationListPage';
+import { OrganisationDetailPage } from './pages/organisation/OrganisationDetailPage';
+import { OrganisationFormPage } from './pages/organisation/OrganisationFormPage';
+import { OrganisationMembersPage } from './pages/organisation/OrganisationMembersPage';
+import { OrganisationSettingsPage } from './pages/organisation/OrganisationSettingsPage';
 import { VerifierCentrePage } from './pages/verifier/VerifierCentrePage';
 import { VerifierDashboardPage } from './pages/verifier/VerifierDashboardPage';
 import { PublicLedgerPage } from './pages/public/PublicLedgerPage';
@@ -78,6 +84,15 @@ function App() {
             <Route path="/field-dashboard" element={<FieldDashboardPage />} />
             <Route path="/field-submissions" element={<FieldSubmissionsPage />} />
             <Route path="/field-submit-activity" element={<FieldSubmitActivityPage />} />
+            <Route path="/field-id-pass" element={<FieldIDPass />} />
+
+            {/* Organisation Routes */}
+            <Route path="/organisations" element={<OrganisationListPage />} />
+            <Route path="/organisations/create" element={<OrganisationFormPage />} />
+            <Route path="/organisations/:id" element={<OrganisationDetailPage />} />
+            <Route path="/organisations/:id/edit" element={<OrganisationFormPage />} />
+            <Route path="/organisations/:id/members" element={<OrganisationMembersPage />} />
+            <Route path="/organisations/:id/settings" element={<OrganisationSettingsPage />} />
 
             {/* Public Routes */}
             <Route path="/public-ledger" element={<PublicLedgerPage />} />

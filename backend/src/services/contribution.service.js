@@ -1,13 +1,20 @@
 const prisma = require("../database/prisma");
 
+const VALID_FUNDING_SOURCES = new Set(["DOMESTIC_DONATION", "CORPORATE_CSR", "FOREIGN_CONTRIBUTION"]);
+const VALID_FUNDING_PURPOSES = new Set(["FOOD", "EDUCATION", "HEALTHCARE", "BIO_DIVERSITY", "OPERATIONS"]);
+
 async function listContributions(filters = {}, pagination = {}) {
   const { page = 1, limit = 10 } = pagination;
   const skip = (page - 1) * limit;
   const take = limit;
 
   const where = {};
-  if (filters.source) where.source = { contains: filters.source, mode: "insensitive" };
-  if (filters.purpose) where.purpose = filters.purpose;
+  if (filters.source && VALID_FUNDING_SOURCES.has(filters.source)) {
+    where.source = { contains: filters.source, mode: "insensitive" };
+  }
+  if (filters.purpose && VALID_FUNDING_PURPOSES.has(filters.purpose)) {
+    where.purpose = filters.purpose;
+  }
   if (filters.isSimulated !== undefined) where.isSimulated = filters.isSimulated;
   if (filters.referenceCode) where.referenceCode = { contains: filters.referenceCode, mode: "insensitive" };
 
