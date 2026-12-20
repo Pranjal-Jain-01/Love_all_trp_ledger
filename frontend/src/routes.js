@@ -21,6 +21,7 @@ export const routes = {
     analytics: '/admin-analytics',
     documents: '/admin-documents',
     organisations: '/admin-organisations',
+    ledgerReceipt: '/ledger-receipt/:eventId',
   },
   finance: {
     dashboard: '/finance-dashboard',

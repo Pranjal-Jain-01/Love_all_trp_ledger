@@ -35,46 +35,54 @@ export function AdminDashboardPage() {
       label: 'Organisation Status',
       icon: 'verified_user',
       iconColor: 'text-warning',
+      accent: 'bg-warning/40',
       value: (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md">
           Pending Verification
         </span>
       ),
       detail: 'CSR-1 &amp; 12AB awaiting ASIP review',
-      detailColor: 'text-on-surface-variant'
+      detailColor: 'text-on-surface-variant',
+      trend: { label: '2 pending', color: 'text-warning' },
     },
     {
       label: 'Total Employees',
       icon: 'groups',
       iconColor: 'text-primary',
+      accent: 'bg-primary/40',
       value: (
         <p className="font-display text-headline-lg text-umber tabular-nums">24</p>
       ),
       detail: '21 Active · 3 Deactivated',
-      detailColor: 'text-on-surface-variant'
+      detailColor: 'text-on-surface-variant',
+      trend: { label: '+2 this month', color: 'text-success' },
     },
     {
       label: 'Active Programmes',
       icon: 'folder_open',
       iconColor: 'text-primary',
+      accent: 'bg-primary/40',
       value: (
         <p className="font-display text-headline-lg text-umber tabular-nums">7</p>
       ),
       detail: 'Across all 5 purpose categories',
-      detailColor: 'text-on-surface-variant'
+      detailColor: 'text-on-surface-variant',
+      trend: { label: '1 planned', color: 'text-warning' },
     },
     {
       label: 'Pending Document Verifications',
       icon: 'assignment_late',
       iconColor: 'text-error',
+      accent: 'bg-error/40',
       value: (
         <p className="font-display text-headline-lg text-umber tabular-nums">2</p>
       ),
       detail: (
         <a href="/admin-documents" className="font-label text-label-md text-primary hover:underline">Inspect Certificates →</a>
       ),
-      detailColor: 'text-primary'
-    }
+      detailColor: 'text-primary',
+      trend: { label: 'Both high priority', color: 'text-error' },
+    },
   ];
 
   // Programme activity data
@@ -87,10 +95,12 @@ export function AdminDashboardPage() {
 
   // Recent activity
   const recentActivity = [
-    { type: 'bg-warning', text: '12AB renewal uploaded for ASIP review', meta: '14 Dec 2026 · Priya Nair' },
-    { type: 'bg-success', text: 'Assigned 3 Field Workers to Rural STEM Bridge', meta: '12 Dec 2026 · Priya Nair' },
-    { type: 'bg-error', text: 'CSR-1 certificate rejected (illegible seal)', meta: '10 Dec 2026 · ASIP Compliance' }
+    { type: 'bg-warning', text: '12AB renewal uploaded for ASIP review', meta: '14 Dec 2026 · Priya Nair', initials: 'PN' },
+    { type: 'bg-success', text: 'Assigned 3 Field Workers to Rural STEM Bridge', meta: '12 Dec 2026 · Priya Nair', initials: 'PN' },
+    { type: 'bg-error', text: 'CSR-1 certificate rejected (illegible seal)', meta: '10 Dec 2026 · ASIP Compliance', initials: 'AC' },
   ];
+
+  const onTypeColor = (type) => `text-on-${type.replace('bg-', '')}`;
 
   return (
     <PageLayout
@@ -102,19 +112,26 @@ export function AdminDashboardPage() {
       user={{ name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' }}
     >
       {/* Page Title & Quick Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-lg">
         <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-headline-lg text-umber">Organisation Overview</h1>
+          <span className="font-label text-label-sm text-primary uppercase tracking-wider">Organisation Overview</span>
+          <h1 className="font-headline text-headline-lg text-umber">Sahyadri Rural Trust</h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Sahyadri Rural Development Trust (ASIP-NGO-042 · SIMULATED) · Monitor compliance, staff, and active programmes.
+            ASIP-NGO-042 · SIMULATED · Monitor compliance, staff, and active programmes.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-gutter-sm">
-          <a href="/admin-employees" className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-md hover:bg-surface-container-low transition-colors">
+          <a
+            href="/admin-employees"
+            className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-md hover:bg-surface-container-low hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 transition-colors"
+          >
             <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">person_add</span>
             <span>Invite Employee</span>
           </a>
-          <a href="/admin-programmes" className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm">
+          <a
+            href="/admin-programmes"
+            className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 shadow-sm transition-colors"
+          >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
             <span>Create Programme</span>
           </a>
@@ -124,15 +141,23 @@ export function AdminDashboardPage() {
       {/* 4 Summary KPI Cards */}
       <section aria-label="Organisation metrics" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
         {kpiCards.map((card, i) => (
-          <article key={i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-xs">
-            <div className="flex items-center justify-between">
+          <article key={i} className={`bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-xs hover:border-primary/40 transition-colors ${i === 0 ? 'pt-0.5' : ''}`}>
+            <div className={`w-full h-0.5 rounded-t-md ${card.accent}`} />
+            <div className="flex items-center justify-between pt-0.5">
               <span className="font-label text-label-md text-on-surface-variant">{card.label}</span>
-              <span className={`material-symbols-outlined text-[20px] ${card.iconColor}`} aria-hidden="true">{card.icon}</span>
+              <div className="w-8 h-8 rounded flex items-center justify-center shrink-0" aria-hidden="true">
+                <span className={`material-symbols-outlined text-[18px] ${card.iconColor}`}>{card.icon}</span>
+              </div>
             </div>
             <div className="pt-1">
               {card.value}
             </div>
-            <p className={`font-body text-body-sm ${card.detailColor} pt-1`}>{card.detail}</p>
+            <div className="border-t border-outline-variant/40 mt-gutter-xs pt-gutter-xs">
+              <p className={`font-body text-body-sm ${card.detailColor} leading-snug`}>{card.detail}</p>
+              {card.trend && (
+                <p className={`font-label text-[10px] ${card.trend.color} tracking-wider mt-gutter-xs`}>{card.trend.label}</p>
+              )}
+            </div>
           </article>
         ))}
       </section>
@@ -146,7 +171,12 @@ export function AdminDashboardPage() {
               <h2 className="font-title text-title-lg text-umber">Programme Activity Overview</h2>
               <p className="font-body text-body-sm text-on-surface-variant">Approved budgets (SIMULATED) and staff coverage by purpose category</p>
             </div>
-            <a href="/admin-programmes" className="font-label text-label-md text-primary hover:underline">View All</a>
+            <a
+              href="/admin-programmes"
+              className="font-label text-label-md text-primary hover:underline focus-visible:underline focus-visible:outline-none"
+            >
+              View All
+            </a>
           </div>
 
           <div className="overflow-x-auto">
@@ -161,11 +191,13 @@ export function AdminDashboardPage() {
               </thead>
               <tbody className="divide-y divide-outline-variant">
                 {programmes.map((prog, i) => (
-                  <tr key={i}>
+                  <tr key={i} className="hover:bg-surface-container transition-colors">
                     <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">{prog.name}</td>
                     <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">{prog.category}</td>
                     <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">{prog.budget}</td>
-                    <td className="px-gutter-md py-3"><span className={`px-2.5 py-0.5 rounded-full ${prog.statusClass} font-label text-label-sm`}>{prog.status}</span></td>
+                    <td className="px-gutter-md py-3">
+                      <span className={`px-2.5 py-0.5 rounded-full ${prog.statusClass} font-label text-label-sm`}>{prog.status}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -174,30 +206,65 @@ export function AdminDashboardPage() {
         </section>
 
         {/* Recent Organisation Activity & Quick Actions */}
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <h2 className="font-title text-title-lg text-umber border-b border-outline-variant pb-gutter-sm">Recent Organisation Activity</h2>
-          <ul className="flex flex-col gap-gutter-md">
-            {recentActivity.map((activity, i) => (
-              <li key={i} className="flex items-start gap-gutter-sm">
-                <span className={`w-2 h-2 rounded-full ${activity.type} mt-2 shrink-0`} aria-hidden="true"></span>
-                <div className="flex flex-col">
-                  <span className="font-body text-body-md text-umber">{activity.text}</span>
-                  <span className="font-body text-body-sm text-on-surface-variant">{activity.meta}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+        <section className="flex flex-col gap-gutter-lg">
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <h2 className="font-title text-title-lg text-umber border-b border-outline-variant pb-gutter-sm">
+              Recent Organisation Activity
+            </h2>
+            <ul className="flex flex-col gap-gutter-md divide-y divide-outline-variant py-gutter-xs">
+              {recentActivity.map((activity, i) => (
+                <li key={i} className="flex items-start gap-gutter-sm py-gutter-xs">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${activity.type} ${onTypeColor(activity.type)} font-label text-label-md`}
+                    aria-hidden="true"
+                  >
+                    {activity.initials}
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-body text-body-md text-umber">{activity.text}</span>
+                    <span className="font-body text-body-sm text-on-surface-variant">{activity.meta}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-          <div className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-xs mt-auto">
-            <p className="font-label text-label-md text-on-surface-variant">Quick Actions</p>
-            <a href="/admin-documents" className="flex items-center justify-between px-gutter-md py-2.5 rounded bg-surface-container-low hover:bg-surface-container text-umber font-label text-label-md transition-colors">
-              <span>Upload CSR-1 Re-submission</span>
-              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">arrow_forward</span>
-            </a>
-            <a href="/admin-assignments" className="flex items-center justify-between px-gutter-md py-2.5 rounded bg-surface-container-low hover:bg-surface-container text-umber font-label text-label-md transition-colors">
-              <span>Assign Staff to Programmes</span>
-              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">arrow_forward</span>
-            </a>
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+              <p className="font-label text-label-md text-on-surface-variant">Quick Actions</p>
+              <a href="/admin-documents" className="font-label text-[10px] text-primary tracking-wider hover:underline">
+                View All
+              </a>
+            </div>
+            <ul className="flex flex-col gap-0">
+              <li>
+                <a
+                  href="/admin-documents"
+                  className="flex items-center justify-between px-gutter-md py-3 rounded-md bg-surface-container-low hover:bg-surface-container text-umber font-label text-label-md transition-colors border-b border-outline-variant/40 last:border-0"
+                >
+                  <span>Upload CSR-1 Re-submission</span>
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">arrow_forward</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/admin-assignments"
+                  className="flex items-center justify-between px-gutter-md py-3 rounded-md bg-surface-container-low hover:bg-surface-container text-umber font-label text-label-md transition-colors last:border-0"
+                >
+                  <span>Assign Staff to Programmes</span>
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">arrow_forward</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ledger-receipt/EVT-SIM-001"
+                  className="flex items-center justify-between px-gutter-md py-3 rounded-md bg-surface-container-low hover:bg-surface-container text-umber font-label text-label-md transition-colors last:border-0"
+                >
+                  <span>View Sample Ledger Receipt</span>
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">receipt</span>
+                </a>
+              </li>
+            </ul>
           </div>
         </section>
       </div>

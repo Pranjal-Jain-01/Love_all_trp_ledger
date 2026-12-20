@@ -20,7 +20,8 @@
     "ledger:verify": "node src/ledger-prototype/verifyEvents.js",
     "ledger:build-blocks": "node src/ledger-prototype/buildBlocks.js",
     "ledger:verify-chain": "node src/ledger-prototype/verifyChain.js",
-    "ledger:verify-event": "node src/ledger-prototype/verifyEvent.js"
+    "ledger:verify-event": "node src/ledger-prototype/verifyEvent.js",
+    "ledger:log-daily-hash": "node scripts/log-daily-block-hash.js"
   },
   "keywords": [],
   "author": "",

@@ -17,6 +17,7 @@ const documentRoutes = require("./routes/document.routes.js");
 const contributionRoutes = require("./routes/contribution.routes.js");
 const ledgerRoutes = require("./routes/ledger.routes.js");
 const publicRoutes = require("./routes/public.routes.js");
+const prototypeLedgerRoutes = require("./routes/prototype-ledger.routes.js");
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/api/disbursements', disbursementRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/contributions', contributionRoutes);
 app.use('/api/ledger', ledgerRoutes);
+app.use('/api/prototype-ledger', prototypeLedgerRoutes);
 app.use('/api/public', publicRoutes);
 
 module.exports = app;

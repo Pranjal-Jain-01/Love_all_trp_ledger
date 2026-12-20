@@ -21,6 +21,7 @@ import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
 import { AdminDocumentsPage } from './pages/admin/AdminDocumentsPage';
+import { LedgerReceiptPage } from './pages/ledger/LedgerReceiptPage';
 import { FinanceDashboardPage } from './pages/finance/FinanceDashboardPage';
 import { FinanceContributionsPage } from './pages/finance/FinanceContributionsPage';
 import { FinanceTransfersPage } from './pages/finance/FinanceTransfersPage';
@@ -61,6 +62,7 @@ function App() {
             <Route path="/admin-assignments" element={<AdminAssignmentsPage />} />
             <Route path="/admin-users" element={<AdminUsersPage />} />
             <Route path="/admin-documents" element={<AdminDocumentsPage />} />
+            <Route path="/ledger-receipt/:eventId" element={<LedgerReceiptPage />} />
             <Route path="/verifier-dashboard" element={<VerifierDashboardPage />} />
             <Route path="/verifier-centre" element={<VerifierCentrePage />} />
             <Route path="/admin-analytics" element={<AdminAnalyticsPage />} />
