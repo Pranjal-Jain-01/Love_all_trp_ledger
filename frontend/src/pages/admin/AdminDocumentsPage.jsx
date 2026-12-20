@@ -3,6 +3,7 @@ import { PageLayout } from '../../components/layout/PageLayout';
 import { documentService } from '../../services/document/document.service';
 import { organisationService } from '../../services/organisation/organisation.service';
 import { programmeService } from '../../services/programme/programme.service';
+import { useAuth } from '../../context/AuthContext';
 
 const DOCUMENT_TYPES = [
   'certificate', 'report', 'receipt', 'evidence', 'contract', 'invoice', 'other',
@@ -110,6 +111,8 @@ const StatCard = ({ label, value, color, icon }) => (
 );
 
 export function AdminDocumentsPage() {
+  const { isAuthenticated, hasPermission, selectedRole, ROLE_DEFAULT_ROUTES } = useAuth();
+
   // Data state
   const [documents, setDocuments] = useState([]);
   const [organisations, setOrganisations] = useState([]);
@@ -128,7 +131,30 @@ export function AdminDocumentsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState(10);
+
+  // Authorisation guard: do not fetch or render if the user cannot access this page
+  if (!isAuthenticated || !hasPermission('admin-documents')) {
+    const defaultRoute = ROLE_DEFAULT_ROUTES[selectedRole] || '/';
+    return (
+      <PageLayout>
+        <div className="flex items-center justify-center h-64 text-center">
+          <div>
+            <h2 className="font-headline text-headline-md text-umber mb-2">Access Denied</h2>
+            <p className="text-on-surface-variant mb-4">
+              You do not have permission to view the Document Management page.
+            </p>
+            <button
+              className="btn btn-primary"
+              onClick={() => { window.location.href = defaultRoute; }}
+            >
+              Go to Dashboard
+            </button>
+          </div>
+        </div>
+      </PageLayout>
+    );
+  }
 
   // Modal state
   const [showUploadModal, setShowUploadModal] = useState(false);

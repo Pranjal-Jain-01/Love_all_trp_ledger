@@ -62,18 +62,18 @@ function App() {
             {/* Admin Routes */}
             <Route path="/admin-dashboard" element={<ProtectedRoute requiredPermission="admin-dashboard"><AdminDashboardPage /></ProtectedRoute>} />
             <Route path="/admin-org-profile" element={<ProtectedRoute requiredPermission="admin-org-profile"><AdminOrgProfilePage /></ProtectedRoute>} />
-            <Route path="/admin-organisations" element={<AdminOrganisationsPage />} />
-            <Route path="/admin-employees" element={<AdminEmployeesPage />} />
-            <Route path="/admin-employees-split" element={<AdminEmployeesSplitPage />} />
-            <Route path="/admin-programmes" element={<AdminProgrammesPage />} />
-            <Route path="/admin-assignments" element={<AdminAssignmentsPage />} />
-            <Route path="/admin-users" element={<AdminUsersPage />} />
+            <Route path="/admin-organisations" element={<ProtectedRoute requiredPermission="admin-organisations"><AdminOrganisationsPage /></ProtectedRoute>} />
+            <Route path="/admin-employees" element={<ProtectedRoute requiredPermission="admin-employees"><AdminEmployeesPage /></ProtectedRoute>} />
+            <Route path="/admin-employees-split" element={<ProtectedRoute requiredPermission="admin-employees-split"><AdminEmployeesSplitPage /></ProtectedRoute>} />
+            <Route path="/admin-programmes" element={<ProtectedRoute requiredPermission="admin-programmes"><AdminProgrammesPage /></ProtectedRoute>} />
+            <Route path="/admin-assignments" element={<ProtectedRoute requiredPermission="admin-assignments"><AdminAssignmentsPage /></ProtectedRoute>} />
+            <Route path="/admin-users" element={<ProtectedRoute requiredPermission="admin-users"><AdminUsersPage /></ProtectedRoute>} />
             <Route path="/admin-documents" element={<ProtectedRoute requiredPermission="admin-documents"><AdminDocumentsPage /></ProtectedRoute>} />
             <Route path="/ledger-receipt/:eventId" element={<ProtectedRoute requiredPermission="admin-documents"><LedgerReceiptPage /></ProtectedRoute>} />
             <Route path="/verifier-dashboard" element={<VerifierDashboardPage />} />
             <Route path="/verifier-centre" element={<VerifierCentrePage />} />
-            <Route path="/admin-analytics" element={<AdminAnalyticsPage />} />
-            <Route path="/admin-settings" element={<AdminSettingsPage />} />
+            <Route path="/admin-analytics" element={<ProtectedRoute requiredPermission="admin-analytics"><AdminAnalyticsPage /></ProtectedRoute>} />
+            <Route path="/admin-settings" element={<ProtectedRoute requiredPermission="admin-settings"><AdminSettingsPage /></ProtectedRoute>} />
 
             {/* Finance Routes */}
             <Route path="/finance-dashboard" element={<FinanceDashboardPage />} />
