@@ -1,0 +1,128 @@
+{
+  "description": "Simulated meal distribution records for prototype testing. All values are invented test data. No real people, personal data, or photographs are used.",
+  "simulated": true,
+
+  "records": [
+
+    {
+      "recordId": "MEAL-SIM-001",
+      "jobId": "JOB-2026-MEAL-001",
+      "qrCode": "QR-MEAL-2026-001-SIM",
+      "time": "2026-12-19T09:00:00.000Z",
+      "location": "Simulated Community Kitchen North",
+      "mealCount": 40,
+      "photoAsset": "assets/sample-meal-photo-001.svg",
+      "approvalState": "pending",
+      "personalDetails": {
+        "contactName": "Simulated Contact One",
+        "contactPhone": "+1-555-0100",
+        "contactEmail": "contact.one@example.invalid",
+        "organization": "Simulated Org A"
+      },
+      "publicTotals": {
+        "mealsServed": 40,
+        "date": "2026-12-19"
+      },
+      "notes": "Pending approval - awaiting review"
+    },
+
+    {
+      "recordId": "MEAL-SIM-002",
+      "jobId": "JOB-2026-MEAL-002",
+      "qrCode": "QR-MEAL-2026-002-SIM",
+      "time": "2026-12-19T11:30:00.000Z",
+      "location": "Simulated Community Kitchen South",
+      "mealCount": 75,
+      "photoAsset": "assets/sample-meal-photo-002.svg",
+      "approvalState": "approved",
+      "personalDetails": {
+        "contactName": "Simulated Contact Two",
+        "contactPhone": "+1-555-0101",
+        "contactEmail": "contact.two@example.invalid",
+        "organization": "Simulated Org B"
+      },
+      "publicTotals": {
+        "mealsServed": 75,
+        "date": "2026-12-19"
+      },
+      "notes": "Approved - meals distributed"
+    },
+
+    {
+      "recordId": "MEAL-SIM-003",
+      "jobId": "JOB-2026-MEAL-003",
+      "qrCode": "QR-MEAL-2026-003-SIM",
+      "time": "2026-12-19T14:00:00.000Z",
+      "location": "Simulated Community Kitchen East",
+      "mealCount": 30,
+      "photoAsset": "assets/sample-meal-photo-003.svg",
+      "approvalState": "rejected",
+      "personalDetails": {
+        "contactName": "Simulated Contact Three",
+        "contactPhone": "+1-555-0102",
+        "contactEmail": "contact.three@example.invalid",
+        "organization": "Simulated Org C"
+      },
+      "publicTotals": {
+        "mealsServed": 0,
+        "date": "2026-12-19"
+      },
+      "notes": "Rejected - meal count discrepancy, not distributed"
+    },
+
+    {
+      "recordId": "MEAL-SIM-004",
+      "jobId": "JOB-2026-MEAL-004",
+      "qrCode": "QR-MEAL-2026-004-SIM",
+      "time": "2026-12-20T10:00:00.000Z",
+      "location": "Simulated Community Kitchen West",
+      "mealCount": 60,
+      "photoAsset": "assets/sample-meal-photo-004.svg",
+      "approvalState": "pending",
+      "personalDetails": {
+        "contactName": "Original Contact Name",
+        "contactPhone": "+1-555-0103",
+        "contactEmail": "original.contact@example.invalid",
+        "organization": "Simulated Org D"
+      },
+      "publicTotals": {
+        "mealsServed": 60,
+        "date": "2026-12-20"
+      },
+      "correctionEligible": true,
+      "notes": "Pending - personal details eligible for correction"
+    },
+
+    {
+      "recordId": "MEAL-SIM-005",
+      "jobId": "JOB-2026-MEAL-005",
+      "qrCode": "QR-MEAL-2026-005-SIM",
+      "time": "2026-12-20T11:00:00.000Z",
+      "location": "Simulated Community Kitchen Central",
+      "mealCount": 45,
+      "photoAsset": "assets/sample-meal-photo-005.svg",
+      "approvalState": "approved",
+      "personalDetails": {
+        "contactName": "Erasure Contact",
+        "contactPhone": "+1-555-0104",
+        "contactEmail": "erasure.contact@example.invalid",
+        "organization": "Simulated Org E"
+      },
+      "publicTotals": {
+        "mealsServed": 45,
+        "date": "2026-12-20"
+      },
+      "erasureEligible": true,
+      "notes": "Approved - personal details eligible for erasure (right to be forgotten)"
+    }
+
+  ],
+
+  "approvalStates": ["pending", "approved", "rejected"],
+
+  "publicTotalFields": ["mealCount", "mealsServed", "date", "location"],
+
+  "personalDetailFields": ["contactName", "contactPhone", "contactEmail", "organization"],
+
+  "notes": "Personal details (contactName, contactPhone, contactEmail, organization) are kept separate from public totals fields (mealCount, mealsServed, date, location). Records MEAL-SIM-004 and MEAL-SIM-005 demonstrate correction and erasure eligibility respectively."
+}
