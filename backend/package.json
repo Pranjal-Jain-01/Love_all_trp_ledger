@@ -21,7 +21,8 @@
     "ledger:build-blocks": "node src/ledger-prototype/buildBlocks.js",
     "ledger:verify-chain": "node src/ledger-prototype/verifyChain.js",
     "ledger:verify-event": "node src/ledger-prototype/verifyEvent.js",
-    "ledger:log-daily-hash": "node scripts/log-daily-block-hash.js"
+    "ledger:log-daily-hash": "node scripts/log-daily-block-hash.js",
+  "ledger:seed-meals": "node src/ledger-prototype/seedMealRecords.js"
   },
   "keywords": [],
   "author": "",
