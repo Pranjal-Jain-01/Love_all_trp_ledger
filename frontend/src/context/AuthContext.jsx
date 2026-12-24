@@ -228,4 +228,7 @@ export function useAuth() {
   return context;
 }
 
+// Alias for backward compatibility with pages that import useAuthContext
+export const useAuthContext = useAuth;
+
 export default AuthContext;

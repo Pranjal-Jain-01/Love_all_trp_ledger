@@ -5,6 +5,31 @@ import { PageLayout } from '../../components/layout/PageLayout';
 // NGO Administrator - Settings management for the organisation
 
 export function AdminSettingsPage() {
+  // Navigation items for Admin sidebar
+  const adminNavigationItems = [
+    { path: '/admin-dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { path: '/admin-organisations', label: 'Organisations', icon: 'corporate_fare' },
+    { path: '/admin-users', label: 'Users', icon: 'group' },
+    { path: '/admin-programmes', label: 'Programmes', icon: 'folder_open' },
+    { path: '/field-submissions', label: 'Activities', icon: 'fact_check' },
+    { path: '/admin-assignments', label: 'Assignments', icon: 'assignment_ind' },
+    { path: '/finance-contributions', label: 'Contributions', icon: 'savings' },
+    { path: '/finance-dashboard', label: 'Fund Management', icon: 'account_balance_wallet' },
+    { path: '/admin-org-profile', label: 'Partners', icon: 'handshake' },
+    { path: '/verifier-dashboard', label: 'Compliance', icon: 'verified_user' },
+    { path: '/admin-documents', label: 'Documents', icon: 'description' },
+    { path: '/finance-transfers', label: 'Disbursements', icon: 'swap_horiz' },
+    { path: '/public-ledger', label: 'Ledger', icon: 'receipt_long' },
+    { path: '/admin-analytics', label: 'Analytics', icon: 'analytics' },
+    { path: '/admin-settings', label: 'Settings', icon: 'settings' },
+  ];
+
+  // Breadcrumbs for header
+  const breadcrumbs = [
+    { label: 'Admin', href: '/admin-dashboard' },
+    { label: 'Settings' },
+  ];
+
   const [activeTab, setActiveTab] = useState('general');
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [settings, setSettings] = useState({});
@@ -89,9 +114,11 @@ export function AdminSettingsPage() {
   if (settingsLoading) {
     return (
       <PageLayout
-        currentPath="/admin-settings"
+        navigationItems={adminNavigationItems}
+        activeRoute="/admin-settings"
         pageTitle="Platform Settings"
         pageDescription="Configure organisation settings, notifications, security, and integrations."
+        breadcrumbs={breadcrumbs}
       >
         <main className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
@@ -111,9 +138,11 @@ export function AdminSettingsPage() {
 
   return (
     <PageLayout
-      currentPath="/admin-settings"
+      navigationItems={adminNavigationItems}
+      activeRoute="/admin-settings"
       pageTitle="Platform Settings"
       pageDescription="Configure organisation settings, notifications, security, and integrations."
+      breadcrumbs={breadcrumbs}
       headerActions={
         <button
           type="button"

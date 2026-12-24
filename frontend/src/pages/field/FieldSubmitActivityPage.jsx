@@ -52,7 +52,7 @@ export function FieldSubmitActivityPage() {
 
   return (
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
-      {/* Persistent Sidebar */}
+      {/* Persistent Deep Umber Sidebar */}
       <aside className="hidden lg:flex lg:w-[260px] shrink-0 bg-umber text-on-umber flex-col justify-between min-h-screen border-r border-umber-hover">
         <div className="flex flex-col">
           <div className="h-16 px-gutter-lg flex items-center gap-gutter-sm border-b border-on-umber/10">

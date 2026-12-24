@@ -1,13 +1,19 @@
 const prisma = require("../database/prisma");
 
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 async function listAssignments(filters = {}, pagination = {}) {
   const { page = 1, limit = 10 } = pagination;
   const skip = (page - 1) * limit;
   const take = limit;
 
   const where = {};
-  if (filters.userId) where.userId = filters.userId;
-  if (filters.programmeId) where.programmeId = filters.programmeId;
+  if (filters.userId && UUID_REGEX.test(filters.userId)) {
+    where.userId = filters.userId;
+  }
+  if (filters.programmeId && UUID_REGEX.test(filters.programmeId)) {
+    where.programmeId = filters.programmeId;
+  }
   if (filters.isActive !== undefined) where.isActive = filters.isActive;
 
   const [assignments, total] = await Promise.all([

@@ -17,6 +17,7 @@ const documentRoutes = require("./routes/document.routes.js");
 const contributionRoutes = require("./routes/contribution.routes.js");
 const ledgerRoutes = require("./routes/ledger.routes.js");
 const publicRoutes = require("./routes/public.routes.js");
+const prototypeLedgerRoutes = require("./routes/prototype-ledger.routes.js");
 
 const app = express();
 
@@ -39,6 +40,22 @@ app.use('/api/disbursements', disbursementRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/contributions', contributionRoutes);
 app.use('/api/ledger', ledgerRoutes);
+app.use('/api/prototype-ledger', prototypeLedgerRoutes);
 app.use('/api/public', publicRoutes);
+
+// 404 for unmatched API routes
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: `Route ${req.method} ${req.originalUrl} not found` });
+});
+
+// Global error handler: never let a thrown/Prisma error crash or hang the request
+app.use((err, req, res, next) => {
+  console.error(err);
+  const statusCode = err.statusCode || 500;
+  res.status(statusCode).json({
+    success: false,
+    message: err.message || "Internal Server Error",
+  });
+});
 
 module.exports = app;

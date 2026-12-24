@@ -1,4 +1,4 @@
-
+const prisma = require("../database/prisma");
 
 
 async function viewAssignedProgrammes(req, res) {

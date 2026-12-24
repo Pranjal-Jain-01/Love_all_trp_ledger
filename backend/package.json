@@ -15,7 +15,13 @@
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "db:seed": "node prisma/seed.js",
-    "db:reset": "prisma migrate reset --force && node prisma/seed.js"
+    "db:reset": "prisma migrate reset --force && node prisma/seed.js",
+    "ledger:seed": "node src/ledger-prototype/seedEvents.js",
+    "ledger:verify": "node src/ledger-prototype/verifyEvents.js",
+    "ledger:build-blocks": "node src/ledger-prototype/buildBlocks.js",
+    "ledger:verify-chain": "node src/ledger-prototype/verifyChain.js",
+    "ledger:verify-event": "node src/ledger-prototype/verifyEvent.js",
+    "ledger:log-daily-hash": "node scripts/log-daily-block-hash.js"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +34,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcrypt": "^6.0.0",
+    "better-sqlite3": "^13.2.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

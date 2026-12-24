@@ -5,6 +5,31 @@ import { PageLayout } from '../../components/layout/PageLayout';
 // NGO Administrator - Card-grid layout for viewing and managing employee assignments
 
 export function AdminAssignmentsPage() {
+  // Navigation items for Admin sidebar
+  const adminNavigationItems = [
+    { path: '/admin-dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { path: '/admin-organisations', label: 'Organisations', icon: 'corporate_fare' },
+    { path: '/admin-users', label: 'Users', icon: 'group' },
+    { path: '/admin-programmes', label: 'Programmes', icon: 'folder_open' },
+    { path: '/field-submissions', label: 'Activities', icon: 'fact_check' },
+    { path: '/admin-assignments', label: 'Assignments', icon: 'assignment_ind' },
+    { path: '/finance-contributions', label: 'Contributions', icon: 'savings' },
+    { path: '/finance-dashboard', label: 'Fund Management', icon: 'account_balance_wallet' },
+    { path: '/admin-org-profile', label: 'Partners', icon: 'handshake' },
+    { path: '/verifier-dashboard', label: 'Compliance', icon: 'verified_user' },
+    { path: '/admin-documents', label: 'Documents', icon: 'description' },
+    { path: '/finance-transfers', label: 'Disbursements', icon: 'swap_horiz' },
+    { path: '/public-ledger', label: 'Ledger', icon: 'receipt_long' },
+    { path: '/admin-analytics', label: 'Analytics', icon: 'analytics' },
+    { path: '/admin-settings', label: 'Settings', icon: 'settings' },
+  ];
+
+  // Breadcrumbs for header
+  const breadcrumbs = [
+    { label: 'Admin', href: '/admin-dashboard' },
+    { label: 'Assignments' },
+  ];
+
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [assignmentsLoading, setAssignmentsLoading] = useState(true);
@@ -172,7 +197,8 @@ export function AdminAssignmentsPage() {
   if (assignmentsLoading) {
     return (
       <PageLayout
-        currentPath="/admin-assignments"
+        navigationItems={adminNavigationItems}
+        activeRoute="/admin-assignments"
         pageTitle="Employee Assignments"
         pageDescription="View and manage staff assignments across programmes with real-time status tracking."
       >
@@ -196,7 +222,8 @@ export function AdminAssignmentsPage() {
 
   return (
     <PageLayout
-      currentPath="/admin-assignments"
+      navigationItems={adminNavigationItems}
+      activeRoute="/admin-assignments"
       pageTitle="Employee Assignments"
       pageDescription="View and manage staff assignments across programmes with real-time status tracking."
       headerActions={

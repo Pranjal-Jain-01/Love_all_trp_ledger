@@ -1,15 +1,21 @@
 const prisma = require("../database/prisma");
 
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 async function listAttestations(filters = {}, pagination = {}) {
   const { page = 1, limit = 10 } = pagination;
   const skip = (page - 1) * limit;
   const take = limit;
 
   const where = {};
-  if (filters.activityId) where.activityId = filters.activityId;
+  if (filters.activityId && UUID_REGEX.test(filters.activityId)) {
+    where.activityId = filters.activityId;
+  }
   if (filters.level) where.level = filters.level;
   if (filters.decision) where.decision = filters.decision;
-  if (filters.reviewerId) where.reviewerId = filters.reviewerId;
+  if (filters.reviewerId && UUID_REGEX.test(filters.reviewerId)) {
+    where.reviewerId = filters.reviewerId;
+  }
 
   const [attestations, total] = await Promise.all([
     prisma.attestation.findMany({

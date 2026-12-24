@@ -114,6 +114,33 @@ export function AdminUsersPage() {
     },
   ];
 
+  // Navigation items for Admin sidebar (kept consistent with AdminDashboardPage
+  // so the navbar stays visible when navigating to User Management).
+  const adminNavigationItems = [
+    { path: '/admin-dashboard', label: 'Dashboard', icon: 'dashboard' },
+    { path: '/admin-organisations', label: 'Organisations', icon: 'corporate_fare' },
+    { path: '/admin-users', label: 'Users', icon: 'group' },
+    { path: '/admin-programmes', label: 'Programmes', icon: 'folder_open' },
+    { path: '/field-submissions', label: 'Activities', icon: 'fact_check' },
+    { path: '/admin-assignments', label: 'Assignments', icon: 'assignment_ind' },
+    { path: '/finance-contributions', label: 'Contributions', icon: 'savings' },
+    { path: '/finance-dashboard', label: 'Fund Management', icon: 'account_balance_wallet' },
+    { path: '/admin-org-profile', label: 'Partners', icon: 'handshake' },
+    { path: '/verifier-dashboard', label: 'Compliance', icon: 'verified_user' },
+    { path: '/admin-documents', label: 'Documents', icon: 'description' },
+    { path: '/finance-transfers', label: 'Disbursements', icon: 'swap_horiz' },
+    { path: '/public-ledger', label: 'Ledger', icon: 'receipt_long' },
+    { path: '/admin-analytics', label: 'Analytics', icon: 'analytics' },
+    { path: '/admin-settings', label: 'Settings', icon: 'settings' },
+  ];
+
+  const userBreadcrumbs = [
+    { label: 'Admin', href: '/admin-dashboard' },
+    { label: 'Users' },
+  ];
+
+  const adminUser = { name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' };
+
   useEffect(() => {
     setTimeout(() => {
       setUsers(mockUsers);
@@ -176,10 +203,6 @@ export function AdminUsersPage() {
     return true;
   });
 
-  const handleInviteUser = () => {
-    setShowInviteModal(true);
-  };
-
   const handleInviteSubmit = (e) => {
     e.preventDefault();
     console.log('Invite user:', inviteForm);
@@ -201,11 +224,14 @@ export function AdminUsersPage() {
   if (usersLoading) {
     return (
       <PageLayout
-        currentPath="/admin-users"
-        pageTitle="User Management"
-        pageDescription="Manage user accounts, roles, and access across your organisation."
+        navigationItems={adminNavigationItems}
+        activeRoute="/admin-users"
+        organisation={{ name: 'Sahyadri Rural Trust' }}
+        sidebarTitle="Admin Workspace"
+        breadcrumbs={userBreadcrumbs}
+        user={adminUser}
       >
-        <main className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <div className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
             <div>
               <h1 className="font-headline text-headline-lg text-umber">User Management</h1>
@@ -216,29 +242,21 @@ export function AdminUsersPage() {
             <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary/20 border-t-primary mx-auto mb-4"></div>
             <p className="font-body text-body-md text-on-surface-variant">Loading users...</p>
           </div>
-        </main>
+        </div>
       </PageLayout>
     );
   }
 
   return (
     <PageLayout
-      currentPath="/admin-users"
-      pageTitle="User Management"
-      pageDescription="Manage user accounts, roles, and access across your organisation."
-      headerActions={
-        <button
-          type="button"
-          id="invite-user-btn"
-          className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm cursor-pointer self-start"
-          onClick={handleInviteUser}
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
-          <span>Invite User</span>
-        </button>
-      }
+      navigationItems={adminNavigationItems}
+      activeRoute="/admin-users"
+      organisation={{ name: 'Sahyadri Rural Trust' }}
+      sidebarTitle="Admin Workspace"
+      breadcrumbs={userBreadcrumbs}
+      user={adminUser}
     >
-      <main className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+      <div className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
         {/* Stats Summary */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
           <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
@@ -517,8 +535,8 @@ export function AdminUsersPage() {
             </div>
           </div>
         )}
-      </main>
-    </PageLayout>
+        </div>
+      </PageLayout>
   );
 }
 

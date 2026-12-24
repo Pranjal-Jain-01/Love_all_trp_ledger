@@ -21,6 +21,8 @@ import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
 import { AdminDocumentsPage } from './pages/admin/AdminDocumentsPage';
+import { LedgerReceiptPage } from './pages/ledger/LedgerReceiptPage';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { FinanceDashboardPage } from './pages/finance/FinanceDashboardPage';
 import { FinanceContributionsPage } from './pages/finance/FinanceContributionsPage';
 import { FinanceTransfersPage } from './pages/finance/FinanceTransfersPage';
@@ -28,6 +30,12 @@ import { FinanceExpenseNewPage } from './pages/finance/FinanceExpenseNewPage';
 import { FieldSubmissionsPage } from './pages/field/FieldSubmissionsPage';
 import { FieldDashboardPage } from './pages/field/FieldDashboardPage';
 import { FieldSubmitActivityPage } from './pages/field/FieldSubmitActivityPage';
+import { FieldIDPass } from './pages/field/FieldIDPass';
+import { OrganisationListPage } from './pages/organisation/OrganisationListPage';
+import { OrganisationDetailPage } from './pages/organisation/OrganisationDetailPage';
+import { OrganisationFormPage } from './pages/organisation/OrganisationFormPage';
+import { OrganisationMembersPage } from './pages/organisation/OrganisationMembersPage';
+import { OrganisationSettingsPage } from './pages/organisation/OrganisationSettingsPage';
 import { VerifierCentrePage } from './pages/verifier/VerifierCentrePage';
 import { VerifierDashboardPage } from './pages/verifier/VerifierDashboardPage';
 import { PublicLedgerPage } from './pages/public/PublicLedgerPage';
@@ -52,19 +60,20 @@ function App() {
             <Route path="/doc-upload" element={<DocUploadPage />} />
 
             {/* Admin Routes */}
-            <Route path="/admin-dashboard" element={<AdminDashboardPage />} />
-            <Route path="/admin-org-profile" element={<AdminOrgProfilePage />} />
-            <Route path="/admin-organisations" element={<AdminOrganisationsPage />} />
-            <Route path="/admin-employees" element={<AdminEmployeesPage />} />
-            <Route path="/admin-employees-split" element={<AdminEmployeesSplitPage />} />
-            <Route path="/admin-programmes" element={<AdminProgrammesPage />} />
-            <Route path="/admin-assignments" element={<AdminAssignmentsPage />} />
-            <Route path="/admin-users" element={<AdminUsersPage />} />
-            <Route path="/admin-documents" element={<AdminDocumentsPage />} />
+            <Route path="/admin-dashboard" element={<ProtectedRoute requiredPermission="admin-dashboard"><AdminDashboardPage /></ProtectedRoute>} />
+            <Route path="/admin-org-profile" element={<ProtectedRoute requiredPermission="admin-org-profile"><AdminOrgProfilePage /></ProtectedRoute>} />
+            <Route path="/admin-organisations" element={<ProtectedRoute requiredPermission="admin-organisations"><AdminOrganisationsPage /></ProtectedRoute>} />
+            <Route path="/admin-employees" element={<ProtectedRoute requiredPermission="admin-employees"><AdminEmployeesPage /></ProtectedRoute>} />
+            <Route path="/admin-employees-split" element={<ProtectedRoute requiredPermission="admin-employees-split"><AdminEmployeesSplitPage /></ProtectedRoute>} />
+            <Route path="/admin-programmes" element={<ProtectedRoute requiredPermission="admin-programmes"><AdminProgrammesPage /></ProtectedRoute>} />
+            <Route path="/admin-assignments" element={<ProtectedRoute requiredPermission="admin-assignments"><AdminAssignmentsPage /></ProtectedRoute>} />
+            <Route path="/admin-users" element={<ProtectedRoute requiredPermission="admin-users"><AdminUsersPage /></ProtectedRoute>} />
+            <Route path="/admin-documents" element={<ProtectedRoute requiredPermission="admin-documents"><AdminDocumentsPage /></ProtectedRoute>} />
+            <Route path="/ledger-receipt/:eventId" element={<ProtectedRoute requiredPermission="admin-documents"><LedgerReceiptPage /></ProtectedRoute>} />
             <Route path="/verifier-dashboard" element={<VerifierDashboardPage />} />
             <Route path="/verifier-centre" element={<VerifierCentrePage />} />
-            <Route path="/admin-analytics" element={<AdminAnalyticsPage />} />
-            <Route path="/admin-settings" element={<AdminSettingsPage />} />
+            <Route path="/admin-analytics" element={<ProtectedRoute requiredPermission="admin-analytics"><AdminAnalyticsPage /></ProtectedRoute>} />
+            <Route path="/admin-settings" element={<ProtectedRoute requiredPermission="admin-settings"><AdminSettingsPage /></ProtectedRoute>} />
 
             {/* Finance Routes */}
             <Route path="/finance-dashboard" element={<FinanceDashboardPage />} />
@@ -76,6 +85,15 @@ function App() {
             <Route path="/field-dashboard" element={<FieldDashboardPage />} />
             <Route path="/field-submissions" element={<FieldSubmissionsPage />} />
             <Route path="/field-submit-activity" element={<FieldSubmitActivityPage />} />
+            <Route path="/field-id-pass" element={<FieldIDPass />} />
+
+            {/* Organisation Routes */}
+            <Route path="/organisations" element={<OrganisationListPage />} />
+            <Route path="/organisations/create" element={<OrganisationFormPage />} />
+            <Route path="/organisations/:id" element={<OrganisationDetailPage />} />
+            <Route path="/organisations/:id/edit" element={<OrganisationFormPage />} />
+            <Route path="/organisations/:id/members" element={<OrganisationMembersPage />} />
+            <Route path="/organisations/:id/settings" element={<OrganisationSettingsPage />} />
 
             {/* Public Routes */}
             <Route path="/public-ledger" element={<PublicLedgerPage />} />

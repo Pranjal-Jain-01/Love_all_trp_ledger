@@ -1,14 +1,37 @@
 const prisma = require("../database/prisma");
 
+const VALID_COMPLIANCE_ENTITY_TYPES = new Set([
+  'ORGANISATION',
+  'PROGRAMME',
+  'ACTIVITY',
+  'TRANSFER',
+  'PARTNER',
+]);
+const VALID_COMPLIANCE_STATUSES = new Set([
+  'COMPLIANT',
+  'NON_COMPLIANT',
+  'PENDING_REVIEW',
+  'EXPIRED',
+]);
+const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 async function listCompliance(filters = {}, pagination = {}) {
   const { page = 1, limit = 10 } = pagination;
   const skip = (page - 1) * limit;
   const take = limit;
 
+  // Sanitize filters so invalid / "undefined" / garbage values are not
+  // passed straight to Prisma (which would throw a 500 on bad enum/UUID).
   const where = {};
-  if (filters.entityType) where.entityType = filters.entityType;
-  if (filters.entityId) where.entityId = filters.entityId;
-  if (filters.status) where.status = filters.status;
+  if (filters.entityType && VALID_COMPLIANCE_ENTITY_TYPES.has(filters.entityType)) {
+    where.entityType = filters.entityType;
+  }
+  if (filters.entityId && UUID_REGEX.test(filters.entityId)) {
+    where.entityId = filters.entityId;
+  }
+  if (filters.status && VALID_COMPLIANCE_STATUSES.has(filters.status)) {
+    where.status = filters.status;
+  }
   if (filters.dueDateBefore) where.dueDate = { lte: new Date(filters.dueDateBefore) };
   if (filters.dueDateAfter) where.dueDate = { ...where.dueDate, gte: new Date(filters.dueDateAfter) };
 
@@ -64,8 +87,12 @@ async function deleteCompliance(id) {
 
 async function getComplianceDashboard(filters = {}) {
   const where = {};
-  if (filters.entityType) where.entityType = filters.entityType;
-  if (filters.entityId) where.entityId = filters.entityId;
+  if (filters.entityType && VALID_COMPLIANCE_ENTITY_TYPES.has(filters.entityType)) {
+    where.entityType = filters.entityType;
+  }
+  if (filters.entityId && UUID_REGEX.test(filters.entityId)) {
+    where.entityId = filters.entityId;
+  }
 
   const [total, compliant, nonCompliant, pending, overdue] = await Promise.all([
     prisma.compliance.count({ where }),
@@ -86,9 +113,15 @@ async function getComplianceDashboard(filters = {}) {
 
 async function getComplianceReport(filters = {}) {
   const where = {};
-  if (filters.entityType) where.entityType = filters.entityType;
-  if (filters.entityId) where.entityId = filters.entityId;
-  if (filters.status) where.status = filters.status;
+  if (filters.entityType && VALID_COMPLIANCE_ENTITY_TYPES.has(filters.entityType)) {
+    where.entityType = filters.entityType;
+  }
+  if (filters.entityId && UUID_REGEX.test(filters.entityId)) {
+    where.entityId = filters.entityId;
+  }
+  if (filters.status && VALID_COMPLIANCE_STATUSES.has(filters.status)) {
+    where.status = filters.status;
+  }
 
   const items = await prisma.compliance.findMany({
     where,
@@ -99,6 +132,19 @@ async function getComplianceReport(filters = {}) {
 }
 
 async function checkEntityCompliance(entityType, entityId) {
+  if (!VALID_COMPLIANCE_ENTITY_TYPES.has(entityType) || !UUID_REGEX.test(entityId)) {
+    return {
+      entityType,
+      entityId,
+      overallStatus: "NO_REQUIREMENTS",
+      totalRequirements: 0,
+      compliantCount: 0,
+      nonCompliantCount: 0,
+      pendingCount: 0,
+      items: [],
+    };
+  }
+
   const compliance = await prisma.compliance.findMany({
     where: { entityType, entityId },
   });
