@@ -48,7 +48,7 @@ export function AdminProgrammesPage() {
     { path: '/admin-organisations', label: 'Organisations', icon: 'corporate_fare' },
     { path: '/admin-users', label: 'Users', icon: 'group' },
     { path: '/admin-programmes', label: 'Programmes', icon: 'folder_open' },
-    { path: '/field-submissions', label: 'Activities', icon: 'fact_check' },
+    { path: '/admin-activities', label: 'Activities', icon: 'fact_check' },
     { path: '/admin-assignments', label: 'Assignments', icon: 'assignment_ind' },
     { path: '/finance-contributions', label: 'Contributions', icon: 'savings' },
     { path: '/finance-dashboard', label: 'Fund Management', icon: 'account_balance_wallet' },
@@ -163,9 +163,20 @@ export function AdminProgrammesPage() {
                 {selectedProgramme.name} — Programme Detail
               </h3>
             </div>
-            <a href="/admin-assignments" className="font-label text-label-md text-primary hover:underline">
-              Manage Assigned Staff →
-            </a>
+            <div className="flex items-center gap-gutter-sm">
+              <a
+                href={`/admin-assignments?programme=${encodeURIComponent(selectedProgramme.id)}`}
+                className="font-label text-label-md text-primary hover:underline"
+              >
+                Assign Field Workers →
+              </a>
+              <a
+                href={`/admin-programmes/${selectedProgramme.id}/edit`}
+                className="font-label text-label-md text-primary hover:underline ml-2"
+              >
+                Edit Programme →
+              </a>
+            </div>
           </div>
           <p className="font-body text-body-md text-on-surface-variant">
             {selectedProgramme.description || 'No description provided.'}
@@ -201,18 +212,19 @@ export function AdminProgrammesPage() {
               <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Status</th>
               <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Approved Budget</th>
               <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Period</th>
+              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
+                <td colSpan={6} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
                   Loading programmes...
                 </td>
               </tr>
             ) : programmes.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
+                <td colSpan={6} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
                   No programmes found. Create one below.
                 </td>
               </tr>
@@ -240,6 +252,14 @@ export function AdminProgrammesPage() {
                     </td>
                     <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR {formatINR(prog.budget)}</td>
                     <td className="px-gutter-md py-3 font-body text-body-sm text-on-surface-variant">{period}</td>
+                    <td className="px-gutter-md py-3 text-right">
+                      <a
+                        href={`/admin-programmes/${prog.id}/edit`}
+                        className="font-label text-label-sm text-primary hover:underline"
+                      >
+                        Edit
+                      </a>
+                    </td>
                   </tr>
                 );
               })

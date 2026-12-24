@@ -28,7 +28,8 @@ export const ROLE_PERMISSIONS = {
   [USER_ROLES.NGO_ADMIN]: [
     'admin-dashboard', 'admin-org-profile', 'admin-employees', 'admin-employees-split',
     'admin-programmes', 'admin-assignments', 'admin-settings', 'admin-users',
-    'admin-organisations', 'admin-analytics', 'admin-documents',
+    'admin-organisations', 'admin-analytics', 'admin-documents', 'admin-activities',
+    'admin-programmes-create', 'admin-programmes-edit',
     'finance-dashboard', 'finance-contributions', 'finance-transfers', 'finance-expense-new',
     'field-dashboard', 'field-submissions', 'field-submit-activity',
     'public-ledger', 'public-traceability',
@@ -45,12 +46,14 @@ export const ROLE_PERMISSIONS = {
   [USER_ROLES.SUPERVISOR]: [
     'admin-dashboard', 'admin-employees', 'admin-programmes', 'admin-assignments',
     'finance-dashboard', 'field-dashboard', 'field-submissions',
+    'admin-programmes-create', 'admin-programmes-edit',
     'public-ledger',
     'verifier-dashboard', 'verifier-centre',
   ],
   [USER_ROLES.PROGRAMME_MANAGER]: [
     'admin-dashboard', 'admin-programmes', 'admin-assignments',
     'finance-dashboard', 'field-dashboard',
+    'admin-programmes-create', 'admin-programmes-edit',
     'public-ledger',
   ],
 };

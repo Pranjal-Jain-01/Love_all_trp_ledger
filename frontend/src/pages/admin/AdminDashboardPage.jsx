@@ -1,4 +1,6 @@
 import { PageLayout } from '../../components/layout/PageLayout';
+import { useNavigate } from 'react-router-dom';
+import { routes } from '../../routes';
 
 // Admin Dashboard Page - NGO Administrator
 // Organisation overview with KPI cards, programme activity, recent activity, quick actions
@@ -28,6 +30,8 @@ export function AdminDashboardPage() {
     { label: 'Admin', href: '/admin-dashboard' },
     { label: 'Admin Dashboard' },
   ];
+
+  const navigate = useNavigate();
 
   // KPI Cards data
   const kpiCards = [
@@ -128,13 +132,14 @@ export function AdminDashboardPage() {
             <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">person_add</span>
             <span>Invite Employee</span>
           </a>
-          <a
-            href="/admin-programmes"
+          <button
+            type="button"
+            onClick={() => navigate(routes.admin.programmesCreate)}
             className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 shadow-sm transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
             <span>Create Programme</span>
-          </a>
+          </button>
         </div>
       </div>
 
