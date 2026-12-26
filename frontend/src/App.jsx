@@ -33,6 +33,7 @@ import { FieldSubmissionsPage } from './pages/field/FieldSubmissionsPage';
 import { FieldDashboardPage } from './pages/field/FieldDashboardPage';
 import { FieldSubmitActivityPage } from './pages/field/FieldSubmitActivityPage';
 import { FieldIDPass } from './pages/field/FieldIDPass';
+import { FieldEntryPage } from './pages/field/FieldEntryPage';
 import { OrganisationListPage } from './pages/organisation/OrganisationListPage';
 import { OrganisationDetailPage } from './pages/organisation/OrganisationDetailPage';
 import { OrganisationFormPage } from './pages/organisation/OrganisationFormPage';
@@ -90,6 +91,7 @@ function App() {
             <Route path="/field-dashboard" element={<FieldDashboardPage />} />
             <Route path="/field-submissions" element={<FieldSubmissionsPage />} />
             <Route path="/field-submit-activity" element={<FieldSubmitActivityPage />} />
+            <Route path="/field-entry" element={<FieldEntryPage />} />
             <Route path="/field-id-pass" element={<FieldIDPass />} />
 
             {/* Organisation Routes */}

@@ -37,6 +37,7 @@ export const routes = {
     dashboard: '/field-dashboard',
     submissions: '/field-submissions',
     submitActivity: '/field-submit-activity',
+    entry: '/field-entry',
     idPass: '/field-id-pass',
   },
   verifier: {

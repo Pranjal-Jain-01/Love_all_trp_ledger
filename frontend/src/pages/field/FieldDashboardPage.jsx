@@ -101,7 +101,7 @@ export function FieldDashboardPage() {
       label: 'Scan QR / Job ID',
       icon: 'qr_code_scanner',
       desc: 'Scan your assigned programme or activity QR code.',
-      href: '#qr',
+      href: '/field-entry',
       className: 'border border-outline-variant hover:border-primary text-umber',
     },
     {
