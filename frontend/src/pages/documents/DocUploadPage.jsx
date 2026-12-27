@@ -79,8 +79,6 @@ export function DocUploadPage() {
     entityType: 'ORGANISATION',
     entityId: '',
   });
-  const [documents, setDocuments] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterType, setFilterType] = useState('all');
