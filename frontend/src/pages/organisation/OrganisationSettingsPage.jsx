@@ -6,7 +6,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { routes } from '../../routes';
 import { Link } from 'react-router-dom';
-import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function OrganisationSettingsPage() {
   const { id } = useParams();

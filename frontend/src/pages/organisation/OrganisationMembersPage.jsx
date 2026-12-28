@@ -8,7 +8,7 @@ import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, email } from '../../utils/validation';
 import { Link } from 'react-router-dom';
-import { SlideUp, StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function OrganisationMembersPage() {
   const { id } = useParams();

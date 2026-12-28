@@ -9,11 +9,15 @@ export function FieldSubmitActivityPage() {
   const [showSaved, setShowSaved] = useState(false);
   const [formData, setFormData] = useState({
     programme: '',
+    activityType: 'monitoring',
     activityDate: '2026-12-16',
     activityTitle: '',
     location: 'Bhor Taluka, Pune District',
+    gpsCoordinates: '18.14°N, 73.84°E',
+    durationHours: 4,
     beneficiaries: 64,
     expense: '18,400',
+    materialsUsed: '',
     fieldSummary: '',
   });
 
@@ -29,6 +33,15 @@ export function FieldSubmitActivityPage() {
     value: p.id || p.name || '',
     label: p.name || p.title || 'Unnamed Programme',
   }));
+
+  const ACTIVITY_TYPES = [
+    { value: 'monitoring', label: 'Monitoring Visit' },
+    { value: 'distribution', label: 'Kit / Resource Distribution' },
+    { value: 'training', label: 'Training Session' },
+    { value: 'survey', label: 'Household Survey' },
+    { value: 'meeting', label: 'Community Meeting' },
+    { value: 'other', label: 'Other Activity' },
+  ];
 
   const handleChange = (e) => {
     const { name, value, type } = e.target;
@@ -86,7 +99,7 @@ export function FieldSubmitActivityPage() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
                 <span>Submit Activity Record</span>
               </a>
-              <a href="/field-submissions" aria-current="page" className="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-md">
+              <a href="/field-submissions" className="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-md">
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
                 <span>My Submission</span>
               </a>
@@ -205,6 +218,21 @@ export function FieldSubmitActivityPage() {
                     className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                   />
                 </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-lg text-on-surface">Activity Type</span>
+                  <select
+                    name="activityType"
+                    value={formData.activityType}
+                    onChange={handleChange}
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  >
+                    {ACTIVITY_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="flex flex-col gap-gutter-xs md:col-span-2">
                   <span className="font-label text-label-lg text-on-surface">Activity Title</span>
                   <input
@@ -226,13 +254,34 @@ export function FieldSubmitActivityPage() {
                     className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                   />
                 </label>
-                <div className="grid grid-cols-2 gap-gutter-sm">
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-lg text-on-surface">GPS Coordinates</span>
+                  <input
+                    type="text"
+                    name="gpsCoordinates"
+                    value={formData.gpsCoordinates}
+                    onChange={handleChange}
+                    placeholder="e.g. 18.14°N, 73.84°E"
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
+                <div className="grid grid-cols-3 gap-gutter-sm">
                   <label className="flex flex-col gap-gutter-xs">
                     <span className="font-label text-label-lg text-on-surface">Beneficiaries</span>
                     <input
                       type="number"
                       name="beneficiaries"
                       value={formData.beneficiaries}
+                      onChange={handleChange}
+                      className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-lg text-on-surface">Duration (Hours)</span>
+                    <input
+                      type="number"
+                      name="durationHours"
+                      value={formData.durationHours}
                       onChange={handleChange}
                       className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                     />
@@ -248,6 +297,17 @@ export function FieldSubmitActivityPage() {
                     />
                   </label>
                 </div>
+                <label className="flex flex-col gap-gutter-xs md:col-span-2">
+                  <span className="font-label text-label-lg text-on-surface">Materials / Resources Used</span>
+                  <input
+                    type="text"
+                    name="materialsUsed"
+                    value={formData.materialsUsed}
+                    onChange={handleChange}
+                    placeholder="e.g. Science kits, attendance register, attendance sheets, first-aid kit"
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
                 <label className="flex flex-col gap-gutter-xs md:col-span-2">
                   <span className="font-label text-label-lg text-on-surface">Field Summary &amp; Notes</span>
                   <textarea
