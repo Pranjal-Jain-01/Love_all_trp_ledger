@@ -41,6 +41,7 @@ import { OrganisationMembersPage } from './pages/organisation/OrganisationMember
 import { OrganisationSettingsPage } from './pages/organisation/OrganisationSettingsPage';
 import { VerifierCentrePage } from './pages/verifier/VerifierCentrePage';
 import { VerifierDashboardPage } from './pages/verifier/VerifierDashboardPage';
+import { PublicDashboardPage } from './pages/public/PublicDashboardPage';
 import { PublicLedgerPage } from './pages/public/PublicLedgerPage';
 import { PublicTraceabilityPage } from './pages/public/PublicTraceabilityPage';
 import { DocUploadPage } from './pages/documents/DocUploadPage';
@@ -103,6 +104,8 @@ function App() {
             <Route path="/organisations/:id/settings" element={<OrganisationSettingsPage />} />
 
             {/* Public Routes */}
+            <Route path="/public-dashboard" element={<PublicDashboardPage />} />
+            <Route path="/dashboard" element={<PublicDashboardPage />} />
             <Route path="/public-ledger" element={<PublicLedgerPage />} />
             <Route path="/public-traceability" element={<PublicTraceabilityPage />} />
 

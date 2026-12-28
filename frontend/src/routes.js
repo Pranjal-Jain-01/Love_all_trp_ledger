@@ -45,6 +45,7 @@ export const routes = {
     centre: '/verifier-centre',
   },
   public: {
+    dashboard: '/dashboard',
     ledger: '/public-ledger',
     traceability: '/public-traceability',
     grants: '/public-grants',
