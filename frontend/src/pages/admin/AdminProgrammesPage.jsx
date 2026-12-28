@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { programmeService } from '../../services/programme/programme.service';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, ScaleIn } from '../../components/animations';
 
 const INITIAL_FORM = {
   name: '',
@@ -153,7 +154,8 @@ export function AdminProgrammesPage() {
 
       {/* Stacked: Dynamic Programme Detail Card */}
       {selectedProgramme && (
-        <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
+        <ScaleIn duration={400} delay={50}>
+          <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-sm">
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
             <div>
               <span className="font-mono text-mono-sm text-primary">
@@ -200,6 +202,7 @@ export function AdminProgrammesPage() {
             </div>
           </div>
         </article>
+        </ScaleIn>
       )}
 
       {/* Stacked: Full-Width Dynamic Programme Table */}
@@ -229,7 +232,7 @@ export function AdminProgrammesPage() {
                 </td>
               </tr>
             ) : (
-              programmes.map((prog) => {
+              programmes.map((prog, i) => {
                 const isSelected = selectedProgramme?.id === prog.id;
                 const shortId = prog.id.substring(0, 8);
                 const period = prog.startDate && prog.endDate
@@ -241,7 +244,8 @@ export function AdminProgrammesPage() {
                     onClick={() => setSelectedProgramme(prog)}
                     className={`cursor-pointer transition-colors hover:bg-primary-container/15 ${
                       isSelected ? 'bg-primary-container/25' : ''
-                    }`}
+                    }`} animate-slide-up
+                    style={{ animationDelay: `${i * 50}ms` }}
                   >
                     <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">{shortId}</td>
                     <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">{prog.name}</td>

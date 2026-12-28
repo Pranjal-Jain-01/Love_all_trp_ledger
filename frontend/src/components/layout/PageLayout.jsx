@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { MobileDrawer } from './MobileDrawer';
+import { SlideUp } from '../animations/SlideUp';
 
 // PageLayout component - composes Sidebar, Header, MobileDrawer, and main content
 export function PageLayout({
@@ -71,7 +72,9 @@ export function PageLayout({
 
         {/* Main Content */}
         <main className={`flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg ${contentClassName}`}>
-          {children}
+          <SlideUp duration={500} delay={60}>
+            {children}
+          </SlideUp>
         </main>
       </div>
     </div>

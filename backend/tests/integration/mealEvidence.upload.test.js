@@ -1,7 +1,7 @@
 // Mock auth middleware to bypass JWT verification in tests
 jest.mock("../../src/middleware/auth.middleware", () => ({
   authenticate: (req, res, next) => {
-    req.user = { id: "test-user-id", username: "tester" };
+    req.user = { id: "test-user-id", username: "tester", role: "field_worker" };
     next();
   },
 }));
@@ -67,7 +67,6 @@ beforeEach(() => {
   initializeMealRecordsTable();
   clearAllMealRecords();
   seedTestRecord();
-  uploadToImageKit.mockClear();
 });
 
 afterAll(() => {
@@ -88,6 +87,12 @@ afterAll(() => {
 });
 
 describe("Meal Evidence Upload API", () => {
+  const { uploadToImageKit } = require("../../src/storage/storage.service");
+
+  beforeEach(() => {
+    uploadToImageKit.mockClear();
+  });
+
   test("should return 400 when no file is uploaded", async () => {
     const response = await request(app)
       .post(`/api/prototype-ledger/meal-records/${TEST_RECORD_ID}/evidence`)

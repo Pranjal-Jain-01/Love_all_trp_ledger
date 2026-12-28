@@ -7,6 +7,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function AttestationListPage() {
   const { currentOrganisation } = useOrganisationContext();
@@ -66,7 +67,8 @@ export function AttestationListPage() {
   };
 
   return (
-    <div className="page attestation-list-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page attestation-list-page">
       <div className="page-header">
         <div>
           <h1>Attestations</h1>
@@ -133,8 +135,8 @@ export function AttestationListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(att => (
-                    <tr key={att.id}>
+                  {filtered.map((att, index) => (
+                    <tr key={att.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td>
                         <Link to={routes.attestation.detail(att.id)}>
                           {att.title}
@@ -161,6 +163,7 @@ export function AttestationListPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

@@ -8,6 +8,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function AttestationDetailPage() {
   const { id } = useParams();
@@ -75,7 +76,8 @@ export function AttestationDetailPage() {
   };
 
   return (
-    <div className="page attestation-detail-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page attestation-detail-page">
       <div className="page-header">
         <Link to={routes.attestation.list} className="back-link">← Back</Link>
         <div>
@@ -109,7 +111,7 @@ export function AttestationDetailPage() {
 
       <div className="tab-content">
         {activeTab === 'overview' && (
-          <div className="grid grid-2">
+          <StaggeredList stagger={70} className="grid grid-2">
             <div className="card">
               <div className="card-header">
                 <h3>Details</h3>
@@ -141,7 +143,7 @@ export function AttestationDetailPage() {
                 <p>{att.description || 'No description provided'}</p>
               </div>
             </div>
-          </div>
+          </StaggeredList>
         )}
 
         {activeTab === 'evidence' && (
@@ -181,6 +183,7 @@ export function AttestationDetailPage() {
         )}
       </div>
     </div>
+    </SlideUp>
   );
 }
 

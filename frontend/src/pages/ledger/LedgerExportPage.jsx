@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { routes } from '../../routes';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
 
 export function LedgerExportPage() {
   const { currentOrganisation } = useOrganisationContext();
@@ -43,24 +44,27 @@ export function LedgerExportPage() {
   };
 
   return (
-    <div className="page ledger-export-page">
-      <div className="page-header">
-        <Link to={routes.ledger.list} className="back-link">← Back</Link>
-        <h1>Export Ledger</h1>
-        <p>Download ledger data in various formats</p>
-      </div>
-
-      <div className="card">
-        <div className="card-header">
-          <h3>Export Options</h3>
+    <SlideUp duration={500} delay={60}>
+      <div className="page ledger-export-page">
+        <div className="page-header">
+          <Link to={routes.ledger.list} className="back-link">← Back</Link>
+          <h1>Export Ledger</h1>
+          <p>Download ledger data in various formats</p>
         </div>
-        <div className="card-body">
-          <form onSubmit={handleExport} className="form">
+
+        <ScaleIn duration={400} delay={50}>
+          <div className="card">
+            <div className="card-header">
+              <h3>Export Options</h3>
+            </div>
+            <div className="card-body">
+              <form onSubmit={handleExport} className="form">
             <div className="form-group">
               <label>Export Format *</label>
               <div className="radio-group">
-                {exportTypes.map(type => (
-                  <label key={type.id} className="radio-label">
+                <StaggeredList stagger={70}>
+                  {exportTypes.map(type => (
+                    <label key={type.id} className="radio-label">
                     <input
                       type="radio"
                       name="exportType"
@@ -73,6 +77,7 @@ export function LedgerExportPage() {
                       <span className="radio-desc">{type.description}</span>
                     </div>
                   </label>
+                </StaggeredList>
                 ))}
               </div>
             </div>
@@ -129,7 +134,9 @@ export function LedgerExportPage() {
           )}
         </div>
       </div>
+        </ScaleIn>
     </div>
+    </SlideUp>
   );
 }
 

@@ -7,6 +7,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function ProgrammeListPage() {
   const { currentOrganisation } = useOrganisationContext();
@@ -48,7 +49,8 @@ export function ProgrammeListPage() {
   };
 
   return (
-    <div className="page programme-list-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page programme-list-page">
       <div className="page-header">
         <div>
           <h1>Programmes</h1>
@@ -83,9 +85,9 @@ export function ProgrammeListPage() {
                   Create Your First Programme
                 </Link>
               )}
-            </div>
+            </StaggeredList>
           ) : (
-            <div className="grid grid-cards">
+            <StaggeredList stagger={70} className="grid grid-cards">
               {filtered.map(prog => (
                 <Link key={prog.id} to={routes.programme.detail(prog.id)} className="programme-card">
                   <div className="programme-card-header">
@@ -110,6 +112,7 @@ export function ProgrammeListPage() {
         </div>
       </div>
     </div>
+  </SlideUp>
   );
 }
 

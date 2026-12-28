@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, email, minLength, password, confirmPassword } from '../../utils/validation';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function RegisterPage() {
   const { register, loading: authLoading } = useAuthContext();
@@ -67,6 +68,7 @@ export function RegisterPage() {
   };
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="auth-page register-page">
       <div className="auth-container">
         <div className="auth-card">
@@ -75,8 +77,13 @@ export function RegisterPage() {
             <p>Join Love All TRP Ledger</p>
           </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && (
+            <ScaleIn duration={400} delay={50}>
+              <div className="alert alert-error">{error}</div>
+            </ScaleIn>
+          )}
 
+          <ScaleIn duration={400} delay={50}>
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="form-row">
               <div className="form-group">
@@ -177,6 +184,7 @@ export function RegisterPage() {
               {loading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
+          </ScaleIn>
 
           <div className="auth-footer">
             <p>
@@ -187,6 +195,7 @@ export function RegisterPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

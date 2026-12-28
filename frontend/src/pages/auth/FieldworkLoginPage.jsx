@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function FieldworkLoginPage() {
   const navigate = useNavigate();
@@ -53,6 +54,7 @@ export function FieldworkLoginPage() {
   }, []);
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="relative min-h-screen flex flex-col lg:flex-row bg-umber text-cream font-body antialiased selection:bg-clay selection:text-white">
       {/* Full-bleed documentary photo backdrop with gradient overlay */}
       <img
@@ -84,6 +86,7 @@ export function FieldworkLoginPage() {
             <p className="font-body text-sm text-umber-muted">Log in to your programme ledger to record field disbursements.</p>
           </div>
 
+          <ScaleIn duration={400} delay={50}>
           <div
             id="form-error-banner"
             role="alert"
@@ -93,7 +96,9 @@ export function FieldworkLoginPage() {
             <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">error</span>
             <p className="font-body text-sm flex-1">Organisation Code or passphrase not recognised. Please check your entry.</p>
           </div>
+          </ScaleIn>
 
+          <ScaleIn duration={400} delay={50}>
           <div
             id="form-success-banner"
             role="status"
@@ -103,7 +108,9 @@ export function FieldworkLoginPage() {
             <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
             <p className="font-body text-sm flex-1">Access confirmed. Opening your field operations ledger...</p>
           </div>
+          </ScaleIn>
 
+          <ScaleIn duration={400} delay={50}>
           <form id="ngo-login-form" className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-1.5 group">
               <label htmlFor="ngo-id" className="font-body font-semibold text-sm text-umber">Organisation Code</label>
@@ -189,6 +196,7 @@ export function FieldworkLoginPage() {
               <span id="sign-in-label">{isSubmitting ? 'Verifying...' : 'Enter Programme Ledger'}</span>
             </button>
           </form>
+          </ScaleIn>
 
           <div className="relative flex items-center py-1" role="separator">
             <div className="flex-grow border-t border-sand-border"></div>
@@ -236,6 +244,7 @@ export function FieldworkLoginPage() {
         </div>
       </aside>
     </div>
+    </SlideUp>
   );
 }
 

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { routes } from '../../routes';
 import { email, required, validateForm } from '../../utils/validation';
 import { authService } from '../../services/auth/auth.service';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function ForgotPasswordPage() {
   const [formData, setFormData] = useState({ email: '' });
@@ -44,6 +45,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="auth-page forgot-password-page">
       <div className="auth-container">
         <div className="auth-card">
@@ -52,8 +54,13 @@ export function ForgotPasswordPage() {
             <p>Enter your email to receive a reset link</p>
           </div>
 
-          {message && <div className="alert alert-info">{message}</div>}
+          {message && (
+            <ScaleIn duration={400} delay={50}>
+              <div className="alert alert-info">{message}</div>
+            </ScaleIn>
+          )}
 
+          <ScaleIn duration={400} delay={50}>
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="form-group">
               <label htmlFor="email">Email</label>
@@ -78,6 +85,7 @@ export function ForgotPasswordPage() {
               {loading ? 'Sending...' : 'Send Reset Link'}
             </button>
           </form>
+          </ScaleIn>
 
           <div className="auth-footer">
             <p>
@@ -87,6 +95,7 @@ export function ForgotPasswordPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

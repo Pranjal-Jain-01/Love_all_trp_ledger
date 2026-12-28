@@ -7,6 +7,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, Skeleton } from '../../components/animations';
 
 export function LedgerListPage() {
   const { currentOrganisation } = useOrganisationContext();
@@ -69,7 +70,8 @@ export function LedgerListPage() {
   };
 
   return (
-    <div className="page ledger-list-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page ledger-list-page">
       <div className="page-header">
         <div>
           <h1>Ledger</h1>
@@ -109,7 +111,10 @@ export function LedgerListPage() {
 
         <div className="card-body">
           {loading ? (
-            <div className="loading">Loading ledger...</div>
+            <div className="flex flex-col items-center gap-gutter-sm py-12">
+              <Skeleton width="48px" height="48px" radius="full" className="mx-auto" />
+              <p className="font-body text-body-sm text-on-surface-variant">Loading ledger...</p>
+            </div>
           ) : filtered.length === 0 ? (
             <div className="empty-state">
               <p>No ledger entries found</p>
@@ -130,8 +135,8 @@ export function LedgerListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(entry => (
-                    <tr key={entry.id}>
+                  {filtered.map((entry, index) => (
+                    <tr key={entry.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td>{entry.reference}</td>
                       <td>
                         <span className={`badge badge-${typeColors[entry.type] || 'secondary'}`}>
@@ -162,6 +167,7 @@ export function LedgerListPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

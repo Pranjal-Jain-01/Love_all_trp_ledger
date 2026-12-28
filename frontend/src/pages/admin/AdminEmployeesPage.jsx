@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, ScaleIn } from '../../components/animations';
 
 // Admin Employee Management Page
 // NGO Administrator - Employee roster with invite panel and status management
@@ -55,9 +56,10 @@ export function AdminEmployeesPage() {
       breadcrumbs={breadcrumbs}
       user={{ name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' }}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-umber">Employee Management</h1>
+      <StaggeredList stagger={90} className="flex flex-col gap-gutter-lg">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 className="font-headline text-headline-lg text-umber">Employee Management</h1>
           <p className="font-body text-body-md text-on-surface-variant">Invite staff, assign workspace roles, manage Employee IDs, and control account activation.</p>
         </div>
         <button
@@ -70,46 +72,49 @@ export function AdminEmployeesPage() {
           <span>Invite Employee</span>
         </button>
       </div>
+      </StaggeredList>
 
       {/* Invite Employee Panel (Collapsible) */}
       {showInvitePanel && (
-        <section id="invite-panel" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-          <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
-            <h2 className="font-title text-title-md text-umber">Invite New Employee &amp; Assign Role</h2>
-            <span className="font-label text-label-sm text-on-surface-variant">SIMULATED INVITATION</span>
-          </div>
-          <form id="invite-form" className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md items-end" onSubmit={handleInviteSubmit}>
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Full Name</span>
-              <input
-                type="text"
-                placeholder="e.g. Rohan Kulkarni"
-                className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-              />
-            </label>
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Employee ID</span>
-              <input
-                type="text"
-                defaultValue="EMP-042-025"
-                className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-              />
-            </label>
-            <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Assigned Role</span>
-              <select className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
-                <option>Field Worker</option>
-                <option>Finance Officer</option>
-                <option>Supervisor</option>
-                <option>NGO Administrator</option>
-              </select>
-            </label>
-            <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer">
-              <span>Send Invite</span>
-            </button>
-          </form>
-          <p id="invite-status" role="status" hidden={!inviteSubmitted} className="font-body text-body-sm text-success">Invitation queued for EMP-042-025 (SIMULATED).</p>
-        </section>
+        <ScaleIn duration={400} delay={50}>
+          <section id="invite-panel" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+              <h2 className="font-title text-title-md text-umber">Invite New Employee &amp; Assign Role</h2>
+              <span className="font-label text-label-sm text-on-surface-variant">SIMULATED INVITATION</span>
+            </div>
+            <form id="invite-form" className="grid grid-cols-1 md:grid-cols-4 gap-gutter-md items-end" onSubmit={handleInviteSubmit}>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Full Name</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Rohan Kulkarni"
+                  className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Employee ID</span>
+                <input
+                  type="text"
+                  defaultValue="EMP-042-025"
+                  className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                />
+              </label>
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">Assigned Role</span>
+                <select className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20">
+                  <option>Field Worker</option>
+                  <option>Finance Officer</option>
+                  <option>Supervisor</option>
+                  <option>NGO Administrator</option>
+                </select>
+              </label>
+              <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer">
+                <span>Send Invite</span>
+              </button>
+            </form>
+            <p id="invite-status" role="status" hidden={!inviteSubmitted} className="font-body text-body-sm text-success">Invitation queued for EMP-042-025 (SIMULATED).</p>
+          </section>
+        </ScaleIn>
       )}
 
       {/* Employee Roster Table */}
@@ -125,7 +130,7 @@ export function AdminEmployeesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant">
-            <tr>
+            <tr className="animate-slide-up" style={{ animationDelay: '0ms' }}>
               <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber">EMP-042-001</td>
               <td className="px-gutter-md py-3.5">
                 <p className="font-body text-body-md text-umber font-medium">Priya Nair</p>
@@ -137,7 +142,7 @@ export function AdminEmployeesPage() {
                 <button type="button" className="font-label text-label-md text-primary hover:underline cursor-pointer">View Details</button>
               </td>
             </tr>
-            <tr>
+            <tr className="animate-slide-up" style={{ animationDelay: '50ms' }}>
               <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber">EMP-042-008</td>
               <td className="px-gutter-md py-3.5">
                 <p className="font-body text-body-md text-umber font-medium">Arjun Deshmukh</p>
@@ -149,7 +154,7 @@ export function AdminEmployeesPage() {
                 <button type="button" onClick={() => handleDeactivate('EMP-042-008')} className="toggle-status-btn font-label text-label-md text-error hover:underline cursor-pointer">Deactivate</button>
               </td>
             </tr>
-            <tr>
+            <tr className="animate-slide-up" style={{ animationDelay: '100ms' }}>
               <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber">EMP-042-014</td>
               <td className="px-gutter-md py-3.5">
                 <p className="font-body text-body-md text-umber font-medium">Meera Joshi</p>
@@ -161,7 +166,7 @@ export function AdminEmployeesPage() {
                 <button type="button" onClick={() => handleDeactivate('EMP-042-014')} className="toggle-status-btn font-label text-label-md text-error hover:underline cursor-pointer">Deactivate</button>
               </td>
             </tr>
-            <tr>
+            <tr className="animate-slide-up" style={{ animationDelay: '150ms' }}>
               <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber">EMP-042-019</td>
               <td className="px-gutter-md py-3.5">
                 <p className="font-body text-body-md text-umber font-medium">Vikram Patil</p>

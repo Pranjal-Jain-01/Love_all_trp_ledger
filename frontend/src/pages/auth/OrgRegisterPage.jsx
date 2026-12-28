@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 // Organisation Registration Page - Public Onboarding Flow
 // Step 1 of 3: Organisation Registration & Profile Setup
@@ -20,6 +21,7 @@ export function OrgRegisterPage() {
   };
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="min-h-[1024px] flex flex-col bg-surface text-on-surface font-body antialiased">
       {/* Top Header - Public Onboarding Style */}
       <header className="bg-surface-container-lowest border-b border-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
@@ -79,6 +81,7 @@ export function OrgRegisterPage() {
             </p>
           </div>
 
+          <ScaleIn duration={400} delay={50}>
           <form id="org-register-form" className="flex flex-col gap-gutter-lg" noValidate onSubmit={handleSubmit}>
             {/* Section 1: Legal Identity */}
             <section className="flex flex-col gap-gutter-md">
@@ -210,9 +213,11 @@ export function OrgRegisterPage() {
               </button>
             </div>
           </form>
+          </ScaleIn>
         </div>
       </main>
     </div>
+    </SlideUp>
   );
 }
 

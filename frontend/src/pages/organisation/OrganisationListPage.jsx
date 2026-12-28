@@ -7,6 +7,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, Skeleton } from '../../components/animations';
 
 export function OrganisationListPage() {
   const { organisations, currentOrganisation, switchOrganisation, loading, refreshOrganisations } = useOrganisationContext();
@@ -23,7 +24,8 @@ export function OrganisationListPage() {
   };
 
   return (
-    <div className="page organisation-list-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page organisation-list-page">
       <div className="page-header">
         <div>
           <h1>Organisations</h1>
@@ -52,7 +54,7 @@ export function OrganisationListPage() {
 
           <div className="card-body">
             {loading ? (
-              <div className="loading">Loading organisations...</div>
+              <div className="loading"><Skeleton width="48px" height="48px" radius="full" /> Loading organisations...</div>
             ) : filteredOrgs.length === 0 ? (
               <div className="empty-state">
                 <p>No organisations found</p>
@@ -76,8 +78,10 @@ export function OrganisationListPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredOrgs.map(org => (
-                      <tr key={org.id} className={currentOrganisation?.id === org.id ? 'current' : ''}>
+                    {filteredOrgs.map((org, i) => {
+                      const rowClass = `animate-slide-up${currentOrganisation?.id === org.id ? ' current' : ''}`;
+                      return (
+                        <tr key={org.id} className={rowClass} style={{ animationDelay: `${i * 50}ms` }}>
                         <td>
                           <div className="org-name-cell">
                             <span className="org-avatar">{org.name?.charAt(0)?.toUpperCase()}</span>
@@ -112,7 +116,8 @@ export function OrganisationListPage() {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -121,6 +126,7 @@ export function OrganisationListPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

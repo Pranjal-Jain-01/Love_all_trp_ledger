@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routes } from '../../routes';
 import { confirmPassword, minLength, password, required, validateForm } from '../../utils/validation';
 import { authService } from '../../services/auth/auth.service';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function ResetPasswordPage() {
   const [formData, setFormData] = useState({
@@ -56,23 +57,28 @@ export function ResetPasswordPage() {
 
   if (!token) {
     return (
+      <SlideUp duration={500} delay={60}>
       <div className="auth-page reset-password-page">
         <div className="auth-container">
           <div className="auth-card">
             <div className="auth-header">
               <h1>Invalid Reset Link</h1>
             </div>
-            <div className="alert alert-error">{error || 'Invalid or missing reset token'}</div>
+            <ScaleIn duration={400} delay={50}>
+              <div className="alert alert-error">{error || 'Invalid or missing reset token'}</div>
+            </ScaleIn>
             <a href={routes.auth.forgotPassword} className="btn btn-primary">
               Request New Link
             </a>
           </div>
         </div>
       </div>
+      </SlideUp>
     );
   }
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="auth-page reset-password-page">
       <div className="auth-container">
         <div className="auth-card">
@@ -81,8 +87,13 @@ export function ResetPasswordPage() {
             <p>Enter your new password</p>
           </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && (
+            <ScaleIn duration={400} delay={50}>
+              <div className="alert alert-error">{error}</div>
+            </ScaleIn>
+          )}
 
+          <ScaleIn duration={400} delay={50}>
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="form-group">
               <label htmlFor="password">New Password</label>
@@ -122,9 +133,11 @@ export function ResetPasswordPage() {
               {loading ? 'Resetting...' : 'Reset Password'}
             </button>
           </form>
+          </ScaleIn>
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

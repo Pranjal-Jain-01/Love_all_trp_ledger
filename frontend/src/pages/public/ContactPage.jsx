@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, email } from '../../utils/validation';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function ContactPage() {
   const [formData, setFormData] = useState({
@@ -56,104 +57,107 @@ export function ContactPage() {
 
   return (
     <div className="public-page contact-page">
-      <header className="page-header">
-        <div className="container">
-          <h1>Contact Us</h1>
-          <p>We'd love to hear from you</p>
-        </div>
-      </header>
-
-      <main className="container">
-        <div className="contact-grid">
-          <div className="contact-form-card">
-            <h2>Send a Message</h2>
-            {message && <div className={`alert ${message.includes('Thank you') ? 'alert-success' : 'alert-error'}`}>{message}</div>}
-
-            <form onSubmit={handleSubmit} className="form">
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="name">Name *</label>
-                  <input
-                    type="text"
-                    id="name"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    className={errors.name ? 'error' : ''}
-                    placeholder="Your name"
-                    disabled={loading}
-                  />
-                  {errors.name && <span className="error-message">{errors.name}</span>}
-                </div>
-                <div className="form-group">
-                  <label htmlFor="email">Email *</label>
-                  <input
-                    type="email"
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className={errors.email ? 'error' : ''}
-                    placeholder="your@email.com"
-                    disabled={loading}
-                  />
-                  {errors.email && <span className="error-message">{errors.email}</span>}
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="organisation">Organisation</label>
-                <input
-                  type="text"
-                  id="organisation"
-                  name="organisation"
-                  value={formData.organisation}
-                  onChange={handleChange}
-                  placeholder="Your organisation (optional)"
-                  disabled={loading}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="subject">Subject *</label>
-                <select
-                  id="subject"
-                  name="subject"
-                  value={formData.subject}
-                  onChange={handleChange}
-                  className={errors.subject ? 'error' : ''}
-                  disabled={loading}
-                >
-                  <option value="">Select a topic</option>
-                  <option value="general">General Inquiry</option>
-                  <option value="sales">Sales & Partnerships</option>
-                  <option value="support">Technical Support</option>
-                  <option value="compliance">Compliance & Security</option>
-                  <option value="other">Other</option>
-                </select>
-                {errors.subject && <span className="error-message">{errors.subject}</span>}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="message">Message *</label>
-                <textarea
-                  id="message"
-                  name="message"
-                  value={formData.message}
-                  onChange={handleChange}
-                  rows={6}
-                  className={errors.message ? 'error' : ''}
-                  placeholder="Your message..."
-                  disabled={loading}
-                />
-                {errors.message && <span className="error-message">{errors.message}</span>}
-              </div>
-
-              <button type="submit" className="btn btn-primary" disabled={loading}>
-                {loading ? 'Sending...' : 'Send Message'}
-              </button>
-            </form>
+      <SlideUp duration={600} delay={100}>
+        <header className="page-header">
+          <div className="container">
+            <h1>Contact Us</h1>
+            <p>We'd love to hear from you</p>
           </div>
+        </header>
+
+        <main className="container">
+          <div className="contact-grid">
+            <div className="contact-form-card">
+              <h2>Send a Message</h2>
+              {message && <div className={`alert ${message.includes('Thank you') ? 'alert-success' : 'alert-error'}`}>{message}</div>}
+
+              <form onSubmit={handleSubmit} className="form">
+                <ScaleIn duration={400} delay={100} className="space-y-gutter-lg">
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label htmlFor="name">Name *</label>
+                      <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        className={errors.name ? 'error' : ''}
+                        placeholder="Your name"
+                        disabled={loading}
+                      />
+                      {errors.name && <span className="error-message">{errors.name}</span>}
+                    </div>
+                    <div className="form-group">
+                      <label htmlFor="email">Email *</label>
+                      <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        className={errors.email ? 'error' : ''}
+                        placeholder="your@email.com"
+                        disabled={loading}
+                      />
+                      {errors.email && <span className="error-message">{errors.email}</span>}
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="organisation">Organisation</label>
+                    <input
+                      type="text"
+                      id="organisation"
+                      name="organisation"
+                      value={formData.organisation}
+                      onChange={handleChange}
+                      placeholder="Your organisation (optional)"
+                      disabled={loading}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="subject">Subject *</label>
+                    <select
+                      id="subject"
+                      name="subject"
+                      value={formData.subject}
+                      onChange={handleChange}
+                      className={errors.subject ? 'error' : ''}
+                      disabled={loading}
+                    >
+                      <option value="">Select a topic</option>
+                      <option value="general">General Inquiry</option>
+                      <option value="sales">Sales & Partnerships</option>
+                      <option value="support">Technical Support</option>
+                      <option value="compliance">Compliance & Security</option>
+                      <option value="other">Other</option>
+                    </select>
+                    {errors.subject && <span className="error-message">{errors.subject}</span>}
+                  </div>
+
+                  <div className="form-group">
+                    <label htmlFor="message">Message *</label>
+                    <textarea
+                      id="message"
+                      name="message"
+                      value={formData.message}
+                      onChange={handleChange}
+                      rows={6}
+                      className={errors.message ? 'error' : ''}
+                      placeholder="Your message..."
+                      disabled={loading}
+                    />
+                    {errors.message && <span className="error-message">{errors.message}</span>}
+                  </div>
+
+                  <button type="submit" className="btn btn-primary" disabled={loading}>
+                    {loading ? 'Sending...' : 'Send Message'}
+                  </button>
+                </ScaleIn>
+              </form>
+            </div>
 
           <div className="contact-info">
             <h2>Other Ways to Reach Us</h2>
@@ -208,6 +212,7 @@ export function ContactPage() {
           </div>
         </div>
       </main>
+      </SlideUp>
     </div>
   );
 }

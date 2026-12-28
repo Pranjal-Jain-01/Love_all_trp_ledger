@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, Skeleton } from '../../components/animations';
 
 // Admin Employee Assignments Page
 // NGO Administrator - Matches the "Staff & Task Assignment" design
@@ -399,7 +400,7 @@ export function AdminAssignmentsPage() {
           </div>
           <div className="flex flex-col gap-gutter-md" role="status" aria-live="polite">
             <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
-              <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary/20 border-t-primary mx-auto mb-4"></div>
+              <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
               <p className="font-body text-body-md text-on-surface-variant">Loading assignments...</p>
             </div>
           </div>
@@ -474,7 +475,7 @@ export function AdminAssignmentsPage() {
         </section>
 
         {/* 4 Summary Cards */}
-        <section aria-label="Assignment summary metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <StaggeredList stagger={70} className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md" aria-label="Assignment summary metrics">
           <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-label text-label-md text-on-surface-variant">Total Assignments</span>
@@ -523,10 +524,10 @@ export function AdminAssignmentsPage() {
               <p className="font-body text-body-sm text-on-surface-variant">Requires attention. <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
             </div>
           </article>
-        </section>
+        </StaggeredList>
 
         {/* Compact Assignment Workflow Visualisation */}
-        <section aria-label="Assignment workflow" className="bg-surface-container-lowest border border-outline-variant rounded-md px-gutter-md py-3 shadow-sm flex flex-col gap-2">
+        <section aria-label="Assignment workflow" className="bg-surface-container-lowest border border-outline-variant rounded-md px-gutter-md py-3 shadow-sm flex flex-col gap-2 animate-slide-up" style={{ animationDelay: '50ms' }}>
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Assignment &amp; Verification Workflow</span>
             <span className="font-body text-body-sm text-on-surface-variant">Assignment status and supervisor verification remain separate stages</span>
@@ -574,7 +575,7 @@ export function AdminAssignmentsPage() {
         )}
 
         {/* Main Section: Create New Assignment (2-Column Desktop) */}
-        <section id="create-assignment-section" className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <section id="create-assignment-section" className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start animate-slide-up" style={{ animationDelay: '120ms' }}>
           {/* Left: Assignment Form Card (8 cols) */}
           <form id="assignment-form" className="lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md md:p-gutter-lg shadow-sm flex flex-col gap-gutter-lg" noValidate>
             <div id="form-error-box" hidden className="p-3 rounded bg-error-container border border-error/30 text-on-error-container flex items-start gap-2">
@@ -819,10 +820,11 @@ export function AdminAssignmentsPage() {
                     No available workers match your filters.
                   </p>
                 ) : (
-                  filteredWorkers.map((w) => (
+                  filteredWorkers.map((w, i) => (
                     <label
                       key={w.id}
-                      className={`p-3 rounded-md ${w.selected ? 'border-primary bg-primary-container/25' : 'border-outline-variant bg-surface'} flex items-start justify-between gap-3 cursor-pointer transition-colors`}
+                      className={`p-3 rounded-md ${w.selected ? 'border-primary bg-primary-container/25' : 'border-outline-variant bg-surface'} flex items-start justify-between gap-3 cursor-pointer transition-colors animate-slide-up`}
+                      style={{ animationDelay: `${i * 60}ms` }}
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <div className="w-9 h-9 rounded-full bg-umber text-on-umber flex items-center justify-center font-label text-label-md shrink-0">{w.initials}</div>
@@ -967,7 +969,7 @@ export function AdminAssignmentsPage() {
         </section>
 
         {/* Existing Assignments Table Section */}
-        <section id="existing-assignments-section" aria-label="Current Programme Assignments" className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm flex flex-col">
+        <section id="existing-assignments-section" aria-label="Current Programme Assignments" className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm flex flex-col animate-slide-up" style={{ animationDelay: '180ms' }}>
           <div className="p-gutter-md md:px-gutter-lg border-b border-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
             <div>
               <h2 className="font-title text-title-lg text-umber">Current Programme Assignments</h2>
@@ -1020,12 +1022,13 @@ export function AdminAssignmentsPage() {
                 </tr>
               </thead>
               <tbody id="asn-tbody" className="divide-y divide-outline-variant">
-                {filteredAssignments.map((a) => {
+                {filteredAssignments.map((a, i) => {
                   const statusConfig = getStatusConfig(a.status);
                   return (
                     <tr
                       key={a.id}
-                      className="hover:bg-surface-container-low/60 transition-colors cursor-pointer"
+                      className="hover:bg-surface-container-low/60 transition-colors cursor-pointer animate-slide-up"
+                      style={{ animationDelay: `${i * 50}ms` }}
                       onClick={() => handleViewAssignment(a.id)}
                     >
                       <td className="px-3 py-3 font-mono text-mono-sm text-umber whitespace-nowrap">{a.id}</td>
@@ -1064,12 +1067,13 @@ export function AdminAssignmentsPage() {
 
           {/* Mobile Stacked Cards */}
           <div id="asn-mobile-wrap" className="md:hidden divide-y divide-outline-variant">
-            {filteredAssignments.map((a) => {
+            {filteredAssignments.map((a, i) => {
               const statusConfig = getStatusConfig(a.status);
               return (
                 <article
                   key={a.id}
-                  className="p-gutter-md flex flex-col gap-2 cursor-pointer"
+                  className="p-gutter-md flex flex-col gap-2 cursor-pointer animate-slide-up"
+                  style={{ animationDelay: `${i * 60}ms` }}
                   onClick={() => handleViewAssignment(a.id)}
                 >
                   <div className="flex items-center justify-between gap-2">

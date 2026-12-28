@@ -1,46 +1,49 @@
 // Document Detail Page
 // Mirrors backend document detail route
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { useRole } from '../../hooks/useRole';
+import { useApi } from '../../hooks/useApi';
+import apiClient from '../../services/api';
 import { routes } from '../../routes';
 import { formatDate, formatFileSize, getFileExtension } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import DataError from '../../components/common/DataError';
+import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
 
 export function DocumentDetailPage() {
   const { id } = useParams();
   const { currentOrganisation } = useOrganisationContext();
   const { hasPermission } = useRole();
   const navigate = useNavigate();
-  const [doc, setDoc] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [versions, setVersions] = useState([]);
 
   const canUpdate = hasPermission('doc:update');
   const canDelete = hasPermission('doc:delete');
   const canShare = hasPermission('doc:share');
 
-  useEffect(() => {
-    loadDocument();
-  }, [id]);
+  const { data, loading, error, refetch } = useApi(
+    async () => {
+      if (!id) return null;
+      const response = await apiClient.get(`/documents/${id}`);
+      return response.data || response;
+    },
+    [id]
+  );
 
-  const loadDocument = async () => {
-    setLoading(true);
-    try {
-      // const { documentService } = await import('../../services/document/document.service');
-      // const response = await documentService.getById(id);
-      // setDoc(response.data || response);
-      // const versionsResponse = await documentService.getVersions(id);
-      // setVersions(versionsResponse.data || versionsResponse);
-      setDoc(null); // Placeholder
-    } catch (err) {
-      console.error('Failed to load document:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: versionsData, loading: versionsLoading, refetch: refetchVersions } = useApi(
+    async () => {
+      if (!id) return [];
+      const response = await apiClient.get(`/documents/${id}/versions`);
+      return response.data || [];
+    },
+    [id]
+  );
+
+  const doc = data;
+  const versions = versionsData || [];
+  const isLoading = loading || versionsLoading;
 
   const handleDownload = async () => {
     if (!doc) return;
@@ -64,13 +67,15 @@ export function DocumentDetailPage() {
     }
   };
 
-  if (loading) return <div className="page-loading">Loading...</div>;
+  if (isLoading) return <div className="page-loading">Loading...</div>;
+  if (error) return <DataError onRetry={() => { refetch(); refetchVersions(); }} />;
   if (!doc) return <div className="page-error">Document not found</div>;
 
   const fileIcon = getFileIcon(getFileExtension(doc.fileName));
 
   return (
-    <div className="page document-detail-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page document-detail-page">
       <div className="page-header">
         <Link to={routes.document.list} className="back-link">← Back</Link>
         <div>
@@ -87,7 +92,7 @@ export function DocumentDetailPage() {
         </div>
       </div>
 
-      <div className="grid grid-2">
+      <StaggeredList className="grid grid-2" stagger={70}>
         <div className="card">
           <div className="card-header">
             <h3>Document Info</h3>
@@ -122,10 +127,11 @@ export function DocumentDetailPage() {
             <p className="file-size">{formatFileSize(doc.fileSize)}</p>
           </div>
         </div>
-      </div>
+      </StaggeredList>
 
       {versions.length > 0 && (
-        <div className="card">
+        <ScaleIn duration={400} delay={50}>
+          <div className="card">
           <div className="card-header">
             <h3>Version History</h3>
           </div>
@@ -142,8 +148,8 @@ export function DocumentDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {versions.map(version => (
-                    <tr key={version.id}>
+                  {versions.map((version, index) => (
+                    <tr key={version.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td>v{version.version}</td>
                       <td>{version.modifiedBy}</td>
                       <td>{formatDate(version.createdAt)}</td>
@@ -158,8 +164,10 @@ export function DocumentDetailPage() {
             </div>
           </div>
         </div>
+        </ScaleIn>
       )}
     </div>
+    </SlideUp>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
 import { documentService } from '../../services/document/document.service';
 import { organisationService } from '../../services/organisation/organisation.service';
 import { programmeService } from '../../services/programme/programme.service';
@@ -136,28 +137,13 @@ export function AdminDocumentsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [pageSize, setPageSize] = useState(10);
 
-  // Authorisation guard: do not fetch or render if the user cannot access this page
-  if (!isAuthenticated || !hasPermission('admin-documents')) {
-    const defaultRoute = ROLE_DEFAULT_ROUTES[selectedRole] || '/';
-    return (
-      <PageLayout>
-        <div className="flex items-center justify-center h-64 text-center">
-          <div>
-            <h2 className="font-headline text-headline-md text-umber mb-2">Access Denied</h2>
-            <p className="text-on-surface-variant mb-4">
-              You do not have permission to view the Document Management page.
-            </p>
-            <button
-              className="btn btn-primary"
-              onClick={() => { window.location.href = defaultRoute; }}
-            >
-              Go to Dashboard
-            </button>
-          </div>
-        </div>
-      </PageLayout>
-    );
-  }
+  // Authorisation guard: computed early so it can gate both the early return
+  // and the data-fetching effect without skipping any hooks.
+  const authorized = isAuthenticated && hasPermission('admin-documents');
+
+  // --- All hooks run unconditionally (Rules of Hooks) ---
+  // Placed before every early return so React calls them in the same order on
+  // every render, regardless of authorization state.
 
   // Modal state
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -190,6 +176,7 @@ export function AdminDocumentsPage() {
 
   // Fetch documents
   const fetchDocuments = useCallback(async () => {
+    if (!authorized) return;
     setLoading(true);
     setError(null);
     try {
@@ -216,10 +203,11 @@ export function AdminDocumentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, searchQuery, filterStatus, filterType, filterEntityType, sortBy, sortOrder]);
+  }, [currentPage, searchQuery, filterStatus, filterType, filterEntityType, sortBy, sortOrder, authorized]);
 
   // Fetch organisations and programmes for dropdowns
   const fetchEntities = useCallback(async () => {
+    if (!authorized) return;
     try {
       const [orgs, progs] = await Promise.all([
         organisationService.list({ limit: 100 }),
@@ -230,12 +218,51 @@ export function AdminDocumentsPage() {
     } catch (err) {
       console.error('Error fetching entities:', err);
     }
-  }, []);
+  }, [authorized]);
 
   useEffect(() => {
+    if (!authorized) return;
     fetchDocuments();
     fetchEntities();
-  }, [fetchDocuments, fetchEntities]);
+  }, [fetchDocuments, fetchEntities, authorized]);
+
+  // Get entity options based on selected entityType
+  const entityOptions = useMemo(() => {
+    switch (uploadForm.entityType) {
+      case 'ORGANISATION':
+        return organisations.map(o => ({ value: o.id, label: o.name }));
+      case 'PROGRAMME':
+        return programmes.map(p => ({ value: p.id, label: p.name }));
+      default:
+        return [];
+    }
+  }, [uploadForm.entityType, organisations, programmes]);
+
+  // Authorisation guard: do not render the document management UI if the user
+  // cannot access this page. Placed after all hooks so hook order is stable.
+  if (!authorized) {
+    const defaultRoute = ROLE_DEFAULT_ROUTES[selectedRole] || '/';
+    return (
+      <PageLayout>
+        <ScaleIn delay={60} duration={400}>
+          <div className="flex items-center justify-center h-64 text-center">
+            <div>
+              <h2 className="font-headline text-headline-md text-umber mb-2">Access Denied</h2>
+            <p className="text-on-surface-variant mb-4">
+              You do not have permission to view the Document Management page.
+            </p>
+            <button
+              className="btn btn-primary"
+              onClick={() => { window.location.href = defaultRoute; }}
+            >
+              Go to Dashboard
+            </button>
+          </div>
+        </div>
+        </ScaleIn>
+      </PageLayout>
+    );
+  }
 
   // Handle sort
   const handleSort = (field) => {
@@ -358,18 +385,6 @@ export function AdminDocumentsPage() {
     handleUploadFieldChange('entityType', entityType);
     handleUploadFieldChange('entityId', '');
   };
-
-  // Get entity options based on selected entityType
-  const entityOptions = useMemo(() => {
-    switch (uploadForm.entityType) {
-      case 'ORGANISATION':
-        return organisations.map(o => ({ value: o.id, label: o.name }));
-      case 'PROGRAMME':
-        return programmes.map(p => ({ value: p.id, label: p.name }));
-      default:
-        return [];
-    }
-  }, [uploadForm.entityType, organisations, programmes]);
 
   // Render functions for modals
   const renderPreviewModal = () => {
@@ -651,7 +666,7 @@ export function AdminDocumentsPage() {
     return (
       <PageLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary border-t-transparent"></div>
+          <Skeleton width="40px" height="40px" radius="full" className="mx-auto" />
         </div>
       </PageLayout>
     );
@@ -672,21 +687,23 @@ export function AdminDocumentsPage() {
         </div>
 
         {/* Stats Cards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <StaggeredList stagger={70} className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <StatCard label="Total Documents" value={stats.total} color="inherit" icon="📁" />
           <StatCard label="Pending Review" value={stats.pending} color="#f59e0b" icon="⏳" />
           <StatCard label="Approved" value={stats.approved} color="#10b981" icon="✅" />
           <StatCard label="Rejected" value={stats.rejected} color="#ef4444" icon="❌" />
           <StatCard label="Draft" value={stats.draft} color="#6b7280" icon="📝" />
-        </div>
+        </StaggeredList>
 
         {/* Error Alert */}
         {error && (
-          <div className="bg-error/10 border border-error/30 rounded-xl p-4 flex items-center gap-3" role="alert">
-            <span className="text-error">⚠️</span>
-            <p className="text-error flex-1">{error}</p>
-            <button className="btn btn-ghost btn-sm text-error" onClick={fetchDocuments}>Retry</button>
-          </div>
+          <ScaleIn delay={0} duration={300}>
+            <div className="bg-error/10 border border-error/30 rounded-xl p-4 flex items-center gap-3" role="alert">
+              <span className="text-error">⚠️</span>
+              <p className="text-error flex-1">{error}</p>
+              <button className="btn btn-ghost btn-sm text-error" onClick={fetchDocuments}>Retry</button>
+            </div>
+          </ScaleIn>
         )}
 
         {/* Filters */}
@@ -846,8 +863,8 @@ export function AdminDocumentsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {documents.map((doc) => (
-                      <tr key={doc.id} className="border-b border-border/50 hover:bg-surface-hover transition-colors">
+                    {documents.map((doc, i) => (
+                      <tr key={doc.id} className="border-b border-border/50 hover:bg-surface-hover transition-colors animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                         <td className="p-3">
                           <input
                             type="checkbox"

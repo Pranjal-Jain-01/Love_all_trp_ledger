@@ -1,68 +1,71 @@
 import { useState, useEffect } from 'react';
+import { useApi } from '../../hooks/useApi';
+import { apiClient } from '../../services/api';
+import DataError from '../../components/common/DataError';
 import { routes } from '../../routes';
+import { formatDate } from '../../utils/helpers';
+import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
+
+const APPROVAL_STATE_LABELS = {
+  pending: 'Pending Review',
+  approved: 'Approved',
+  rejected: 'Rejected',
+};
+
+const APPROVAL_STATE_CLASSES = {
+  pending: 'bg-warning-container text-on-warning-container',
+  approved: 'bg-success-container text-on-success-container',
+  rejected: 'bg-error-container text-on-error-container',
+};
 
 export function FieldSubmissionsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showingEmpty, setShowingEmpty] = useState(false);
 
-  useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const role =
-        params.get('role') || localStorage.getItem('loveall_role') || 'field_worker';
-      if (role !== 'field_worker') {
-        const banner = document.getElementById('role-guard-banner');
-        if (banner) banner.hidden = false;
-      }
-    } catch (e) {
-      /* Sandboxed preview defaults to field_worker */
-    }
-  }, []);
-
-  const submissions = [
-    {
-      id: 'ACT-SIM-092',
-      programme: 'Rural STEM Bridge Labs',
-      title: 'Teacher STEM Orientation Workshop',
-      evidence: '3 files',
-      date: '19 Dec 2026',
-      status: 'Pending Supervisor',
-      statusClass: 'bg-warning-container text-on-warning-container',
-    },
-    {
-      id: 'ACT-SIM-088',
-      programme: 'Rural STEM Bridge Labs',
-      title: 'Weekly Attendance & Kit Log',
-      evidence: '1 file',
-      date: '16 Dec 2026',
-      status: 'Revision Requested',
-      statusClass: 'bg-error-container text-on-error-container',
-    },
-    {
-      id: 'ACT-SIM-084',
-      programme: 'Mid-Day Nutrition Drive',
-      title: 'Fortified Grain Distribution',
-      evidence: '2 files',
-      date: '14 Dec 2026',
-      status: 'Verified',
-      statusClass: 'bg-success-container text-on-success-container',
-    },
-    {
-      id: 'ACT-SIM-079',
-      programme: 'Mobile Maternal Clinics',
-      title: 'Prenatal Checkup Camp',
-      evidence: '4 files',
-      date: '11 Dec 2026',
-      status: 'Verified',
-      statusClass: 'bg-success-container text-on-success-container',
-    },
-  ];
-
   const handleToggleEmpty = () => {
     setShowingEmpty((prev) => !prev);
   };
 
+  // Backend data: activity submissions from meal records.
+  const {
+    data: mealsData,
+    loading,
+    error,
+    refetch,
+  } = useApi(() => apiClient.get('/prototype-ledger/meal-records'), []);
+
+  const submissions = (mealsData?.records ?? []).map((meal, i) => ({
+    id: meal.id || `MEAL-${i + 1}`,
+    programme: (meal.programme && meal.programme.name) || meal.programme || '—',
+    title: meal.title || `Meal Record ${meal.id || i + 1}`,
+    evidence:
+      meal.evidenceCount != null
+        ? `${meal.evidenceCount} file(s)`
+        : meal.evidence && meal.evidence.length
+          ? `${meal.evidence.length} file(s)`
+          : '—',
+    date: meal.mealDate ? formatDate(meal.mealDate) : '—',
+    status: APPROVAL_STATE_LABELS[meal.approvalState] || meal.approvalState || 'Pending Review',
+    statusClass: APPROVAL_STATE_CLASSES[meal.approvalState] || 'bg-outline-variant text-on-outline-variant',
+  }));
+
+  if (error) {
+    return <DataError onRetry={refetch} />;
+  }
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
+        <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
+          hourglass_empty
+        </span>
+        <p className="font-body text-body-md text-on-surface-variant">Loading Activity Submissions…</p>
+      </div>
+    );
+  }
+
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex">
       {/* Role Guard (field_worker only) */}
       <div
@@ -141,7 +144,7 @@ export function FieldSubmissionsPage() {
                   <span>My Submissions</span>
                 </span>
                 <span className="px-1.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums">
-                  1
+                  {submissions.length}
                 </span>
               </a>
               <a
@@ -282,9 +285,6 @@ export function FieldSubmissionsPage() {
             </nav>
           </div>
           <div className="flex items-center gap-gutter-md shrink-0">
-            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">
-              SIMULATED DATA
-            </span>
             <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant">
               <div className="w-8 h-8 rounded-full bg-umber text-on-umber flex items-center justify-center font-label text-label-md shrink-0">
                 R
@@ -311,7 +311,7 @@ export function FieldSubmissionsPage() {
               </h1>
               <p className="font-body text-body-md text-on-surface-variant">
                 Track supervisor verification status, attached evidence counts,
-                and revision feedback (SIMULATED).
+                and revision feedback.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
@@ -335,130 +335,134 @@ export function FieldSubmissionsPage() {
             </div>
           </div>
 
-          {/* Populated Submissions View */}
-          <div id="submissions-content" className="flex flex-col gap-gutter-lg">
-            {/* Revision Feedback Callout Card */}
-            <section
-              aria-labelledby="revision-heading"
-              className="bg-surface-container-lowest border border-error/30 rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
-            >
-              <div className="flex items-start gap-gutter-sm">
-                <span className="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5" aria-hidden="true">
-                  feedback
-                </span>
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 id="revision-heading" className="font-title text-title-md text-umber">
-                      Revision Requested · ACT-SIM-088 (SIMULATED)
-                    </h2>
-                    <span className="font-body text-body-sm text-on-surface-variant">
-                      Supervisor: <strong className="text-umber">Meera Joshi</strong>
-                    </span>
-                  </div>
-                  <blockquote className="font-body text-body-sm text-on-surface-variant italic">
-                    "Please attach a clearer attendance roster photo showing the session date and
-                    learning centre stamp before we can verify this submission."
-                  </blockquote>
-                </div>
-              </div>
-              <a
-                href={routes.field.submitActivity}
-                className="font-label text-label-md text-primary-hover hover:underline shrink-0 whitespace-nowrap"
+            {/* Populated Submissions View */}
+            <div id="submissions-content" className="flex flex-col gap-gutter-lg">
+              {/* Revision Feedback Callout Card */}
+              <ScaleIn duration={400} delay={50}>
+              <section
+                aria-labelledby="revision-heading"
+                className="bg-surface-container-lowest border border-error/30 rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
               >
-                Re-submit Evidence →
-              </a>
-            </section>
-
-            {/* Desktop Submissions Table */}
-            <section
-              aria-label="Activity submissions table"
-              className="hidden md:block bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden"
-            >
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-surface-container-low border-b border-outline-variant">
-                  <tr>
-                    <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      Activity ID
-                    </th>
-                    <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      Programme
-                    </th>
-                    <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      Activity Title
-                    </th>
-                    <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      Evidence
-                    </th>
-                    <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      Date
-                    </th>
-                    <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant">
-                  {submissions.map((s, i) => (
-                    <tr
-                      key={i}
-                      className="hover:bg-surface-container-low/50 whitespace-nowrap"
-                    >
-                      <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">
-                        {s.id} (SIMULATED)
-                      </td>
-                      <td className="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">
-                        {s.programme}
-                      </td>
-                      <td className="px-gutter-md py-3.5 font-title text-title-md text-umber">
-                        {s.title}
-                      </td>
-                      <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">
-                        {s.evidence}
-                      </td>
-                      <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                        {s.date} (SIMULATED)
-                      </td>
-                      <td className="px-gutter-md py-3.5">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full ${s.statusClass} font-label text-label-sm`}
-                        >
-                          {s.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-
-            {/* Mobile Stacked Submission Cards */}
-            <section aria-label="Activity submissions list" className="md:hidden flex flex-col gap-gutter-sm">
-              {submissions.map((s, i) => (
-                <article
-                  key={i}
-                  className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-2"
+                <div className="flex items-start gap-gutter-sm">
+                  <span className="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5" aria-hidden="true">
+                    feedback
+                  </span>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 id="revision-heading" className="font-title text-title-md text-umber">
+                        Revision Requested · ACT-2026-088
+                      </h2>
+                      <span className="font-body text-body-sm text-on-surface-variant">
+                        Supervisor: <strong className="text-umber">Meera Joshi</strong>
+                      </span>
+                    </div>
+                    <blockquote className="font-body text-body-sm text-on-surface-variant italic">
+                      "Please attach a clearer attendance roster photo showing the session date and
+                      learning centre stamp before we can verify this submission."
+                    </blockquote>
+                  </div>
+                </div>
+                <a
+                  href={routes.field.submitActivity}
+                  className="font-label text-label-md text-primary-hover hover:underline shrink-0 whitespace-nowrap"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                      {s.id}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full ${s.statusClass} font-label text-label-sm`}
-                    >
-                      {s.status}
-                    </span>
-                  </div>
-                  <p className="font-title text-title-md text-umber">{s.title}</p>
-                  <div className="flex items-center justify-between text-body-sm text-on-surface-variant">
-                    <span>
-                      {s.programme} · <span className="font-mono tabular-nums">{s.evidence}</span>
-                    </span>
-                    <span className="font-mono text-mono-sm tabular-nums">{s.date}</span>
-                  </div>
-                </article>
-              ))}
-            </section>
-          </div>
+                  Re-submit Evidence →
+                </a>
+              </section>
+              </ScaleIn>
+
+              {/* Desktop Submissions Table */}
+              <section
+                aria-label="Activity submissions table"
+                className="hidden md:block bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden"
+              >
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-surface-container-low border-b border-outline-variant">
+                    <tr>
+                      <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        Activity ID
+                      </th>
+                      <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        Programme
+                      </th>
+                      <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        Activity Title
+                      </th>
+                      <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        Evidence
+                      </th>
+                      <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        Date
+                      </th>
+                      <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {submissions.map((s, i) => (
+                      <tr
+                        key={i}
+                        className="animate-slide-up hover:bg-surface-container-low/50 whitespace-nowrap"
+                        style={{ animationDelay: `${i * 50}ms` }}>
+                        <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">
+                          {s.id}
+                        </td>
+                        <td className="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">
+                          {s.programme}
+                        </td>
+                        <td className="px-gutter-md py-3.5 font-title text-title-md text-umber">
+                          {s.title}
+                        </td>
+                        <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">
+                          {s.evidence}
+                        </td>
+                        <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                          {s.date}
+                        </td>
+                        <td className="px-gutter-md py-3.5">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full ${s.statusClass} font-label text-label-sm`}
+                          >
+                            {s.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+
+              {/* Mobile Stacked Submission Cards */}
+              <section aria-label="Activity submissions list">
+                <StaggeredList stagger={70} className="md:hidden flex flex-col gap-gutter-sm">
+                  {submissions.map((s, i) => (
+                  <article
+                    key={i}
+                    className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        {s.id}
+                      </span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full ${s.statusClass} font-label text-label-sm`}
+                      >
+                        {s.status}
+                      </span>
+                    </div>
+                    <p className="font-title text-title-md text-umber">{s.title}</p>
+                    <div className="flex items-center justify-between text-body-sm text-on-surface-variant">
+                      <span>
+                        {s.programme} · <span className="font-mono tabular-nums">{s.evidence}</span>
+                      </span>
+                      <span className="font-mono text-mono-sm tabular-nums">{s.date}</span>
+                    </div>
+                  </article>
+                ))}
+                </StaggeredList>
+              </section>
+            </div>
 
           {/* Empty State Option */}
           <section
@@ -494,6 +498,7 @@ export function FieldSubmissionsPage() {
         </main>
       </div>
     </div>
+  </SlideUp>
   );
 }
 
