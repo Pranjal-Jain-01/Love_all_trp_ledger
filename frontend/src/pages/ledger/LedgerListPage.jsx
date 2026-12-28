@@ -7,7 +7,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
-import { SlideUp, StaggeredList, Skeleton } from '../../components/animations';
+import { SlideUp, Skeleton } from '../../components/animations';
 
 export function LedgerListPage() {
   const { currentOrganisation } = useOrganisationContext();
