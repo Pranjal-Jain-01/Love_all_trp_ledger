@@ -39,6 +39,11 @@ export const publicService = {
     return apiClient.get('/public/stats');
   },
 
+  // Public aggregate of supervisor-approved, attributed meal records.
+  async getVerifiedMealImpact() {
+    return apiClient.get('/prototype-ledger/meal-records/verified-impact');
+  },
+
   // Search public content
   async search(query, params = {}) {
     return apiClient.get('/public/search', { q: query, ...params });
