@@ -15,8 +15,58 @@ const { getEventById } = require("../ledger-prototype/eventRepository");
 const { initializeDatabase: initEventDb, getDatabase: getEventDb } = require("../ledger-prototype/database");
 const { authenticate } = require("../middleware/auth.middleware");
 const { requireRole } = require("../middleware/role.middleware");
-const upload = require("../middleware/upload.middleware");
-const { uploadMealEvidence } = require("../controllers/mealEvidence.controller");
+const multer = require("multer");
+const {
+  authorizeMealEvidenceUpload,
+  validateMealEvidenceContent,
+  uploadMealEvidence,
+} = require("../controllers/mealEvidence.controller");
+const {
+  ensureMealRecordAuthorizationTable,
+  getMealRecordAuthorization,
+  recordMealSubmission,
+  recordMealDecision,
+} = require("../ledger-prototype/mealRecordAuthorization.service");
+const { findMealJob, resolveMealJob } = require("../ledger-prototype/mealJobRegistry");
+
+const mealEvidenceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    const allowedImageTypes = new Set([
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "application/octet-stream",
+    ]);
+    if (!allowedImageTypes.has(file.mimetype)) {
+      const error = new Error("Evidence must be a JPEG, PNG, or GIF image");
+      error.code = "UNSUPPORTED_EVIDENCE_TYPE";
+      return callback(error);
+    }
+    return callback(null, true);
+  },
+});
+
+function handleMealEvidenceUploadError(error, req, res, next) {
+  if (error?.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ success: false, message: "Evidence file must not exceed 10 MB" });
+  }
+  if (error?.code === "UNSUPPORTED_EVIDENCE_TYPE") {
+    return res.status(415).json({ success: false, message: error.message });
+  }
+  return next(error);
+}
+
+function requireActiveMembership(req, res, next) {
+  if (req.user?.organisationMembershipStatus !== "ACTIVE" || !req.user.organisationId) {
+    return res.status(403).json({
+      success: false,
+      message: "An active organisation membership is required",
+    });
+  }
+  return next();
+}
 
 /**
  * Ledger Prototype - Receipt & Daily Block Hash endpoints.
@@ -160,8 +210,27 @@ router.get("/daily-block-hash", (req, res) => {
 // Meal Record endpoints (prototype, simulated)
 // ---------------------------------------------------------------------------
 
-// Serialize a meal record row for public consumption (personal_details kept,
-// but the JSON blob is parsed back to an object).
+// GET /api/prototype-ledger/meal-jobs/lookup?identifier=MEAL001|QR-MEAL001
+router.get(
+  "/meal-jobs/lookup",
+  authenticate,
+  requireRole("FIELD_WORKER"),
+  requireActiveMembership,
+  (req, res) => {
+    const job = findMealJob(req.query.identifier);
+    if (!job) {
+      return res.status(404).json({
+        simulated: true,
+        error: "Job not found",
+        message: "No active simulated meal job matches that job ID or QR value.",
+      });
+    }
+    return res.json({ simulated: true, job });
+  }
+);
+
+// Serialize operational fields for authenticated, scoped meal-record reads.
+// Personal details and attribution are never part of this representation.
 function serializeMealRecord(row) {
   return {
     recordId: row.record_id,
@@ -172,9 +241,7 @@ function serializeMealRecord(row) {
     mealCount: row.meal_count,
     photoAsset: row.photo_asset,
     approvalState: row.approval_state,
-    personalDetails: row.personal_details ? JSON.parse(row.personal_details) : null,
     publicTotals: row.public_totals ? JSON.parse(row.public_totals) : null,
-    notes: row.notes,
     correctionEligible: !!row.correction_eligible,
     erasureEligible: !!row.erasure_eligible,
     simulated: !!row.simulated,
@@ -183,12 +250,18 @@ function serializeMealRecord(row) {
 }
 
 // GET /api/prototype-ledger/meal-records
-// List all meal records. Optional ?approvalState=pending|approved|rejected filter.
-router.get("/meal-records", (req, res) => {
+// Field workers see their own records; supervisors see their organisation's.
+// Optional ?approvalState=pending|approved|rejected filter.
+router.get(
+  "/meal-records",
+  authenticate,
+  requireRole("FIELD_WORKER", "SUPERVISOR"),
+  requireActiveMembership,
+  (req, res) => {
   try {
     const db = getEventDb();
+    ensureMealRecordAuthorizationTable(db);
     const { approvalState } = req.query;
-    let rows;
     if (approvalState) {
       if (!['pending', 'approved', 'rejected'].includes(approvalState)) {
         return res.status(400).json({
@@ -196,12 +269,28 @@ router.get("/meal-records", (req, res) => {
           message: "approvalState must be one of: pending, approved, rejected",
         });
       }
-      rows = db.prepare(
-        "SELECT * FROM meal_records WHERE approval_state = ? ORDER BY time"
-      ).all(approvalState);
-    } else {
-      rows = db.prepare("SELECT * FROM meal_records ORDER BY time").all();
     }
+
+    const role = (req.user.organisationRole || req.user.role || "").toUpperCase();
+    const scope = role === "FIELD_WORKER"
+      ? "a.submitted_by_id = ? AND a.organisation_id = ?"
+      : "a.organisation_id = ?";
+    const params = role === "FIELD_WORKER"
+      ? [req.user.id, req.user.organisationId]
+      : [req.user.organisationId];
+    const statusClause = approvalState ? " AND m.approval_state = ?" : "";
+    if (approvalState) params.push(approvalState);
+    const rows = db.prepare(
+      `SELECT m.record_id, m.job_id, m.qr_code, m.time, m.location,
+              m.meal_count, m.photo_asset, m.approval_state, m.public_totals,
+              m.notes, m.correction_eligible, m.erasure_eligible, m.simulated,
+              m.created_at
+       FROM meal_records AS m
+       INNER JOIN meal_record_authorizations AS a ON a.record_id = m.record_id
+       WHERE ${scope}${statusClause}
+       ORDER BY m.time`
+    ).all(...params);
+
     res.json({
       simulated: true,
       records: rows.map(serializeMealRecord),
@@ -210,26 +299,31 @@ router.get("/meal-records", (req, res) => {
   } catch (error) {
     res.status(500).json({ error: "Failed to list meal records", message: error.message });
   }
-});
+  }
+);
 
 // GET /api/prototype-ledger/meal-records/verified-impact
-// Server-side enforcement: only records with approval_state = 'approved'
-// are counted as verified impact. Pending and rejected records are excluded.
+// Public aggregate only: no record-level or personal fields are returned.
 router.get("/meal-records/verified-impact", (req, res) => {
   try {
     const db = getEventDb();
-    const rows = db.prepare(
-      "SELECT * FROM meal_records WHERE approval_state = 'approved' ORDER BY time"
-    ).all();
-    const totalMeals = rows.reduce((sum, row) => sum + (row.meal_count || 0), 0);
+    ensureMealRecordAuthorizationTable(db);
+    const totals = db.prepare(
+      `SELECT COUNT(*) AS record_count,
+              COALESCE(SUM(m.meal_count), 0) AS meals_verified
+       FROM meal_records AS m
+       INNER JOIN meal_record_authorizations AS a ON a.record_id = m.record_id
+       WHERE m.approval_state = 'approved'
+         AND a.submitted_by_id IS NOT NULL
+         AND a.organisation_id IS NOT NULL`
+    ).get();
     res.json({
       simulated: true,
       verified: true,
       note:
-        "Server-side enforcement: only approval_state='approved' records appear as verified impact. Pending and rejected records are excluded and are never committed as verified events.",
-      records: rows.map(serializeMealRecord),
-      count: rows.length,
-      totalMealsVerified: totalMeals,
+        "Prototype aggregate. Only approved meal records with trusted submission and organisation attribution are counted.",
+      count: totals.record_count,
+      totalMealsVerified: totals.meals_verified,
     });
   } catch (error) {
     res.status(500).json({ error: "Failed to get verified impact", message: error.message });
@@ -239,9 +333,10 @@ router.get("/meal-records/verified-impact", (req, res) => {
 // POST /api/prototype-ledger/meal-records
 // Create a new meal record. Always created in 'pending' state — a field
 // worker cannot self-approve. Server enforces required fields.
-router.post("/meal-records", (req, res) => {
+router.post("/meal-records", authenticate, requireRole("FIELD_WORKER"), requireActiveMembership, (req, res) => {
   try {
     const db = getEventDb();
+    ensureMealRecordAuthorizationTable(db);
     const {
       recordId,
       jobId,
@@ -249,26 +344,31 @@ router.post("/meal-records", (req, res) => {
       time,
       location,
       mealCount,
-      photoAsset,
-      personalDetails,
       notes,
     } = req.body;
 
     // Server-side validation of required fields
-    if (!recordId || typeof recordId !== 'string' || recordId.trim() === '') {
-      return res.status(400).json({ error: "Missing required field", message: "recordId is required" });
+    if (typeof recordId !== 'string' || recordId.trim().length < 1 || recordId.trim().length > 100) {
+      return res.status(400).json({ error: "Invalid field", message: "recordId must contain 1 to 100 characters" });
     }
     if (!jobId || typeof jobId !== 'string' || jobId.trim() === '') {
       return res.status(400).json({ error: "Missing required field", message: "jobId is required" });
     }
-    if (!time || isNaN(new Date(time).getTime())) {
-      return res.status(400).json({ error: "Invalid field", message: "time must be a valid timestamp" });
+    const registeredJob = resolveMealJob(jobId, qrCode);
+    if (!registeredJob) {
+      return res.status(400).json({ error: "Invalid job", message: "jobId and QR value must identify the same active registered simulated job" });
     }
-    if (!location || typeof location !== 'string' || location.trim() === '') {
-      return res.status(400).json({ error: "Missing required field", message: "location is required" });
+    if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(time) || isNaN(new Date(time).getTime())) {
+      return res.status(400).json({ error: "Invalid field", message: "time must be an ISO timestamp with an explicit timezone" });
+    }
+    if (typeof location !== 'string' || location.trim().length < 2 || location.trim().length > 160) {
+      return res.status(400).json({ error: "Invalid field", message: "location must contain 2 to 160 characters" });
     }
     if (mealCount === undefined || mealCount === null || !Number.isInteger(mealCount) || mealCount < 0) {
       return res.status(400).json({ error: "Invalid field", message: "mealCount must be a non-negative integer" });
+    }
+    if (notes !== undefined && notes !== null && (typeof notes !== "string" || notes.length > 500)) {
+      return res.status(400).json({ error: "Invalid field", message: "notes must be a string no longer than 500 characters" });
     }
 
     // Idempotency: reject duplicates
@@ -282,29 +382,33 @@ router.post("/meal-records", (req, res) => {
       date: new Date(time).toISOString().split('T')[0],
     };
 
-    db.prepare(
-      `INSERT INTO meal_records (
-        record_id, job_id, qr_code, time, location, meal_count,
-        photo_asset, approval_state, personal_details, public_totals,
-        notes, simulated
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 1)`
-    ).run(
-      recordId.trim(),
-      jobId.trim(),
-      qrCode ? qrCode.trim() : null,
-      time,
-      location.trim(),
-      mealCount,
-      photoAsset ? photoAsset.trim() : null,
-      JSON.stringify(personalDetails || {}),
-      JSON.stringify(publicTotals),
-      notes ? notes.trim() : null
-    );
+    const normalizedRecordId = recordId.trim();
+    const submit = db.transaction(() => {
+      db.prepare(
+        `INSERT INTO meal_records (
+          record_id, job_id, qr_code, time, location, meal_count,
+          photo_asset, approval_state, personal_details, public_totals,
+          notes, simulated
+        ) VALUES (?, ?, ?, ?, ?, ?, NULL, 'pending', ?, ?, ?, 1)`
+      ).run(
+        normalizedRecordId,
+        registeredJob.jobId,
+        registeredJob.qrCode,
+        time,
+        location.trim(),
+        mealCount,
+        JSON.stringify({}),
+        JSON.stringify(publicTotals),
+        notes ? notes.trim() : null
+      );
+      recordMealSubmission(db, normalizedRecordId, req.user.id, req.user.organisationId);
+    });
+    submit.immediate();
 
     res.status(201).json({
       simulated: true,
       message: "Meal record created as pending — awaits supervisor approval before counting as verified impact.",
-      recordId,
+      recordId: normalizedRecordId,
       approvalState: 'pending',
     });
   } catch (error) {
@@ -319,21 +423,59 @@ router.post("/meal-records", (req, res) => {
 router.post(
   "/meal-records/:recordId/evidence",
   authenticate,
-  requireRole("field_worker"),
-  upload.single("file"),
+  requireRole("FIELD_WORKER"),
+  requireActiveMembership,
+  authorizeMealEvidenceUpload,
+  mealEvidenceUpload.single("file"),
+  handleMealEvidenceUploadError,
+  validateMealEvidenceContent,
   uploadMealEvidence
 );
 
 // PATCH /api/prototype-ledger/meal-records/:recordId/approve
 // Supervisor action: moves a pending record to 'approved'.
-router.patch("/meal-records/:recordId/approve", (req, res) => {
+router.patch("/meal-records/:recordId/approve", authenticate, requireRole("SUPERVISOR"), requireActiveMembership, (req, res) => {
   try {
     const db = getEventDb();
-    const result = db.prepare(
-      "UPDATE meal_records SET approval_state = 'approved' WHERE record_id = ? AND approval_state = 'pending'"
-    ).run(req.params.recordId);
+    ensureMealRecordAuthorizationTable(db);
+    const decide = db.transaction(() => {
+      const row = db.prepare(
+        "SELECT approval_state, photo_asset FROM meal_records WHERE record_id = ?"
+      ).get(req.params.recordId);
+      if (!row || row.approval_state !== "pending") return { kind: "not-pending" };
 
-    if (result.changes === 0) {
+      const attribution = getMealRecordAuthorization(db, req.params.recordId);
+      if (!attribution) return { kind: "missing-attribution" };
+      if (attribution.organisation_id !== req.user.organisationId) return { kind: "not-pending" };
+      if (attribution.submitted_by_id === req.user.id) return { kind: "self-review" };
+      if (!row.photo_asset) return { kind: "missing-evidence" };
+
+      const result = db.prepare(
+        "UPDATE meal_records SET approval_state = 'approved' WHERE record_id = ? AND approval_state = 'pending' AND photo_asset IS NOT NULL"
+      ).run(req.params.recordId);
+      if (result.changes === 0) return { kind: "not-pending" };
+
+      recordMealDecision(db, req.params.recordId, req.user.id, "approved");
+      return { kind: "approved" };
+    });
+    const outcome = decide.immediate();
+
+    if (outcome.kind === "self-review") {
+      return res.status(403).json({ error: "Forbidden", message: "You cannot review your own meal record" });
+    }
+    if (outcome.kind === "missing-attribution") {
+      return res.status(409).json({
+        error: "Review unavailable",
+        message: "This meal record has no authenticated submitter attribution and cannot be reviewed.",
+      });
+    }
+    if (outcome.kind === "missing-evidence") {
+      return res.status(409).json({
+        error: "Evidence required",
+        message: "A server-recorded photo evidence upload is required before approval.",
+      });
+    }
+    if (outcome.kind === "not-pending") {
       return res.status(404).json({
         error: "Record not found or not pending",
         message: `No pending meal record found with id ${req.params.recordId}`,
@@ -353,14 +495,41 @@ router.patch("/meal-records/:recordId/approve", (req, res) => {
 
 // PATCH /api/prototype-ledger/meal-records/:recordId/reject
 // Supervisor action: moves a pending record to 'rejected'.
-router.patch("/meal-records/:recordId/reject", (req, res) => {
+router.patch("/meal-records/:recordId/reject", authenticate, requireRole("SUPERVISOR"), requireActiveMembership, (req, res) => {
   try {
     const db = getEventDb();
-    const result = db.prepare(
-      "UPDATE meal_records SET approval_state = 'rejected' WHERE record_id = ? AND approval_state = 'pending'"
-    ).run(req.params.recordId);
+    ensureMealRecordAuthorizationTable(db);
+    const decide = db.transaction(() => {
+      const row = db.prepare(
+        "SELECT approval_state FROM meal_records WHERE record_id = ?"
+      ).get(req.params.recordId);
+      if (!row || row.approval_state !== "pending") return { kind: "not-pending" };
 
-    if (result.changes === 0) {
+      const attribution = getMealRecordAuthorization(db, req.params.recordId);
+      if (!attribution) return { kind: "missing-attribution" };
+      if (attribution.organisation_id !== req.user.organisationId) return { kind: "not-pending" };
+      if (attribution.submitted_by_id === req.user.id) return { kind: "self-review" };
+
+      const result = db.prepare(
+        "UPDATE meal_records SET approval_state = 'rejected' WHERE record_id = ? AND approval_state = 'pending'"
+      ).run(req.params.recordId);
+      if (result.changes === 0) return { kind: "not-pending" };
+
+      recordMealDecision(db, req.params.recordId, req.user.id, "rejected");
+      return { kind: "rejected" };
+    });
+    const outcome = decide.immediate();
+
+    if (outcome.kind === "self-review") {
+      return res.status(403).json({ error: "Forbidden", message: "You cannot review your own meal record" });
+    }
+    if (outcome.kind === "missing-attribution") {
+      return res.status(409).json({
+        error: "Review unavailable",
+        message: "This meal record has no authenticated submitter attribution and cannot be reviewed.",
+      });
+    }
+    if (outcome.kind === "not-pending") {
       return res.status(404).json({
         error: "Record not found or not pending",
         message: `No pending meal record found with id ${req.params.recordId}`,

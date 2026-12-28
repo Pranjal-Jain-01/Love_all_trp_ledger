@@ -1,0 +1,408 @@
+// Exercise route authorization without JWT/Prisma access. The real role
+// middleware remains active; this test-only authenticator supplies fixed users.
+jest.mock("../../src/middleware/auth.middleware", () => ({
+  authenticate: (req, res, next) => {
+    const actors = {
+      "worker-token": { id: "worker-1", role: "FIELD_WORKER", organisationId: "org-1", organisationMembershipStatus: "ACTIVE" },
+      "worker-two-token": { id: "worker-2", role: "FIELD_WORKER", organisationId: "org-1", organisationMembershipStatus: "ACTIVE" },
+      "worker-org-two-token": { id: "worker-3", role: "FIELD_WORKER", organisationId: "org-2", organisationMembershipStatus: "ACTIVE" },
+      "pending-worker-token": { id: "worker-pending", role: "FIELD_WORKER", organisationId: "org-1", organisationMembershipStatus: "PENDING" },
+      "supervisor-token": { id: "supervisor-1", role: "SUPERVISOR", organisationId: "org-1", organisationMembershipStatus: "ACTIVE" },
+      "supervisor-org-two-token": { id: "supervisor-2", role: "SUPERVISOR", organisationId: "org-2", organisationMembershipStatus: "ACTIVE" },
+      "worker-as-supervisor-token": { id: "worker-1", role: "SUPERVISOR", organisationId: "org-1", organisationMembershipStatus: "ACTIVE" },
+      "ordinary-token": { id: "ordinary-1", role: "DONOR", organisationId: "org-1", organisationMembershipStatus: "ACTIVE" },
+    };
+    const token = req.get("Authorization")?.replace(/^Bearer\s+/i, "");
+    const actor = actors[token];
+    if (!actor) {
+      return res.status(401).json({ success: false, message: "Authentication required" });
+    }
+    req.user = actor;
+    return next();
+  },
+}));
+
+jest.mock("../../src/storage/storage.service.js", () => ({
+  uploadToImageKit: jest.fn(),
+}));
+
+const express = require("express");
+const request = require("supertest");
+const { uploadToImageKit } = require("../../src/storage/storage.service");
+const { getDatabase } = require("../../src/ledger-prototype/database");
+const { initializeMealRecordsTable, clearAllMealRecords } = require("../../src/ledger-prototype/seedMealRecords");
+const prototypeLedgerRoutes = require("../../src/routes/prototype-ledger.routes");
+const { createIsolatedDatabases } = require("../ledger-prototype/isolatedDatabases");
+
+let isolatedDatabases;
+const app = express();
+app.use(express.json());
+app.use("/api/prototype-ledger", prototypeLedgerRoutes);
+
+function mealRecord(recordId, overrides = {}) {
+  return {
+    recordId,
+    jobId: "MEAL001",
+    qrCode: "QR-MEAL001",
+    time: "2026-12-20T10:00:00.000Z",
+    location: "Test Kitchen",
+    mealCount: 25,
+    photoAsset: null,
+    personalDetails: {},
+    notes: "Synthetic integration-test record",
+    ...overrides,
+  };
+}
+
+function postMeal(record, token = "worker-token") {
+  return request(app)
+    .post("/api/prototype-ledger/meal-records")
+    .set("Authorization", `Bearer ${token}`)
+    .send(record);
+}
+
+function decide(recordId, decision, token = "supervisor-token", body = {}) {
+  return request(app)
+    .patch(`/api/prototype-ledger/meal-records/${recordId}/${decision}`)
+    .set("Authorization", `Bearer ${token}`)
+    .send(body);
+}
+
+function listMeals(token, query = "") {
+  return request(app)
+    .get(`/api/prototype-ledger/meal-records${query}`)
+    .set("Authorization", `Bearer ${token}`);
+}
+
+function attachServerEvidence(recordId) {
+  getDatabase().prepare("UPDATE meal_records SET photo_asset = ? WHERE record_id = ?")
+    .run(`https://evidence.test/${recordId}.jpg`, recordId);
+}
+
+function insertLegacyMeal(recordId, approvalState = "pending", mealCount = 10) {
+  getDatabase().prepare(
+    `INSERT INTO meal_records (
+       record_id, job_id, time, location, meal_count, approval_state,
+       personal_details, public_totals, simulated
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  ).run(
+    recordId,
+    `JOB-${recordId}`,
+    "2026-12-20T10:00:00.000Z",
+    "Legacy Kitchen",
+    mealCount,
+    approvalState,
+    JSON.stringify({ contactName: "legacy private value" }),
+    JSON.stringify({ mealsServed: mealCount })
+  );
+}
+
+beforeAll(() => {
+  // This configures the SQLite module before the test makes its first DB call.
+  isolatedDatabases = createIsolatedDatabases();
+});
+
+beforeEach(() => {
+  initializeMealRecordsTable();
+  clearAllMealRecords();
+});
+
+afterAll(() => {
+  if (isolatedDatabases) isolatedDatabases.closeAndRemove();
+});
+
+describe("prototype meal-record authorization", () => {
+  test("resolves a registered job ID and its QR value to the same simulated job", async () => {
+    const byId = await request(app).get("/api/prototype-ledger/meal-jobs/lookup?identifier=MEAL001").set("Authorization", "Bearer worker-token");
+    const byQr = await request(app).get("/api/prototype-ledger/meal-jobs/lookup?identifier=QR-MEAL001").set("Authorization", "Bearer worker-token");
+    expect(byId.status).toBe(200);
+    expect(byQr.status).toBe(200);
+    expect(byId.body.job).toMatchObject({ jobId: "MEAL001", qrCode: "QR-MEAL001", simulated: true });
+    expect(byQr.body.job).toEqual(byId.body.job);
+    expect((await request(app).get("/api/prototype-ledger/meal-jobs/lookup?identifier=MEAL003").set("Authorization", "Bearer worker-token")).status).toBe(404);
+    expect((await request(app).get("/api/prototype-ledger/meal-jobs/lookup?identifier=UNKNOWN").set("Authorization", "Bearer worker-token")).status).toBe(404);
+  });
+
+  test("rejects inactive MEAL003 submission without creating a record or changing verified totals", async () => {
+    const before = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    const response = await postMeal(mealRecord("MEAL-INACTIVE-JOB", {
+      jobId: "MEAL003",
+      qrCode: "QR-MEAL003",
+      mealCount: 12,
+    }));
+    const record = getDatabase().prepare("SELECT record_id FROM meal_records WHERE record_id = ?").get("MEAL-INACTIVE-JOB");
+    const after = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+
+    expect(response.status).toBe(400);
+    expect(record).toBeUndefined();
+    expect(after.body).toMatchObject({ count: before.body.count, totalMealsVerified: before.body.totalMealsVerified });
+  });
+
+  test("rejects arbitrary jobs, mismatched QR values, client evidence URLs and invalid capture fields", async () => {
+    const arbitrary = await postMeal(mealRecord("MEAL-ARBITRARY", { jobId: "JOB-UNKNOWN", qrCode: "QR-UNKNOWN" }));
+    const mismatched = await postMeal(mealRecord("MEAL-MISMATCH", { qrCode: "QR-MEAL002" }));
+    expect(arbitrary.status).toBe(400);
+    expect(mismatched.status).toBe(400);
+
+    const suppliedUrl = await postMeal(mealRecord("MEAL-CLIENT-URL", { photoAsset: "https://attacker.test/proof.jpg" }));
+    expect(suppliedUrl.status).toBe(201);
+    expect(getDatabase().prepare("SELECT photo_asset FROM meal_records WHERE record_id = ?").get("MEAL-CLIENT-URL").photo_asset).toBeNull();
+
+    for (const overrides of [
+      { time: "2026-12-20T10:00" },
+      { location: " " },
+      { location: "x" },
+      { mealCount: "" },
+      { mealCount: 2.5 },
+    ]) {
+      expect((await postMeal(mealRecord(`MEAL-INVALID-${Math.random()}`, overrides))).status).toBe(400);
+    }
+  });
+
+  test("requires server-recorded evidence for approval while allowing rejection without evidence", async () => {
+    await postMeal(mealRecord("MEAL-NO-EVIDENCE"));
+    const approve = await decide("MEAL-NO-EVIDENCE", "approve");
+    expect(approve.status).toBe(409);
+    expect(approve.body.message).toMatch(/server-recorded photo evidence/i);
+    expect((await decide("MEAL-NO-EVIDENCE", "reject")).status).toBe(200);
+  });
+
+  test("runs the simulated job through evidence upload, supervisor approval, and verified aggregate", async () => {
+    const lookup = await request(app).get("/api/prototype-ledger/meal-jobs/lookup?identifier=QR-MEAL002").set("Authorization", "Bearer worker-token");
+    expect(lookup.status).toBe(200);
+    const recordId = "MEAL-END-TO-END";
+    const submitted = await postMeal(mealRecord(recordId, { jobId: lookup.body.job.jobId, qrCode: lookup.body.job.qrCode, mealCount: 42 }));
+    expect(submitted.status).toBe(201);
+    expect(submitted.body.approvalState).toBe("pending");
+    expect((await request(app).get("/api/prototype-ledger/meal-records/verified-impact")).body.totalMealsVerified).toBe(0);
+
+    uploadToImageKit.mockResolvedValueOnce({ url: "https://evidence.test/meal-end-to-end.jpg", fileId: "synthetic-file" });
+    const evidence = await request(app)
+      .post(`/api/prototype-ledger/meal-records/${recordId}/evidence`)
+      .set("Authorization", "Bearer worker-token")
+      .attach("file", Buffer.from([0xff, 0xd8, 0xff, 0x00, 0x01, 0xff, 0xd9]), { filename: "meal.jpg", contentType: "image/jpeg" });
+    expect(evidence.status).toBe(201);
+    expect(evidence.body.data.photoAsset).toBe("https://evidence.test/meal-end-to-end.jpg");
+
+    const pending = await listMeals("supervisor-token", "?approvalState=pending");
+    expect(pending.body.records.find((record) => record.recordId === recordId).photoAsset).toBe(evidence.body.data.photoAsset);
+    expect((await decide(recordId, "approve")).status).toBe(200);
+    expect((await listMeals("supervisor-token", "?approvalState=pending")).body.records.some((record) => record.recordId === recordId)).toBe(false);
+    const totals = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(totals.body.totalMealsVerified).toBe(42);
+    expect(totals.body).not.toHaveProperty("records");
+  });
+
+  test("denies unauthenticated field submission", async () => {
+    const response = await request(app)
+      .post("/api/prototype-ledger/meal-records")
+      .send(mealRecord("MEAL-UNAUTH"));
+
+    expect(response.status).toBe(401);
+  });
+
+  test("denies a field worker without active organisation membership", async () => {
+    const response = await postMeal(mealRecord("MEAL-INACTIVE-MEMBERSHIP"), "pending-worker-token");
+
+    expect(response.status).toBe(403);
+    expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM meal_records").get().count).toBe(0);
+  });
+
+  test("allows an authenticated field worker to submit and records it as pending", async () => {
+    const response = await postMeal(mealRecord("MEAL-PENDING"));
+
+    expect(response.status).toBe(201);
+    expect(response.body.approvalState).toBe("pending");
+    const db = getDatabase();
+    expect(db.prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-PENDING").approval_state).toBe("pending");
+    expect(db.prepare("SELECT submitted_by_id, organisation_id FROM meal_record_authorizations WHERE record_id = ?").get("MEAL-PENDING")).toEqual({
+      submitted_by_id: "worker-1",
+      organisation_id: "org-1",
+    });
+  });
+
+  test("denies unauthenticated meal-record reads", async () => {
+    const response = await request(app).get("/api/prototype-ledger/meal-records");
+
+    expect(response.status).toBe(401);
+  });
+
+  test("field workers can read only their own records and receive no personal details", async () => {
+    await postMeal(mealRecord("MEAL-OWN"));
+    await postMeal(mealRecord("MEAL-OTHER-WORKER"), "worker-two-token");
+
+    const response = await listMeals("worker-token");
+
+    expect(response.status).toBe(200);
+    expect(response.body.records.map((record) => record.recordId)).toEqual(["MEAL-OWN"]);
+    expect(response.body.records[0]).not.toHaveProperty("personalDetails");
+  });
+
+  test("supervisors can read only records attributed to their organisation", async () => {
+    await postMeal(mealRecord("MEAL-ORG-ONE"));
+    await postMeal(mealRecord("MEAL-ORG-TWO"), "worker-org-two-token");
+
+    const response = await listMeals("supervisor-org-two-token");
+
+    expect(response.status).toBe(200);
+    expect(response.body.records.map((record) => record.recordId)).toEqual(["MEAL-ORG-TWO"]);
+  });
+
+  test("legacy records without trusted attribution remain unavailable to scoped reads", async () => {
+    insertLegacyMeal("MEAL-LEGACY-PENDING");
+
+    const workerResponse = await listMeals("worker-token");
+    const supervisorResponse = await listMeals("supervisor-token");
+
+    expect(workerResponse.body.records).toEqual([]);
+    expect(supervisorResponse.body.records).toEqual([]);
+  });
+
+  test("does not infer organisation for attribution rows created before organisation scoping", async () => {
+    const db = getDatabase();
+    db.exec("DROP TABLE meal_record_authorizations");
+    db.exec(`
+      CREATE TABLE meal_record_authorizations (
+        record_id TEXT PRIMARY KEY NOT NULL,
+        submitted_by_id TEXT NOT NULL,
+        reviewed_by_id TEXT,
+        decision TEXT,
+        reviewed_at TEXT,
+        FOREIGN KEY (record_id) REFERENCES meal_records(record_id) ON DELETE CASCADE
+      )
+    `);
+    insertLegacyMeal("MEAL-LEGACY-ATTRIBUTION");
+    db.prepare("INSERT INTO meal_record_authorizations (record_id, submitted_by_id) VALUES (?, ?)")
+      .run("MEAL-LEGACY-ATTRIBUTION", "worker-1");
+
+    const response = await listMeals("worker-token");
+    const attribution = db.prepare("SELECT submitted_by_id, organisation_id FROM meal_record_authorizations WHERE record_id = ?")
+      .get("MEAL-LEGACY-ATTRIBUTION");
+
+    expect(response.body.records).toEqual([]);
+    expect(attribution).toEqual({ submitted_by_id: "worker-1", organisation_id: null });
+  });
+
+  test("ignores client-supplied approved status and identity fields", async () => {
+    const response = await postMeal(mealRecord("MEAL-CLIENT-STATUS", {
+      approvalState: "approved",
+      status: "approved",
+      submittedById: "supervisor-1",
+      reviewedById: "supervisor-1",
+    }));
+
+    expect(response.status).toBe(201);
+    expect(response.body.approvalState).toBe("pending");
+    const db = getDatabase();
+    expect(db.prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-CLIENT-STATUS").approval_state).toBe("pending");
+    expect(db.prepare("SELECT submitted_by_id, reviewed_by_id FROM meal_record_authorizations WHERE record_id = ?").get("MEAL-CLIENT-STATUS")).toEqual({
+      submitted_by_id: "worker-1",
+      reviewed_by_id: null,
+    });
+  });
+
+  test.each(["approve", "reject"])("denies field workers from %s", async (decision) => {
+    await postMeal(mealRecord(`MEAL-WORKER-${decision}`));
+    const response = await decide(`MEAL-WORKER-${decision}`, decision, "worker-token");
+
+    expect(response.status).toBe(403);
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get(`MEAL-WORKER-${decision}`).approval_state).toBe("pending");
+  });
+
+  test.each(["approve", "reject"])("denies ordinary users from %s", async (decision) => {
+    await postMeal(mealRecord(`MEAL-ORDINARY-${decision}`));
+    const response = await decide(`MEAL-ORDINARY-${decision}`, decision, "ordinary-token");
+
+    expect(response.status).toBe(403);
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get(`MEAL-ORDINARY-${decision}`).approval_state).toBe("pending");
+  });
+
+  test("allows a supervisor to approve a pending record and attributes the decision to the authenticated user", async () => {
+    await postMeal(mealRecord("MEAL-APPROVE"));
+    attachServerEvidence("MEAL-APPROVE");
+    const response = await decide("MEAL-APPROVE", "approve", "supervisor-token", {
+      userId: "worker-2",
+      reviewerId: "worker-2",
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.approvalState).toBe("approved");
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-APPROVE").approval_state).toBe("approved");
+    expect(getDatabase().prepare("SELECT submitted_by_id, reviewed_by_id, decision FROM meal_record_authorizations WHERE record_id = ?").get("MEAL-APPROVE")).toMatchObject({
+      submitted_by_id: "worker-1",
+      reviewed_by_id: "supervisor-1",
+      decision: "approved",
+    });
+  });
+
+  test("allows a supervisor to reject a pending record", async () => {
+    await postMeal(mealRecord("MEAL-REJECT"));
+    const response = await decide("MEAL-REJECT", "reject");
+
+    expect(response.status).toBe(200);
+    expect(response.body.approvalState).toBe("rejected");
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-REJECT").approval_state).toBe("rejected");
+    expect(getDatabase().prepare("SELECT reviewed_by_id, decision FROM meal_record_authorizations WHERE record_id = ?").get("MEAL-REJECT")).toMatchObject({
+      reviewed_by_id: "supervisor-1",
+      decision: "rejected",
+    });
+  });
+
+  test.each(["approve", "reject"])("denies supervisors from another organisation from %s", async (decision) => {
+    await postMeal(mealRecord(`MEAL-OTHER-ORG-${decision}`));
+    const response = await decide(`MEAL-OTHER-ORG-${decision}`, decision, "supervisor-org-two-token");
+
+    expect(response.status).toBe(404);
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get(`MEAL-OTHER-ORG-${decision}`).approval_state).toBe("pending");
+  });
+
+  test("prevents a reviewer from approving a record they submitted", async () => {
+    await postMeal(mealRecord("MEAL-SELF-REVIEW"));
+    const response = await decide("MEAL-SELF-REVIEW", "approve", "worker-as-supervisor-token");
+
+    expect(response.status).toBe(403);
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-SELF-REVIEW").approval_state).toBe("pending");
+  });
+
+  test("rejects repeated approval and conflicting approval after rejection", async () => {
+    await postMeal(mealRecord("MEAL-REPEATED-APPROVE"));
+    attachServerEvidence("MEAL-REPEATED-APPROVE");
+    expect((await decide("MEAL-REPEATED-APPROVE", "approve")).status).toBe(200);
+    expect((await decide("MEAL-REPEATED-APPROVE", "approve")).status).toBe(404);
+
+    await postMeal(mealRecord("MEAL-REJECT-THEN-APPROVE"));
+    expect((await decide("MEAL-REJECT-THEN-APPROVE", "reject")).status).toBe(200);
+    expect((await decide("MEAL-REJECT-THEN-APPROVE", "approve")).status).toBe(404);
+  });
+
+  test("serializes concurrent supervisor decisions so only one can succeed", async () => {
+    await postMeal(mealRecord("MEAL-CONCURRENT-DECISION"));
+    attachServerEvidence("MEAL-CONCURRENT-DECISION");
+    const responses = await Promise.all([
+      decide("MEAL-CONCURRENT-DECISION", "approve"),
+      decide("MEAL-CONCURRENT-DECISION", "reject"),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 404]);
+    const row = getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-CONCURRENT-DECISION");
+    expect(["approved", "rejected"]).toContain(row.approval_state);
+  });
+
+  test("keeps pending and rejected records out of verified totals and counts approved records", async () => {
+    await postMeal(mealRecord("MEAL-TOTAL-PENDING", { mealCount: 10 }));
+    await postMeal(mealRecord("MEAL-TOTAL-REJECTED", { mealCount: 20 }));
+    await postMeal(mealRecord("MEAL-TOTAL-APPROVED", { mealCount: 35 }));
+    attachServerEvidence("MEAL-TOTAL-APPROVED");
+    insertLegacyMeal("MEAL-TOTAL-LEGACY-APPROVED", "approved", 100);
+    await decide("MEAL-TOTAL-REJECTED", "reject");
+    await decide("MEAL-TOTAL-APPROVED", "approve");
+
+    const response = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+
+    expect(response.status).toBe(200);
+    expect(response.body.count).toBe(1);
+    expect(response.body.totalMealsVerified).toBe(35);
+    expect(response.body).not.toHaveProperty("records");
+    expect(JSON.stringify(response.body)).not.toContain("legacy private value");
+    expect(JSON.stringify(response.body)).not.toContain("MEAL-TOTAL-APPROVED");
+  });
+});
