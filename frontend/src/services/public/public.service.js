@@ -39,6 +39,11 @@ export const publicService = {
     return apiClient.get('/public/stats');
   },
 
+  // Get public activities (ledger entries)
+  async getActivities(params = {}) {
+    return apiClient.get('/public/activities', params);
+  },
+
   // Search public content
   async search(query, params = {}) {
     return apiClient.get('/public/search', { q: query, ...params });

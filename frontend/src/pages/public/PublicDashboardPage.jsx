@@ -1,35 +1,105 @@
 // Public Transparency Dashboard Page
 // Mounted at /dashboard — open public portal, no login required.
-// Port of the public transparency dashboard design, converted to React
-// using the repo's existing Tailwind design tokens and react-router navigation.
+// Loads public transparency data from the backend (/public/stats, /public/programmes, /public/activities).
+// Where backend data is absent, renders "No data to show for now".
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useApi } from '../../hooks/useApi';
+import { publicService } from '../../services/public/public.service';
 import { routes } from '../../routes';
 
-const publicEvents = [
-  { id: 'EVT-PUB-201', type: 'CONTRIBUTION', pool: 'EDUCATION', org: 'Rural STEM Bridge Labs · Sahyadri Rural Trust', metric: '₹1,00,000', date: '18 Dec 2026', status: 'VERIFIED' },
-  { id: 'EVT-PUB-202', type: 'DISBURSEMENT', pool: 'HEALTHCARE', org: 'Mobile Maternal Clinics · Atria Civic Foundation', metric: '₹2,50,000', date: '17 Dec 2026', status: 'VERIFIED' },
-  { id: 'EVT-PUB-203', type: 'ACTIVITY_VERIFIED', pool: 'BIO_DIVERSITY', org: 'Western Ghats Reforestation · Sahyadri Rural Trust', metric: '250 Saplings', date: '17 Dec 2026', status: 'AUDITED' },
-  { id: 'EVT-PUB-204', type: 'CONTRIBUTION', pool: 'FOOD', org: 'Mid-Day Nutrition Drive · Sahyadri Rural Trust', metric: '₹75,000', date: '16 Dec 2026', status: 'VERIFIED' },
-  { id: 'EVT-PUB-205', type: 'ACTIVITY_VERIFIED', pool: 'EDUCATION', org: 'Rural STEM Bridge Labs · Sahyadri Rural Trust', metric: '36 Students', date: '15 Dec 2026', status: 'AUDITED' },
-];
+const EMPTY_MESSAGE = 'No data to show for now';
+
+const EmptyBlock = ({ message = EMPTY_MESSAGE, minHeight = 'min-h-[200px]' }) => (
+  <div className={`bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col items-center justify-center gap-gutter-sm ${minHeight}`}>
+    <span className="material-symbols-outlined text-[32px] text-outline-variant" aria-hidden="true">
+      offline_bolt
+    </span>
+    <p className="font-body text-body-sm text-on-surface-variant">{message}</p>
+  </div>
+);
 
 const iconBadge = (icon) => (
   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{icon}</span>
 );
 
+const formatMoney = (value) => {
+  if (value == null || value === '') return '—';
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(
+    Number(value)
+  );
+};
+
+const formatDate = (value) => {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
+};
+
 export function PublicDashboardPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [poolFilter, setPoolFilter] = useState('ALL');
 
-  const filtered = publicEvents.filter((e) => {
+  // Load public stats from the backend.
+  const {
+    data: statsResponse,
+    loading: statsLoading,
+  } = useApi(() => publicService.getStats(), []);
+
+  // Load public programmes from the backend.
+  const {
+    data: programmesResponse,
+    loading: programmesLoading,
+  } = useApi(() => publicService.getProgrammes({ limit: 10 }), []);
+
+  // Load public activities from the backend.
+  const {
+    data: activitiesResponse,
+    loading: activitiesLoading,
+  } = useApi(() => publicService.getActivities({ limit: 10 }), []);
+
+  const loading = statsLoading || programmesLoading || activitiesLoading;
+
+  // Each endpoint is tolerated independently: if the backend is unreachable or
+  // returns an error, that section simply shows "No data to show for now".
+  const stats = statsResponse?.data ?? {};
+  const programmes = programmesResponse?.data ?? [];
+  const activities = activitiesResponse?.data ?? [];
+
+  const orgCount = stats.organisations ?? 0;
+  const programmeCount = stats.programmes ?? 0;
+  const activityCount = stats.activities ?? 0;
+
+  const verifiedActivities = activities.filter((a) => (a.impactState || '').toUpperCase() === 'COMPLETED').length;
+  const pendingActivities = activities.filter((a) => (a.impactState || '').toUpperCase() !== 'COMPLETED').length;
+
+  const filteredActivities = activities.filter((a) => {
     const q = searchQuery.trim().toLowerCase();
-    if (q && !e.id.toLowerCase().includes(q) && !e.org.toLowerCase().includes(q) && !e.pool.toLowerCase().includes(q)) return false;
-    if (poolFilter !== 'ALL' && e.pool !== poolFilter) return false;
-    return true;
+    if (!q) return true;
+    const haystack = [
+      a.jobCode,
+      a.activityKind,
+      a.organisation?.legalName,
+      a.organisation?.displayName,
+      a.programme?.name,
+      a.description,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(q);
   });
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col items-center justify-center py-gutter-xl">
+        <div className="flex flex-col items-center justify-center gap-gutter-md min-h-[200px]">
+          <span className="material-symbols-outlined text-[48px] text-umber" aria-hidden="true">history</span>
+          <p className="font-body text-body-md text-on-surface-variant">Loading public transparency data…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col">
@@ -143,47 +213,63 @@ export function PublicDashboardPage() {
             </div>
 
             <div aria-label="Public transparency summary" className="xl:col-span-5 grid grid-cols-2 gap-gutter-md items-stretch">
+              {/* Total Contributions — no public financial endpoint */}
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-label-md text-on-surface-variant">Total Contributions</span>
                   <div className="w-8 h-8 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">{iconBadge('savings')}</div>
                 </div>
                 <div>
-                  <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">₹42,50,000</p>
-                  <p className="font-body text-body-sm text-on-surface-variant">Across 5 purpose pools <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+                  <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
                 </div>
               </article>
 
+              {/* Disbursed to Programmes — no public financial endpoint */}
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-label-md text-on-surface-variant">Disbursed to Programmes</span>
                   <div className="w-8 h-8 rounded bg-umber-container text-on-umber-container flex items-center justify-center shrink-0">{iconBadge('payments')}</div>
                 </div>
                 <div>
-                  <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">₹24,15,000</p>
-                  <p className="font-body text-body-sm text-on-surface-variant">56.8% deployed <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+                  <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
                 </div>
               </article>
 
+              {/* Verified Partner NGOs ← backend stats */}
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-label-md text-on-surface-variant">Verified Partner NGOs</span>
                   <div className="w-8 h-8 rounded bg-success-container text-on-success-container flex items-center justify-center shrink-0">{iconBadge('verified')}</div>
                 </div>
                 <div>
-                  <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">04 Partners</p>
-                  <p className="font-body text-body-sm text-on-surface-variant">100% compliance-checked <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+                  {orgCount === 0 ? (
+                    <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
+                  ) : (
+                    <>
+                      <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">{orgCount}</p>
+                      <p className="font-body text-body-sm text-on-surface-variant">Organisations registered in the public ledger</p>
+                    </>
+                  )}
                 </div>
               </article>
 
+              {/* Verified Field Activities ← backend activities */}
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-label-md text-on-surface-variant">Verified Field Activities</span>
                   <div className="w-8 h-8 rounded bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">{iconBadge('fact_check')}</div>
                 </div>
                 <div>
-                  <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">72 Approved</p>
-                  <p className="font-body text-body-sm text-on-surface-variant">18 awaiting review <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+                  {activityCount === 0 ? (
+                    <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
+                  ) : (
+                    <>
+                      <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">{verifiedActivities}</p>
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        {pendingActivities} awaiting review
+                      </p>
+                    </>
+                  )}
                 </div>
               </article>
             </div>
@@ -191,78 +277,17 @@ export function PublicDashboardPage() {
 
           {/* Two-Column Analytics & Purpose Pool Allocation */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-            {/* Left (7 cols): Purpose-Based Fund Pools */}
+            {/* Left (7 cols): Purpose-Based Fund Pools — no public pool endpoint */}
             <div className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md md:p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="font-title text-title-lg text-umber">Purpose-Based Fund Pools</h2>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    Received funds and programme disbursements across the five LoveAll purpose categories (SIMULATED).
+                    Received funds and programme disbursements across the LoveAll purpose categories.
                   </p>
                 </div>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm self-start">5 Pools</span>
               </div>
-
-              <div className="flex flex-col gap-gutter-sm">
-                {[
-                  {
-                    label: 'EDUCATION',
-                    metric: '₹9,40,000 / ₹15,00,000',
-                    width: '63%',
-                    detail: '63% disbursed · Rural STEM Bridge Labs &amp; literacy centres',
-                    color: 'bg-primary',
-                    container: 'bg-primary-container',
-                    containerText: 'text-on-primary-container',
-                  },
-                  {
-                    label: 'FOOD',
-                    metric: '₹7,80,000 / ₹12,50,000',
-                    width: '62%',
-                    detail: '62% disbursed · Mid-Day Nutrition Drive &amp; grain security',
-                    color: 'bg-warning',
-                    container: 'bg-warning-container',
-                    containerText: 'text-on-warning-container',
-                  },
-                  {
-                    label: 'HEALTHCARE',
-                    metric: '₹3,10,000 / ₹4,00,000',
-                    width: '78%',
-                    detail: '78% disbursed · Mobile Maternal Clinics &amp; prenatal care',
-                    color: 'bg-success',
-                    container: 'bg-success-container',
-                    containerText: 'text-on-success-container',
-                  },
-                  {
-                    label: 'BIO_DIVERSITY',
-                    metric: '₹2,65,000 / ₹8,00,000',
-                    width: '33%',
-                    detail: '33% disbursed · Western Ghats Reforestation &amp; watershed care',
-                    color: 'bg-umber',
-                    container: 'bg-umber-container',
-                    containerText: 'text-on-umber-container',
-                  },
-                  {
-                    label: 'OPERATIONS',
-                    metric: '₹1,20,000 / ₹3,00,000',
-                    width: '40%',
-                    detail: '40% disbursed · Core administration &amp; compliance audits',
-                    color: 'bg-outline',
-                    container: 'bg-surface-container',
-                    containerText: 'text-on-surface',
-                  },
-                ].map((pool, i) => (
-                  <div key={i} className="p-3.5 rounded border border-outline-variant bg-surface flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`px-2 py-0.5 rounded ${pool.container} ${pool.containerText} font-mono text-mono-sm`}>{pool.label}</span>
-                      <span className="font-mono text-mono-sm text-umber tabular-nums">{pool.metric}</span>
-                    </div>
-                    <div className="h-2 rounded-full bg-surface-container-low overflow-hidden">
-                      <div className={`h-full ${pool.color} rounded-full`} style={{ width: pool.width }}></div>
-                    </div>
-                    <p className="font-body text-body-sm text-on-surface-variant" dangerouslySetInnerHTML={{ __html: pool.detail }}></p>
-                  </div>
-                ))}
-              </div>
+              <EmptyBlock minHeight="min-h-[320px]" />
             </div>
 
             {/* Right (5 cols): Fund Distribution & Independent Verification */}
@@ -270,48 +295,37 @@ export function PublicDashboardPage() {
               <div>
                 <h2 className="font-title text-title-lg text-umber">Pool Share &amp; Verification Health</h2>
                 <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                  Fund allocation share and independent activity verification counts (SIMULATED).
+                  Fund allocation share and independent activity verification counts.
                 </p>
               </div>
 
-              <div className="p-4 rounded bg-surface border border-outline-variant flex flex-col sm:flex-row items-center gap-gutter-md">
-                <svg viewBox="0 0 120 120" className="w-32 h-32 shrink-0" role="img" aria-label="Fund pool distribution doughnut chart">
-                  <circle cx="60" cy="60" r="44" fill="none" stroke="#EAE1D5" strokeWidth="16"></circle>
-                  <circle cx="60" cy="60" r="44" fill="none" stroke="#B84A27" strokeWidth="16" strokeDasharray="97 276.46" strokeDashoffset="0" transform="rotate(-90 60 60)"></circle>
-                  <circle cx="60" cy="60" r="44" fill="none" stroke="#9A6700" strokeWidth="16" strokeDasharray="80 276.46" strokeDashoffset="-97" transform="rotate(-90 60 60)"></circle>
-                  <circle cx="60" cy="60" r="44" fill="none" stroke="#2C221E" strokeWidth="16" strokeDasharray="52 276.46" strokeDashoffset="-177" transform="rotate(-90 60 60)"></circle>
-                  <circle cx="60" cy="60" r="44" fill="none" stroke="#115E3B" strokeWidth="16" strokeDasharray="47.46 276.46" strokeDashoffset="-229" transform="rotate(-90 60 60)"></circle>
-                  <text x="60" y="57" textAnchor="middle" className="fill-umber font-headline text-[16px] font-bold">₹42.5L</text>
-                  <text x="60" y="72" textAnchor="middle" className="fill-on-surface-variant font-label text-[9px]">TOTAL POOL</text>
-                </svg>
-
-                <div className="flex-1 w-full flex flex-col gap-2">
-                  {[
-                    { label: 'Education', color: 'bg-primary', share: '35.3%' },
-                    { label: 'Food', color: 'bg-warning', share: '29.4%' },
-                    { label: 'Bio-Diversity', color: 'bg-umber', share: '18.8%' },
-                    { label: 'Healthcare &amp; Ops', color: 'bg-success', share: '16.5%' },
-                  ].map((p, i) => (
-                    <div key={i} className="flex items-center justify-between text-body-sm">
-                      <span className="flex items-center gap-2 text-umber">
-                        <span className={`w-2.5 h-2.5 rounded-full ${p.color}`}></span>{p.label}
-                      </span>
-                      <span className="font-mono text-mono-sm text-umber tabular-nums">{p.share}</span>
-                    </div>
-                  ))}
-                </div>
+              {/* Doughnut chart — no pool data */}
+              <div className="p-4 rounded bg-surface border border-outline-variant flex flex-col items-center justify-center gap-gutter-md min-h-[200px]">
+                <EmptyBlock message="No pool share data to show for now" minHeight="auto" />
               </div>
 
               <div className="grid grid-cols-2 gap-gutter-sm">
-                <div className="p-3 rounded bg-success-container">
+                <div className="p-3 rounded bg-success-container flex flex-col gap-1">
                   <p className="font-label text-label-sm text-on-success-container">Verified Activities</p>
-                  <p className="font-headline text-headline-md text-on-success-container tabular-nums">72</p>
-                  <p className="font-body text-body-sm text-on-success-container/80">Evidence approved</p>
+                  {activityCount === 0 ? (
+                    <p className="font-body text-body-sm text-on-success-container text-center">{EMPTY_MESSAGE}</p>
+                  ) : (
+                    <>
+                      <p className="font-headline text-headline-md text-on-success-container tabular-nums">{verifiedActivities}</p>
+                      <p className="font-body text-body-sm text-on-success-container/80">Evidence approved</p>
+                    </>
+                  )}
                 </div>
-                <div className="p-3 rounded bg-warning-container">
+                <div className="p-3 rounded bg-warning-container flex flex-col gap-1">
                   <p className="font-label text-label-sm text-on-warning-container">Pending Review</p>
-                  <p className="font-headline text-headline-md text-on-warning-container tabular-nums">18</p>
-                  <p className="font-body text-body-sm text-on-warning-container/80">Supervisor / verifier queue</p>
+                  {activityCount === 0 ? (
+                    <p className="font-body text-body-sm text-on-warning-container text-center">{EMPTY_MESSAGE}</p>
+                  ) : (
+                    <>
+                      <p className="font-headline text-headline-md text-on-warning-container tabular-nums">{pendingActivities}</p>
+                      <p className="font-body text-body-sm text-on-warning-container/80">Supervisor / verifier queue</p>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -329,66 +343,35 @@ export function PublicDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="font-title text-title-lg text-umber">Active Partner Programmes</h2>
-                <p className="font-body text-body-sm text-on-surface-variant">Inspect programme-level fund deployment and verified field activity progress (SIMULATED).</p>
+                <p className="font-body text-body-sm text-on-surface-variant">Inspect programme-level fund deployment and verified field activity progress.</p>
               </div>
               <Link to={routes.public.traceability} className="font-label text-label-md text-primary hover:underline">Open Traceability Explorer →</Link>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
-              {[
-                {
-                  label: 'EDUCATION',
-                  container: 'bg-primary-container',
-                  containerText: 'text-on-primary-container',
-                  id: 'PRG-SIM-001',
-                  name: 'Rural STEM Bridge Labs',
-                  org: 'Sahyadri Rural Trust · Wardha',
-                  amount: '₹9,40,000',
-                },
-                {
-                  label: 'FOOD',
-                  container: 'bg-warning-container',
-                  containerText: 'text-on-warning-container',
-                  id: 'PRG-SIM-002',
-                  name: 'Mid-Day Nutrition Drive',
-                  org: 'Sahyadri Rural Trust · Nashik',
-                  amount: '₹7,80,000',
-                },
-                {
-                  label: 'HEALTHCARE',
-                  container: 'bg-success-container',
-                  containerText: 'text-on-success-container',
-                  id: 'PRG-SIM-003',
-                  name: 'Mobile Maternal Clinics',
-                  org: 'Atria Civic Foundation · Satara',
-                  amount: '₹3,10,000',
-                },
-                {
-                  label: 'BIO_DIVERSITY',
-                  container: 'bg-umber-container',
-                  containerText: 'text-on-umber-container',
-                  id: 'PRG-SIM-004',
-                  name: 'Western Ghats Reforestation',
-                  org: 'Sahyadri Rural Trust · Pune',
-                  amount: '₹2,65,000',
-                },
-              ].map((program, i) => (
-                <article key={i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-3 h-full">
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`px-2 py-0.5 rounded ${program.container} ${program.containerText} font-mono text-mono-sm`}>{program.label}</span>
-                      <span className="font-mono text-mono-sm text-outline">{program.id}</span>
-                    </div>
-                    <h3 className="font-title text-title-md text-umber">{program.name}</h3>
-                    <p className="font-body text-body-sm text-on-surface-variant">{program.org}</p>
-                  </div>
-                  <div className="pt-2 border-t border-outline-variant flex items-center justify-between text-body-sm">
-                    <span className="font-mono text-mono-sm text-umber tabular-nums">{program.amount}</span>
-                    <Link to={routes.public.traceability} className="font-label text-label-sm text-primary hover:underline">Trace →</Link>
-                  </div>
-                </article>
-              ))}
-            </div>
+            {programmeCount === 0 || programmes.length === 0 ? (
+              <EmptyBlock minHeight="min-h-[320px]" />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+                {programmes.map((program, i) => {
+                  const budget = formatMoney(program.budget);
+                  return (
+                    <article key={program.id || i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-3 h-full">
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-mono-sm text-outline">{program.id}</span>
+                        </div>
+                        <h3 className="font-title text-title-md text-umber">{program.name}</h3>
+                        <p className="font-body text-body-sm text-on-surface-variant">{program.organisation?.displayName || program.organisation?.legalName || '—'}</p>
+                      </div>
+                      <div className="pt-2 border-t border-outline-variant flex items-center justify-between text-body-sm">
+                        <span className="font-mono text-mono-sm text-umber tabular-nums">{budget}</span>
+                        <Link to={routes.public.traceability} className="font-label text-label-sm text-primary hover:underline">Trace →</Link>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Recent Verified Public Ledger Entries */}
@@ -396,7 +379,7 @@ export function PublicDashboardPage() {
             <div className="p-gutter-md md:px-gutter-lg border-b border-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
               <div>
                 <h2 className="font-title text-title-lg text-umber">Recent Public Ledger Entries</h2>
-                <p className="font-body text-body-sm text-on-surface-variant">Filter verified contributions, programme disbursements, and audited activities (SIMULATED).</p>
+                <p className="font-body text-body-sm text-on-surface-variant">Filter verified contributions, programme disbursements, and audited activities.</p>
               </div>
               <div className="flex flex-wrap items-center gap-gutter-sm">
                 <div className="relative">
@@ -404,84 +387,90 @@ export function PublicDashboardPage() {
                   <input
                     id="pub-search"
                     type="search"
-                    placeholder="Search event ID or pool..."
+                    placeholder="Search event ID or partner..."
                     aria-label="Search public ledger entries"
                     className="pl-8 pr-3 py-1.5 rounded border border-outline-variant bg-surface text-body-sm text-umber focus:border-primary focus:ring-1 focus:ring-primary"
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
-                <select
-                  id="pub-pool-filter"
-                  aria-label="Filter by purpose pool"
-                  className="rounded border border-outline-variant bg-surface px-2.5 py-1.5 text-body-sm text-umber focus:border-primary focus:ring-1 focus:ring-primary"
-                  value={poolFilter}
-                  onChange={(e) => setPoolFilter(e.target.value)}
-                >
-                  <option value="ALL">All Purpose Pools</option>
-                  <option value="EDUCATION">EDUCATION</option>
-                  <option value="FOOD">FOOD</option>
-                  <option value="HEALTHCARE">HEALTHCARE</option>
-                  <option value="BIO_DIVERSITY">BIO_DIVERSITY</option>
-                  <option value="OPERATIONS">OPERATIONS</option>
-                </select>
               </div>
             </div>
 
             {/* Desktop Table */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-surface-container-low border-b border-outline-variant">
-                  <tr>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Event ID</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Record Type</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Purpose Pool</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Programme / Partner</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Amount / Metric</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Date</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Verification</th>
-                    <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Receipt</th>
-                  </tr>
-                </thead>
-                <tbody id="pub-tbody" className="divide-y divide-outline-variant">
-                  {filtered.map((e) => (
-                    <tr key={e.id} className="hover:bg-surface-container-low/60 transition-colors">
-                      <td className="px-3 py-3 font-mono text-mono-sm text-umber whitespace-nowrap">{e.id}</td>
-                      <td className="px-3 py-3 font-mono text-mono-sm text-on-surface-variant whitespace-nowrap">{e.type}</td>
-                      <td className="px-3 py-3"><span className="px-2 py-0.5 rounded bg-primary-container font-mono text-mono-sm text-on-primary-container">{e.pool}</span></td>
-                      <td className="px-3 py-3 font-body text-body-sm text-umber">{e.org}</td>
-                      <td className="px-3 py-3 font-mono text-mono-sm text-umber tabular-nums text-right whitespace-nowrap">{e.metric}</td>
-                      <td className="px-3 py-3 font-body text-body-sm text-on-surface-variant whitespace-nowrap">{e.date}</td>
-                      <td className="px-3 py-3">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full ${e.status === 'VERIFIED' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'} font-label text-label-sm`}>{e.status}</span>
-                      </td>
-                      <td className="px-3 py-3 text-right whitespace-nowrap">
-                        <Link to={routes.public.ledger} className="font-label text-label-md text-primary hover:underline">View Receipt</Link>
-                      </td>
+              {activityCount === 0 || activities.length === 0 ? (
+                <EmptyBlock minHeight="min-h-[320px]" />
+              ) : (
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-surface-container-low border-b border-outline-variant">
+                    <tr>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Event ID</th>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Record Type</th>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Partner / Programme</th>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Amount / Metric</th>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Date</th>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Verification</th>
+                      <th scope="col" className="px-3 py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Receipt</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {filteredActivities.map((e) => {
+                      const metric = e.quantity != null ? `${Number(e.quantity)}${e.quantityUnit ? ' ' + e.quantityUnit : ''}` : '—';
+                      const statusUpper = (e.impactState || '').toUpperCase();
+                      return (
+                        <tr key={e.id} className="hover:bg-surface-container-low/60 transition-colors">
+                          <td className="px-3 py-3 font-mono text-mono-sm text-umber whitespace-nowrap">{e.jobCode}</td>
+                          <td className="px-3 py-3 font-mono text-mono-sm text-on-surface-variant whitespace-nowrap">{e.activityKind}</td>
+                          <td className="px-3 py-3 font-body text-body-sm text-umber">{e.organisation?.legalName || e.organisation?.displayName || e.programme?.name || '—'}</td>
+                          <td className="px-3 py-3 font-mono text-mono-sm text-umber tabular-nums text-right whitespace-nowrap">{metric}</td>
+                          <td className="px-3 py-3 font-body text-body-sm text-on-surface-variant whitespace-nowrap">{formatDate(e.occurredAt)}</td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full ${statusUpper === 'COMPLETED' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'} font-label text-label-sm`}
+                            >
+                              {statusUpper || '—'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right whitespace-nowrap">
+                            <Link to={routes.public.ledger} className="font-label text-label-md text-primary hover:underline">View Receipt</Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
 
             {/* Mobile Stacked Cards */}
             <div id="pub-mobile-cards" className="md:hidden divide-y divide-outline-variant">
-              {filtered.map((e) => (
-                <article key={e.id} className="p-gutter-md flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-mono-sm text-umber">{e.id}</span>
-                    <span className={`px-2.5 py-0.5 rounded-full ${e.status === 'VERIFIED' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'} font-label text-label-sm`}>{e.status}</span>
-                  </div>
-                  <p className="font-title text-title-md text-umber text-balance">{e.org}</p>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded bg-primary-container font-mono text-mono-sm text-on-primary-container">{e.pool}</span>
-                    <span className="font-mono text-title-md text-umber tabular-nums">{e.metric}</span>
-                  </div>
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="font-body text-body-sm text-on-surface-variant">{e.type} · {e.date}</span>
-                    <Link to={routes.public.ledger} className="font-label text-label-md text-primary">Receipt →</Link>
-                  </div>
-                </article>
-              ))}
+              {activityCount === 0 || activities.length === 0 ? (
+                <EmptyBlock minHeight="auto" />
+              ) : filteredActivities.map((e) => {
+                const metric = e.quantity != null ? `${Number(e.quantity)}${e.quantityUnit ? ' ' + e.quantityUnit : ''}` : '—';
+                const statusUpper = (e.impactState || '').toUpperCase();
+                return (
+                  <article key={e.id} className="p-gutter-md flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-mono-sm text-umber">{e.jobCode}</span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full ${statusUpper === 'COMPLETED' ? 'bg-success-container text-on-success-container' : 'bg-warning-container text-on-warning-container'} font-label text-label-sm`}
+                      >
+                        {statusUpper || '—'}
+                      </span>
+                    </div>
+                    <p className="font-title text-title-md text-umber text-balance">{e.organisation?.legalName || e.organisation?.displayName || e.programme?.name || '—'}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded bg-primary-container font-mono text-mono-sm text-on-primary-container">{e.activityKind}</span>
+                      <span className="font-mono text-title-md text-umber tabular-nums">{metric}</span>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-body text-body-sm text-on-surface-variant">{e.activityKind} · {formatDate(e.occurredAt)}</span>
+                      <Link to={routes.public.ledger} className="font-label text-label-md text-primary">Receipt →</Link>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </section>
         </main>
@@ -490,8 +479,7 @@ export function PublicDashboardPage() {
         <footer className="bg-surface-container-low border-t border-outline-variant py-gutter-lg px-gutter-md md:px-gutter-lg mt-auto">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-sm">
             <p className="font-body text-body-sm text-on-surface-variant">
-              LoveAll Transparency Ledger · ASIP / Atria Foundation. All displayed records and financial figures are{' '}
-              <span className="font-mono text-mono-sm text-umber">SIMULATED</span>.
+              LoveAll Transparency Ledger · ASIP / Atria Foundation. Public figures loaded from the backend ledger.
             </p>
             <div className="flex items-center gap-gutter-md">
               <Link to={routes.public.ledger} className="font-label text-label-sm text-umber hover:text-primary underline">Public Ledger</Link>

@@ -195,7 +195,7 @@ export function PublicLedgerPage() {
 
         {/* 4-Column Summary KPI Strip */}
         <section aria-label="Public ledger summary metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
-          <StaggeredList stagger={70}>
+       
             {kpis.map((kpi, i) => (
               <article key={i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm h-full">
                 <div className="flex items-center justify-between gap-gutter-sm">
@@ -206,7 +206,7 @@ export function PublicLedgerPage() {
                 <p className="font-body text-body-sm text-on-surface-variant">{kpi.detail}</p>
               </article>
             ))}
-          </StaggeredList>
+     
         </section>
 
         {/* Funding Category Pool Breakdown */}
