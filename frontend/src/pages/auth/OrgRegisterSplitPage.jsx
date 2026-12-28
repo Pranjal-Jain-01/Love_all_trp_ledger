@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 // Organisation Registration - Split Editorial Layout
 // Public onboarding flow with left editorial panel and right form
@@ -20,6 +21,7 @@ export function OrgRegisterSplitPage() {
   };
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="min-h-[1024px] grid grid-cols-1 lg:grid-cols-12 bg-surface text-on-surface font-body antialiased">
       {/* Left Editorial Deep Umber Panel */}
       <aside className="lg:col-span-5 bg-umber text-on-umber p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg min-h-[1024px]">
@@ -96,6 +98,7 @@ export function OrgRegisterSplitPage() {
             </p>
           </div>
 
+          <ScaleIn duration={400} delay={50}>
           <form id="org-register-form" className="flex flex-col gap-gutter-lg" noValidate onSubmit={handleSubmit}>
             {/* Section 1 */}
             <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
@@ -226,9 +229,11 @@ export function OrgRegisterSplitPage() {
               </button>
             </div>
           </form>
+          </ScaleIn>
         </div>
       </main>
     </div>
+    </SlideUp>
   );
 }
 

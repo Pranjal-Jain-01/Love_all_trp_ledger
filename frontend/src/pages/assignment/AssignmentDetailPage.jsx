@@ -8,6 +8,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function AssignmentDetailPage() {
   const { id } = useParams();
@@ -57,7 +58,8 @@ export function AssignmentDetailPage() {
   };
 
   return (
-    <div className="page assignment-detail-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page assignment-detail-page">
       <div className="page-header">
         <Link to={routes.assignment.list} className="back-link">← Back</Link>
         <div>
@@ -87,7 +89,7 @@ export function AssignmentDetailPage() {
 
       <div className="tab-content">
         {activeTab === 'overview' && (
-          <div className="grid grid-2">
+          <StaggeredList stagger={70} className="grid grid-2">
             <div className="card">
               <div className="card-header">
                 <h3>Details</h3>
@@ -119,7 +121,7 @@ export function AssignmentDetailPage() {
                 <p>{assign.description || 'No description provided'}</p>
               </div>
             </div>
-          </div>
+          </StaggeredList>
         )}
 
         {activeTab === 'submissions' && (
@@ -139,8 +141,8 @@ export function AssignmentDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {submissions.map(sub => (
-                    <tr key={sub.id}>
+                  {submissions.map((sub, index) => (
+                    <tr key={sub.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td>{sub.submittedByName}</td>
                       <td>{formatDate(sub.submittedAt)}</td>
                       <td><span className="badge badge-info">{sub.status}</span></td>
@@ -181,6 +183,7 @@ export function AssignmentDetailPage() {
         )}
       </div>
     </div>
+    </SlideUp>
   );
 }
 

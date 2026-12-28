@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList } from '../../components/animations';
 import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
 import DataError from '../../components/common/DataError';
@@ -196,12 +197,12 @@ export function VerifierDashboardPage() {
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StaggeredList stagger={70} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard label="Pending Review" value={pendingCount} icon="⏳" color="bg-yellow-100 text-yellow-600" trend={12} />
             <StatCard label="Under Review" value={underReviewCount} icon="🔍" color="bg-blue-100 text-blue-600" trend={-5} />
             <StatCard label="High Risk Items" value={overdueCount} icon="🚨" color="bg-red-100 text-red-600" trend={8} />
             <StatCard label="Compliance Score" value={`${complianceScore}%`} icon="📊" color="bg-green-100 text-green-600" trend={3} />
-          </div>
+          </StaggeredList>
 
           <div className="border-b border-border">
             <nav className="flex gap-6" aria-label="Verifier dashboard tabs">
@@ -274,8 +275,8 @@ export function VerifierDashboardPage() {
                         <td colSpan={9} className="py-12 text-center text-on-surface-variant">No attestations found</td>
                       </tr>
                     ) : (
-                      filteredAttestations.map((att) => (
-                        <tr key={att.id} className="border-b border-border/50 hover:bg-surface-hover transition-colors">
+                      filteredAttestations.map((att, index) => (
+                        <tr key={att.id} className="animate-slide-up border-b border-border/50 hover:bg-surface-hover transition-colors" style={{ animationDelay: `${index * 50}ms` }}>
                           <td className="p-3">
                             <p className="font-medium text-umber">{att.activity}</p>
                             <p className="text-xs text-on-surface-variant line-clamp-1">{att.description}</p>
@@ -331,8 +332,8 @@ export function VerifierDashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {complianceIssues.map((issue) => (
-                      <tr key={issue.id} className="border-b border-border/50 hover:bg-surface-hover">
+                    {complianceIssues.map((issue, index) => (
+                      <tr key={issue.id} className="animate-slide-up border-b border-border/50 hover:bg-surface-hover" style={{ animationDelay: `${index * 50}ms` }}>
                         <td className="p-3 font-medium text-umber">{issue.type}</td>
                         <td className="p-3 text-on-surface-variant">{issue.entity}</td>
                         <td className="p-3">{getSeverityBadge(issue.severity)}</td>
@@ -385,7 +386,7 @@ export function VerifierDashboardPage() {
           )}
 
           {activeTab === 'reports' && (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <StaggeredList stagger={70} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 { title: 'Monthly Verification Report', desc: 'Summary of all attestations verified this month', icon: '📊', action: 'Generate' },
                 { title: 'Compliance Status Report', desc: 'Current compliance issues across all programmes', icon: '📋', action: 'Generate' },
@@ -405,7 +406,7 @@ export function VerifierDashboardPage() {
                   <button className="btn btn-primary mt-4 w-full">{report.action}</button>
                 </div>
               ))}
-            </div>
+            </StaggeredList>
           )}
 
           {selectedAttestation && (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function FinanceTransfersPage() {
   const navigate = useNavigate();
@@ -60,7 +61,8 @@ export function FinanceTransfersPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
+    <SlideUp duration={500} delay={60}>
+      <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       {/* Persistent Sidebar */}
       <aside className="hidden lg:flex lg:w-[260px] shrink-0 bg-umber text-on-umber flex-col justify-between min-h-screen border-r border-umber-hover">
         <div className="flex flex-col">
@@ -161,7 +163,8 @@ export function FinanceTransfersPage() {
             {/* Left Form: Record Outgoing Transfer */}
             <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
               <h2 className="font-title text-title-md text-umber border-b border-outline-variant pb-gutter-xs">Record Outgoing Transfer</h2>
-              <form id="transfer-form" className="flex flex-col gap-gutter-sm" onSubmit={handleSubmit}>
+              <ScaleIn duration={400} delay={50}>
+                <form id="transfer-form" className="flex flex-col gap-gutter-sm" onSubmit={handleSubmit}>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-md text-on-surface">Target Programme</span>
                   <select className="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
@@ -199,8 +202,11 @@ export function FinanceTransfersPage() {
                 <button type="submit" className="mt-gutter-xs w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer">
                   Record Transfer Entry
                 </button>
-                <p id="transfer-saved" role="status" hidden={!showSaved} className="font-body text-body-sm text-success">Transfer TRF-2026-418 logged to ledger (SIMULATED).</p>
-              </form>
+                <ScaleIn duration={400} delay={50}>
+                  <p id="transfer-saved" role="status" hidden={!showSaved} className="font-body text-body-sm text-success">Transfer TRF-2026-418 logged to ledger (SIMULATED).</p>
+                </ScaleIn>
+                </form>
+              </ScaleIn>
             </section>
 
             {/* Right Table: Outgoing Financial Transfers */}
@@ -217,7 +223,7 @@ export function FinanceTransfersPage() {
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
                   {transfers.map((t, i) => (
-                    <tr key={i}>
+                    <tr key={i} className="animate-slide-up hover:bg-surface-container-low/50 whitespace-nowrap" style={{ animationDelay: `${i * 50}ms` }}>
                       <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber">{t.id}</td>
                       <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-on-surface-variant">{t.programme}</td>
                       <td className="px-gutter-md py-3.5 font-body text-body-md text-umber font-medium">{t.payee}</td>
@@ -232,6 +238,7 @@ export function FinanceTransfersPage() {
         </main>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

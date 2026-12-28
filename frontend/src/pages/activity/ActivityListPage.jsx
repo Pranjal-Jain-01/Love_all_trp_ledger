@@ -1,41 +1,39 @@
 // Activity List Page
 // Mirrors backend activity list route
+// Loads activities from the backend (GET /api/activities) via the activity service.
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { useApi } from '../../hooks/useApi';
+import { activityService } from '../../services/activity/activity.service';
+import DataError from '../../components/common/DataError';
+import { SlideUp, Skeleton, StaggeredList } from '../../components/animations';
 
 export function ActivityListPage() {
   const { currentOrganisation } = useOrganisationContext();
   const { hasPermission } = useRole();
-  const [activities, setActivities] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
   const canCreate = hasPermission('activity:create');
 
-  useEffect(() => {
-    loadActivities();
-  }, [currentOrganisation?.id]);
+  // Fetch activities from the backend, scoped to the signed-in user's organisation.
+  const {
+    data: activitiesResponse,
+    loading,
+    error,
+    refetch,
+  } = useApi(
+    () => activityService.list(),
+    [currentOrganisation?.id],
+    { immediate: !!currentOrganisation?.id }
+  );
 
-  const loadActivities = async () => {
-    if (!currentOrganisation?.id) return;
-    setLoading(true);
-    try {
-      // const { activityService } = await import('../../services/activity/activity.service');
-      // const response = await activityService.list({ orgId: currentOrganisation.id });
-      // setActivities(response.data || response);
-      setActivities([]); // Placeholder
-    } catch (err) {
-      console.error('Failed to load activities:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const activities = activitiesResponse?.data ?? [];
 
   const filtered = activities.filter(a =>
     a.description?.toLowerCase().includes(search.toLowerCase()) &&
@@ -65,7 +63,8 @@ export function ActivityListPage() {
 
   return (
     <div className="page activity-list-page">
-      <div className="page-header">
+      <SlideUp duration={500} delay={60}>
+        <div className="page-header">
         <div>
           <h1>Activity Log</h1>
           <p>View system activity</p>
@@ -97,8 +96,10 @@ export function ActivityListPage() {
         </div>
 
         <div className="card-body">
-          {loading ? (
-            <div className="loading">Loading activities...</div>
+          {error ? (
+            <DataError onRetry={refetch} />
+          ) : loading ? (
+            <div className="loading"><Skeleton width="220px" height="16px" /></div>
           ) : filtered.length === 0 ? (
             <div className="empty-state">
               <p>No activities found</p>
@@ -117,8 +118,12 @@ export function ActivityListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(activity => (
-                    <tr key={activity.id}>
+                  {filtered.map((activity, i) => (
+                    <tr
+                      key={activity.id}
+                      className="animate-slide-up"
+                      style={{ animationDelay: `${i * 60}ms` }}
+                    >
                       <td>
                         <span className="badge badge-info">{typeLabels[activity.type] || activity.type}</span>
                       </td>
@@ -135,6 +140,7 @@ export function ActivityListPage() {
           )}
         </div>
       </div>
+      </SlideUp>
     </div>
   );
 }

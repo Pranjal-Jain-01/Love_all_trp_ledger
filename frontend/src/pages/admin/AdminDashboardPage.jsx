@@ -1,4 +1,5 @@
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList } from '../../components/animations';
 import { useNavigate } from 'react-router-dom';
 import { routes } from '../../routes';
 
@@ -144,7 +145,7 @@ export function AdminDashboardPage() {
       </div>
 
       {/* 4 Summary KPI Cards */}
-      <section aria-label="Organisation metrics" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
+      <StaggeredList className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md" stagger={70}>
         {kpiCards.map((card, i) => (
           <article key={i} className={`bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-xs hover:border-primary/40 transition-colors ${i === 0 ? 'pt-0.5' : ''}`}>
             <div className={`w-full h-0.5 rounded-t-md ${card.accent}`} />
@@ -165,7 +166,7 @@ export function AdminDashboardPage() {
             </div>
           </article>
         ))}
-      </section>
+      </StaggeredList>
 
       {/* Programme Activity Overview + Recent Organisation Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg">
@@ -196,7 +197,7 @@ export function AdminDashboardPage() {
               </thead>
               <tbody className="divide-y divide-outline-variant">
                 {programmes.map((prog, i) => (
-                  <tr key={i} className="hover:bg-surface-container transition-colors">
+                  <tr key={i} className="hover:bg-surface-container transition-colors animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                     <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">{prog.name}</td>
                     <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">{prog.category}</td>
                     <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">{prog.budget}</td>
@@ -218,7 +219,7 @@ export function AdminDashboardPage() {
             </h2>
             <ul className="flex flex-col gap-gutter-md divide-y divide-outline-variant py-gutter-xs">
               {recentActivity.map((activity, i) => (
-                <li key={i} className="flex items-start gap-gutter-sm py-gutter-xs">
+                <li key={i} className="flex items-start gap-gutter-sm py-gutter-xs animate-slide-up" style={{ animationDelay: `${i * 60}ms` }}>
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${activity.type} ${onTypeColor(activity.type)} font-label text-label-md`}
                     aria-hidden="true"

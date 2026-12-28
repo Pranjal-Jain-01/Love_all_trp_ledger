@@ -1,33 +1,5 @@
 const documentService = require("../services/document.service");
-const path = require("path");
-const crypto = require("crypto");
-
-// ImageKit upload helper
-async function uploadToImageKit(file, entityType, entityId) {
-  const { default: ImageKit, toFile } = await import("@imagekit/nodejs");
-
-  if (!process.env.IMAGEKIT_PRIVATE_KEY) {
-    throw new Error("ImageKit private key is missing");
-  }
-
-  const imagekit = new ImageKit({
-    privateKey: process.env.IMAGEKIT_PRIVATE_KEY
-  });
-
-  const extension = path.extname(file.originalname).toLowerCase();
-  const fileName = `${entityType}-${crypto.randomUUID()}${extension}`;
-  const folder = `/loveall/${entityType}s/${entityId}/documents`;
-
-  const uploadedFile = await imagekit.files.upload({
-    file: await toFile(file.buffer, fileName),
-    fileName,
-    folder,
-    isPrivateFile: true,
-    useUniqueFileName: true
-  });
-
-  return uploadedFile;
-}
+const { uploadToImageKit } = require("../storage/storage.service");
 
 async function listDocuments(req, res) {
   try {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SlideUp, StaggeredList, ScaleIn, Skeleton } from '../../components/animations';
 
 export function FinanceContributionsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -237,7 +238,8 @@ export function FinanceContributionsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
+    <SlideUp duration={500} delay={60}>
+      <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       {/* Persistent Sidebar */}
       <aside className="hidden lg:flex lg:w-[260px] shrink-0 bg-umber text-on-umber flex-col justify-between min-h-screen border-r border-umber-hover">
         <div className="flex flex-col">
@@ -433,8 +435,9 @@ export function FinanceContributionsPage() {
 
           {/* Status / Feedback Banner */}
           {statusBannerOpen && (
-            <div
-              id="status-banner"
+            <ScaleIn duration={400} delay={50}>
+              <div
+                id="status-banner"
               className={`bg-${statusBannerVariant}-container border border-${statusBannerVariant}/30 text-on-${statusBannerVariant}-container rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm`}
             >
               <div className="flex items-center gap-gutter-sm">
@@ -457,10 +460,11 @@ export function FinanceContributionsPage() {
                 Dismiss
               </button>
             </div>
+            </ScaleIn>
           )}
 
           {/* 4 Financial Overview Cards */}
-          <section aria-label="Financial Overview" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          <StaggeredList stagger={70} aria-label="Financial Overview" className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
             <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-label text-label-md text-on-surface-variant">Total Contributions Received</span>
@@ -517,7 +521,7 @@ export function FinanceContributionsPage() {
                 </p>
               </div>
             </article>
-          </section>
+          </StaggeredList>
 
           {/* Filter & Search Section */}
           <section aria-label="Filter contributions" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col gap-gutter-md">
@@ -696,9 +700,7 @@ export function FinanceContributionsPage() {
 
             {currentViewState === 'loading' && (
               <div id="loading-state" className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
-                <span className="material-symbols-outlined text-[28px] text-primary animate-spin" aria-hidden="true">
-                  progress_activity
-                </span>
+                <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
                 <p className="font-title text-title-md text-umber">Loading contribution records...</p>
                 <p className="font-body text-body-sm text-on-surface-variant">
                   Fetching classified incoming receipts and purpose pool balances.
@@ -707,7 +709,8 @@ export function FinanceContributionsPage() {
             )}
 
             {currentViewState === 'error' && (
-              <div id="error-state" className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
+              <ScaleIn duration={400} delay={50}>
+                <div id="error-state" className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
                 <div className="w-12 h-12 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
                   <span className="material-symbols-outlined text-[24px]" aria-hidden="true">error</span>
                 </div>
@@ -725,12 +728,14 @@ export function FinanceContributionsPage() {
                   <span>Retry Loading</span>
                 </button>
               </div>
+              </ScaleIn>
             )}
 
             {(currentViewState === 'data' || currentViewState === 'empty') && (
               <>
                 {(currentViewState === 'empty' || filtered.length === 0) && (
-                  <div id="empty-state" className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
+                  <ScaleIn duration={400} delay={50}>
+                    <div id="empty-state" className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
                     <div className="w-12 h-12 rounded-full bg-surface-container-low text-on-surface-variant flex items-center justify-center">
                       <span className="material-symbols-outlined text-[24px]" aria-hidden="true">savings</span>
                     </div>
@@ -748,6 +753,7 @@ export function FinanceContributionsPage() {
                       <span>Record Contribution</span>
                     </button>
                   </div>
+                  </ScaleIn>
                 )}
 
                 {currentViewState === 'data' && filtered.length > 0 && (
@@ -790,11 +796,12 @@ export function FinanceContributionsPage() {
                           </tr>
                         </thead>
                         <tbody id="contributions-tbody" className="divide-y divide-outline-variant">
-                          {filtered.map((r) => (
+                          {filtered.map((r, i) => (
                             <tr
                               key={r.id}
                               data-record-id={r.id}
-                              className="hover:bg-surface-container-low/60 transition-colors cursor-pointer text-right"
+                              className="animate-slide-up hover:bg-surface-container-low/60 transition-colors cursor-pointer text-right"
+                              style={{ animationDelay: `${i * 50}ms` }}
                               onClick={() => setActiveRecord(r)}
                             >
                               <td className="px-2.5 py-3 font-mono text-mono-sm text-umber whitespace-nowrap">{r.id}</td>
@@ -979,14 +986,15 @@ export function FinanceContributionsPage() {
       </div>
 
     {/* Record New Contribution Modal */}
-    <div
-      id="record-modal"
-      hidden={!recordModalOpen}
-      className="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
-      aria-modal="true"
-      role="dialog"
-      aria-labelledby="record-modal-title"
-    >
+    <ScaleIn duration={400} delay={50}>
+      <div
+        id="record-modal"
+        hidden={!recordModalOpen}
+        className="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+        aria-modal="true"
+        role="dialog"
+        aria-labelledby="record-modal-title"
+      >
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-sm"
         onClick={() => setRecordModalOpen(false)}
@@ -1167,17 +1175,19 @@ export function FinanceContributionsPage() {
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </ScaleIn>
 
     {/* Contribution Details Drawer */}
-    <div
-      id="details-drawer"
-      hidden={!detailsDrawerOpen}
-      className="fixed inset-0 z-50 flex items-center justify-end p-gutter-md"
-      aria-modal="true"
-      role="dialog"
-      aria-labelledby="drawer-title"
-    >
+    <ScaleIn duration={400} delay={50}>
+      <div
+        id="details-drawer"
+        hidden={!detailsDrawerOpen}
+        className="fixed inset-0 z-50 flex items-center justify-end p-gutter-md"
+        aria-modal="true"
+        role="dialog"
+        aria-labelledby="drawer-title"
+      >
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-sm"
         onClick={() => setDetailsDrawerOpen(false)}
@@ -1314,10 +1324,12 @@ export function FinanceContributionsPage() {
           </button>
         </div>
       </aside>
-    </div>
+      </div>
+    </ScaleIn>
 
-  </div>
-);
+      </div>
+    </SlideUp>
+  );
 
 }
 

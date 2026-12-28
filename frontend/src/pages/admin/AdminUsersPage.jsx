@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, Skeleton } from '../../components/animations';
 
 // Admin User Management Page
 // NGO Administrator - Table view for managing users across the organisation
@@ -239,7 +240,7 @@ export function AdminUsersPage() {
             </div>
           </div>
           <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
-            <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary/20 border-t-primary mx-auto mb-4"></div>
+            <Skeleton width="40px" height="40px" radius="full" className="mx-auto mb-4" />
             <p className="font-body text-body-md text-on-surface-variant">Loading users...</p>
           </div>
         </div>
@@ -258,7 +259,7 @@ export function AdminUsersPage() {
     >
       <div className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
         {/* Stats Summary */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
+        <StaggeredList stagger={70} className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
           <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
             <p className="font-label text-label-sm text-on-surface-variant">Total Users</p>
             <p className="font-headline text-headline-md text-umber mt-1">{users.length}</p>
@@ -281,7 +282,7 @@ export function AdminUsersPage() {
               {users.filter(u => u.status === 'inactive').length}
             </p>
           </article>
-        </div>
+        </StaggeredList>
 
         {/* Filters & Search */}
         <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
@@ -390,12 +391,12 @@ export function AdminUsersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
-                  {filteredUsers.map((user) => {
+                  {filteredUsers.map((user, i) => {
                     const roleConfig = getRoleConfig(user.role);
                     const statusConfig = getStatusConfig(user.status);
 
                     return (
-                      <tr key={user.id} className="hover:bg-surface-container/50 transition-colors">
+                      <tr key={user.id} className="hover:bg-surface-container/50 transition-colors animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                         <td className="px-gutter-md py-4">
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-full bg-umber/10 flex items-center justify-center shrink-0 font-label text-label-md text-umber">

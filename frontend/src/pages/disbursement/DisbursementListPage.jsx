@@ -1,57 +1,35 @@
 // Disbursement List Page
-// Mirrors backend disbursement list route
+// Mirrors backend disbursement list route (GET /api/disbursements)
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { useRole } from '../../hooks/useRole';
+import { useApi } from '../../hooks/useApi';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import DataError from '../../components/common/DataError';
+import { disbursementService } from '../../services/disbursement/disbursement.service';
+import { SlideUp, Skeleton, StaggeredList } from '../../components/animations';
 
 export function DisbursementListPage() {
   const { currentOrganisation } = useOrganisationContext();
   const { hasPermission } = useRole();
-  const [disbursements, setDisbursements] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   const canCreate = hasPermission('disb:create');
   const canViewSchedule = hasPermission('disb:schedule');
 
-  useEffect(() => {
-    loadDisbursements();
-  }, [currentOrganisation?.id]);
+  const { data, loading, error, refetch } = useApi(
+    () => {
+      if (!currentOrganisation?.id) return Promise.resolve({ data: [] });
+      return disbursementService.list({ orgId: currentOrganisation.id });
+    },
+    [currentOrganisation?.id]
+  );
 
-  const loadDisbursements = async () => {
-    if (!currentOrganisation?.id) return;
-    setLoading(true);
-    try {
-      // const { disbursementService } = await import('../../services/disbursement/disbursement.service');
-      // const response = await disbursementService.list({ orgId: currentOrganisation.id });
-      // setDisbursements(response.data || response);
-      setDisbursements([]); // Placeholder
-    } catch (err) {
-      console.error('Failed to load disbursements:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadSchedule = async () => {
-    if (!currentOrganisation?.id) return;
-    setLoading(true);
-    try {
-      // const { disbursementService } = await import('../../services/disbursement/disbursement.service');
-      // const response = await disbursementService.getSchedule({ orgId: currentOrganisation.id });
-      // setDisbursements(response.data || response);
-      setDisbursements([]); // Placeholder
-    } catch (err) {
-      console.error('Failed to load schedule:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const disbursements = data?.data || [];
 
   const filtered = disbursements.filter(d =>
     d.reference?.toLowerCase().includes(search.toLowerCase()) &&
@@ -69,7 +47,8 @@ export function DisbursementListPage() {
 
   return (
     <div className="page disbursement-list-page">
-      <div className="page-header">
+      <SlideUp duration={500} delay={60}>
+        <div className="page-header">
         <div>
           <h1>Disbursements</h1>
           <p>Manage fund disbursements</p>
@@ -111,8 +90,10 @@ export function DisbursementListPage() {
         </div>
 
         <div className="card-body">
-          {loading ? (
-            <div className="loading">Loading disbursements...</div>
+          {error ? (
+            <DataError onRetry={refetch} />
+          ) : loading ? (
+            <div className="loading"><Skeleton width="220px" height="16px" /></div>
           ) : filtered.length === 0 ? (
             <div className="empty-state">
               <p>No disbursements found</p>
@@ -138,8 +119,12 @@ export function DisbursementListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(disb => (
-                    <tr key={disb.id}>
+                  {filtered.map((disb, i) => (
+                    <tr
+                      key={disb.id}
+                      className="animate-slide-up"
+                      style={{ animationDelay: `${i * 50}ms` }}
+                    >
                       <td>{disb.reference}</td>
                       <td>{disb.contributionTitle || 'N/A'}</td>
                       <td>{disb.recipientName}</td>
@@ -162,6 +147,7 @@ export function DisbursementListPage() {
           )}
         </div>
       </div>
+      </SlideUp>
     </div>
   );
 }

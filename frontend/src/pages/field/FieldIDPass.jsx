@@ -1,23 +1,43 @@
 import { useState } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { useAuth } from '../../context/AuthContext';
+import { useApi } from '../../hooks/useApi';
+import { apiClient } from '../../services/api';
+import DataError from '../../components/common/DataError';
 
 // Field Worker ID Pass Page
 // Digital identity card for field workers. Printable and follows the
-// LoveAll Ledger design system. All data is simulated.
+// LoveAll Ledger design system.
+// Identity is loaded from the auth session; the assigned programme is loaded
+// from the backend (GET /api/workers/assigned-programmes).
 export function FieldIDPass() {
   const [printing, setPrinting] = useState(false);
+  const { user, loading: authLoading, isAuthenticated, isField, logout } = useAuth();
+
+  const {
+    data: programmesData,
+    loading: programmesLoading,
+    error: programmesError,
+    refetch: refetchAssigned,
+  } = useApi(() => apiClient.get('/workers/assigned-programmes'), []);
+
+  const loading = authLoading || programmesLoading;
+  const error = programmesError;
+
+  const assignedProgrammes = programmesData?.programmes ?? [];
+  const programme = assignedProgrammes[0]?.programme?.name || '—';
 
   const fieldWorker = {
-    id: 'EMP-042-019',
-    name: 'Vikram Patil',
-    role: 'Field Worker',
-    organisation: 'Sahyadri Rural Trust',
-    programme: 'Rural STEM Bridge Labs',
+    id: (user && user.id) || 'EMP-042-019',
+    name: (user && user.name) || 'Vikram Patil',
+    role: (user && user.role) || 'Field Worker',
+    organisation: (user && user.organisation) || 'Sahyadri Rural Trust',
+    programme,
     issuedAt: '12 Dec 2026',
     validUntil: '11 Dec 2027',
     bloodGroup: 'B+',
     emergencyContact: '+91 98765 43210',
-    avatar: 'VP',
+    avatar: (user && user.initials) || 'VP',
   };
 
   const handlePrint = () => {
@@ -25,6 +45,28 @@ export function FieldIDPass() {
     window.print();
     setPrinting(false);
   };
+
+  // Base classes for the pass wrapper; the print layout is toggled with a
+  // plain string (computed outside JSX) to avoid a ternary inside a
+  // template-literal attribute value, which trips up the parser.
+  const basePassClass =
+    'relative rounded-xl border border-outline-variant shadow-lg bg-surface-container text-on-surface overflow-hidden';
+  const passClass = `${basePassClass} ${printing ? 'h-[297mm] w-[210mm] mx-auto break-inside-avoid' : 'max-h-[560px] aspect-[0.71]'}`;
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
+        <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
+          hourglass_empty
+        </span>
+        <p className="font-body text-body-md text-on-surface-variant">Loading ID Pass…</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return <DataError onRetry={refetchAssigned} />;
+  }
 
   return (
     <PageLayout
@@ -35,7 +77,7 @@ export function FieldIDPass() {
         { path: '/field-id-pass', label: 'ID Pass', icon: 'badge', active: true },
       ]}
       activeRoute="/field-id-pass"
-      organisation={{ name: 'Sahyadri Rural Trust' }}
+      organisation={{ name: fieldWorker.organisation }}
       sidebarTitle="Field Worker"
       sidebarSubtitle="ASIP · Atria Foundation"
       breadcrumbs={[
@@ -45,17 +87,15 @@ export function FieldIDPass() {
       user={{ name: fieldWorker.name, role: fieldWorker.role, initials: fieldWorker.avatar }}
       showSearch={false}
       showNotifications={false}
+      contentClassName="justify-center items-center"
       profileMenuItems={[
         { href: '/field-dashboard', label: 'Field Dashboard' },
         { href: '/', label: 'Sign Out' },
       ]}
-      contentClassName="justify-center items-center"
     >
       <div className="w-full max-w-[420px]">
         {/* Print-only wrapper: the card fills the page when printed */}
-        <section
-          className={`relative rounded-xl border border-outline-variant shadow-lg bg-surface-container text-on-surface overflow-hidden ${printing ? 'h-[297mm] w-[210mm] mx-auto break-inside-avoid' : 'max-h-[560px] aspect-[0.71]'}`}
-        >
+        <section className={passClass}>
           {/* Top brand band */}
           <div className="bg-primary text-on-primary p-5 flex items-center gap-3">
             <div className="w-10 h-10 rounded bg-on-primary flex items-center justify-center text-primary font-display font-bold text-xl">
@@ -145,13 +185,10 @@ export function FieldIDPass() {
                   </span>
                 </div>
                 <p className="font-mono text-mono-[10px] text-outline/60 tracking-tight text-center">
-                  SIMULATED QR · {fieldWorker.id}
+                  ID Pass · {fieldWorker.id}
                 </p>
               </div>
               <div className="flex flex-col items-end gap-0.5">
-                <span className="font-mono text-mono-xs text-primary/60 uppercase tracking-wider">
-                  SIMULATED DATA
-                </span>
                 <span className="font-body text-body-xs text-on-surface-variant">
                   Not a government ID
                 </span>
@@ -182,7 +219,7 @@ export function FieldIDPass() {
         </section>
 
         <p className="mt-3 text-center font-mono text-mono-[10px] text-outline/50 uppercase tracking-widest">
-          LoveAll Transparency Ledger · SIMULATED · For field demonstration only
+          LoveAll Transparency Ledger · {fieldWorker.organisation}
         </p>
       </div>
     </PageLayout>

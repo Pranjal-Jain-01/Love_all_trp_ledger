@@ -7,6 +7,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, Skeleton } from '../../components/animations';
 
 export function LedgerEntriesPage() {
   const { currentOrganisation } = useOrganisationContext();
@@ -36,7 +37,8 @@ export function LedgerEntriesPage() {
   };
 
   return (
-    <div className="page ledger-entries-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page ledger-entries-page">
       <div className="page-header">
         <Link to={routes.ledger.list} className="back-link">← Back</Link>
         <div>
@@ -55,13 +57,16 @@ export function LedgerEntriesPage() {
       <div className="card">
         <div className="card-body">
           {loading ? (
-            <div className="loading">Loading accounts...</div>
+            <div className="flex flex-col items-center gap-gutter-sm py-12">
+              <Skeleton width="48px" height="48px" radius="full" className="mx-auto" />
+              <p className="font-body text-body-sm text-on-surface-variant">Loading accounts...</p>
+            </div>
           ) : accounts.length === 0 ? (
             <div className="empty-state">
               <p>No accounts found</p>
             </div>
           ) : (
-            <div className="grid grid-cards">
+            <StaggeredList stagger={70} className="grid grid-cards">
               {accounts.map(account => (
                 <Link key={account.id} to={routes.ledger.detail(account.id)} className="account-card">
                   <div className="account-card-header">
@@ -77,11 +82,12 @@ export function LedgerEntriesPage() {
                   </div>
                 </Link>
               ))}
-            </div>
+            </StaggeredList>
           )}
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

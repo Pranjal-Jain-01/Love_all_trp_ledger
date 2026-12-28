@@ -8,6 +8,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function ProgrammeDetailPage() {
   const { id } = useParams();
@@ -64,7 +65,8 @@ export function ProgrammeDetailPage() {
   };
 
   return (
-    <div className="page programme-detail-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page programme-detail-page">
       <div className="page-header">
         <Link to={routes.programme.list} className="back-link">← Back</Link>
         <div>
@@ -100,7 +102,7 @@ export function ProgrammeDetailPage() {
 
       <div className="tab-content">
         {activeTab === 'overview' && (
-          <div className="grid grid-2">
+          <StaggeredList stagger={70} className="grid grid-2">
             <div className="card">
               <div className="card-header">
                 <h3>Details</h3>
@@ -151,7 +153,7 @@ export function ProgrammeDetailPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </StaggeredList>
         )}
 
         {activeTab === 'applications' && (
@@ -172,8 +174,8 @@ export function ProgrammeDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {applications.map(app => (
-                    <tr key={app.id}>
+                  {applications.map((app, index) => (
+                    <tr key={app.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td>{app.applicantName}</td>
                       <td>{app.title}</td>
                       <td>{formatCurrency(app.amount, app.currency)}</td>
@@ -211,6 +213,7 @@ export function ProgrammeDetailPage() {
         )}
       </div>
     </div>
+    </SlideUp>
   );
 }
 

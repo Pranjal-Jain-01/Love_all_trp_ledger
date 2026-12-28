@@ -3,48 +3,52 @@
 
 import { Link } from 'react-router-dom';
 import { routes } from '../../routes';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function AboutPage() {
   return (
     <div className="public-page about-page">
-      <header className="page-header">
-        <div className="container">
-          <h1>About Us</h1>
-          <p>Learn more about Love All TRP Ledger</p>
-        </div>
-      </header>
-
-      <main className="container">
-        <section className="about-section">
-          <h2>Our Mission</h2>
-          <p>
-            Love All TRP Ledger was built to bring transparency, accountability, and efficiency
-            to grant management. We believe that every organisation deserves powerful tools to
-            manage their funding programmes effectively.
-          </p>
-        </section>
-
-        <section className="about-section">
-          <h2>Our Values</h2>
-          <div className="values-grid">
-            <div className="value-card">
-              <h3>Transparency</h3>
-              <p>Open and clear processes that build trust between funders and recipients.</p>
-            </div>
-            <div className="value-card">
-              <h3>Accountability</h3>
-              <p>Full audit trails and compliance tracking for every transaction.</p>
-            </div>
-            <div className="value-card">
-              <h3>Efficiency</h3>
-              <p>Streamlined workflows that reduce administrative burden.</p>
-            </div>
-            <div className="value-card">
-              <h3>Security</h3>
-              <p>Enterprise-grade security to protect sensitive financial data.</p>
-            </div>
+      <SlideUp duration={600} delay={100}>
+        <header className="page-header">
+          <div className="container">
+            <h1>About Us</h1>
+            <p>Learn more about Love All TRP Ledger</p>
           </div>
-        </section>
+        </header>
+
+        <main className="container">
+          <section className="about-section">
+            <h2>Our Mission</h2>
+            <p>
+              Love All TRP Ledger was built to bring transparency, accountability, and efficiency
+              to grant management. We believe that every organisation deserves powerful tools to
+              manage their funding programmes effectively.
+            </p>
+          </section>
+
+          <section className="about-section">
+            <h2>Our Values</h2>
+            <div className="values-grid">
+              <StaggeredList stagger={80}>
+                <div className="value-card">
+                  <h3>Transparency</h3>
+                  <p>Open and clear processes that build trust between funders and recipients.</p>
+                </div>
+                <div className="value-card">
+                  <h3>Accountability</h3>
+                  <p>Full audit trails and compliance tracking for every transaction.</p>
+                </div>
+                <div className="value-card">
+                  <h3>Efficiency</h3>
+                  <p>Streamlined workflows that reduce administrative burden.</p>
+                </div>
+                <div className="value-card">
+                  <h3>Security</h3>
+                  <p>Enterprise-grade security to protect sensitive financial data.</p>
+                </div>
+              </StaggeredList>
+            </div>
+          </section>
 
         <section className="about-section">
           <h2>Our Story</h2>
@@ -63,26 +67,28 @@ export function AboutPage() {
         <section className="about-section">
           <h2>Our Team</h2>
           <div className="team-grid">
-            <div className="team-member">
-              <div className="member-avatar">PJ</div>
-              <h4>Pranjal Jain</h4>
-              <p>Founder & CEO</p>
-            </div>
-            <div className="team-member">
-              <div className="member-avatar">AG</div>
-              <h4>Anushka Gupta</h4>
-              <p>Co-Founder & CTO</p>
-            </div>
-            <div className="team-member">
-              <div className="member-avatar">SM</div>
-              <h4>Sarah Mitchell</h4>
-              <p>Head of Compliance</p>
-            </div>
-            <div className="team-member">
-              <div className="member-avatar">DR</div>
-              <h4>David Rodriguez</h4>
-              <p>Head of Product</p>
-            </div>
+            <StaggeredList stagger={80}>
+              <div className="team-member">
+                <div className="member-avatar">PJ</div>
+                <h4>Pranjal Jain</h4>
+                <p>Founder & CEO</p>
+              </div>
+              <div className="team-member">
+                <div className="member-avatar">AG</div>
+                <h4>Anushka Gupta</h4>
+                <p>Co-Founder & CTO</p>
+              </div>
+              <div className="team-member">
+                <div className="member-avatar">SM</div>
+                <h4>Sarah Mitchell</h4>
+                <p>Head of Compliance</p>
+              </div>
+              <div className="team-member">
+                <div className="member-avatar">DR</div>
+                <h4>David Rodriguez</h4>
+                <p>Head of Product</p>
+              </div>
+            </StaggeredList>
           </div>
         </section>
 
@@ -92,6 +98,7 @@ export function AboutPage() {
           </Link>
         </div>
       </main>
+      </SlideUp>
     </div>
   );
 }

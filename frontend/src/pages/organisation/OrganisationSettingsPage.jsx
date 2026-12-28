@@ -6,6 +6,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { routes } from '../../routes';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
 
 export function OrganisationSettingsPage() {
   const { id } = useParams();
@@ -36,20 +37,25 @@ export function OrganisationSettingsPage() {
   };
 
   return (
-    <div className="page organisation-settings-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page organisation-settings-page">
       <div className="page-header">
         <Link to={routes.organisation.detail(id)} className="back-link">← Back</Link>
         <h1>Settings</h1>
         <p>Manage organisation configuration</p>
       </div>
 
-      {message && <div className="alert alert-info">{message}</div>}
+      {message && (
+        <ScaleIn duration={300} delay={50}>
+          <div className="alert alert-info">{message}</div>
+        </ScaleIn>
+      )}
 
       <div className="settings-layout">
         <nav className="settings-sidebar">
           <ul>
-            {tabs.map(tab => (
-              <li key={tab.id}>
+            {tabs.map((tab, i) => (
+              <li key={tab.id} className="animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                 <button
                   className={activeTab === tab.id ? 'active' : ''}
                   onClick={() => setActiveTab(tab.id)}
@@ -62,7 +68,8 @@ export function OrganisationSettingsPage() {
         </nav>
 
         <div className="settings-content">
-          {activeTab === 'general' && (
+          <ScaleIn duration={300} delay={50}>
+            {activeTab === 'general' && (
             <GeneralSettingsForm orgId={id} onSave={handleSave} loading={loading} />
           )}
           {activeTab === 'branding' && (
@@ -77,9 +84,11 @@ export function OrganisationSettingsPage() {
           {activeTab === 'danger' && (
             <DangerZone orgId={id} />
           )}
+          </ScaleIn>
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

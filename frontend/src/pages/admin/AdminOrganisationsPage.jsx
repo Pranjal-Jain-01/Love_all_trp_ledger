@@ -151,8 +151,8 @@ export function AdminOrganisationsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
-                  {filtered.map(org => (
-                    <tr key={org.id} className="hover:bg-surface-container/50 transition-colors">
+                  {filtered.map((org, i) => (
+                    <tr key={org.id} className="hover:bg-surface-container/50 transition-colors animate-slide-up" style={{ animationDelay: `${i * 60}ms` }}>
                       <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">
                         <Link to={`/admin/organisations/${org.id}`} className="text-primary hover:underline">
                           {org.name}

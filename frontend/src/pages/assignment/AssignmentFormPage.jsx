@@ -8,6 +8,7 @@ import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, minLength } from '../../utils/validation';
 import { Link } from 'react-router-dom';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function AssignmentFormPage() {
   const { id } = useParams();
@@ -118,13 +119,15 @@ export function AssignmentFormPage() {
   };
 
   return (
-    <div className="page assignment-form-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page assignment-form-page">
       <div className="page-header">
         <Link to={routes.assignment.list} className="back-link">← Back</Link>
         <h1>{isEdit ? 'Edit Assignment' : 'Create Assignment'}</h1>
       </div>
 
-      <div className="card">
+      <ScaleIn duration={400} delay={50}>
+        <div className="card">
         <div className="card-body">
           {error && <div className="alert alert-error">{error}</div>}
 
@@ -240,7 +243,9 @@ export function AssignmentFormPage() {
           </form>
         </div>
       </div>
+      </ScaleIn>
     </div>
+    </SlideUp>
   );
 }
 

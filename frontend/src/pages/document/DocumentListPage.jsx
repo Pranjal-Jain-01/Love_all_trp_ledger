@@ -1,40 +1,34 @@
 // Document List Page
 // Mirrors backend document list route
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import { useRole } from '../../hooks/useRole';
+import { useApi } from '../../hooks/useApi';
+import apiClient from '../../services/api';
 import { routes } from '../../routes';
 import { formatDate, formatFileSize } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import DataError from '../../components/common/DataError';
+import { SlideUp, Skeleton, StaggeredList } from '../../components/animations';
 
 export function DocumentListPage() {
   const { currentOrganisation } = useOrganisationContext();
   const { hasPermission } = useRole();
-  const [documents, setDocuments] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
 
   const canCreate = hasPermission('doc:create');
 
-  useEffect(() => {
-    loadDocuments();
-  }, [currentOrganisation?.id]);
+  const { data, loading, error, refetch } = useApi(
+    async () => {
+      if (!currentOrganisation?.id) return [];
+      const response = await apiClient.get('/documents');
+      return response.data || [];
+    },
+    [currentOrganisation?.id]
+  );
 
-  const loadDocuments = async () => {
-    if (!currentOrganisation?.id) return;
-    setLoading(true);
-    try {
-      // const { documentService } = await import('../../services/document/document.service');
-      // const response = await documentService.list({ orgId: currentOrganisation.id });
-      // setDocuments(response.data || response);
-      setDocuments([]); // Placeholder
-    } catch (err) {
-      console.error('Failed to load documents:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const documents = data || [];
 
   const filteredDocs = documents.filter(doc =>
     doc.name?.toLowerCase().includes(search.toLowerCase())
@@ -42,7 +36,8 @@ export function DocumentListPage() {
 
   return (
     <div className="page document-list-page">
-      <div className="page-header">
+      <SlideUp duration={500} delay={60}>
+        <div className="page-header">
         <div>
           <h1>Documents</h1>
           <p>Manage your documents</p>
@@ -71,7 +66,9 @@ export function DocumentListPage() {
 
         <div className="card-body">
           {loading ? (
-            <div className="loading">Loading documents...</div>
+            <div className="loading"><Skeleton width="220px" height="16px" /></div>
+          ) : error ? (
+            <DataError onRetry={refetch} />
           ) : filteredDocs.length === 0 ? (
             <div className="empty-state">
               <p>No documents found</p>
@@ -96,8 +93,12 @@ export function DocumentListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredDocs.map(doc => (
-                    <tr key={doc.id}>
+                  {filteredDocs.map((doc, i) => (
+                    <tr
+                      key={doc.id}
+                      className="animate-slide-up"
+                      style={{ animationDelay: `${i * 50}ms` }}
+                    >
                       <td>
                         <Link to={routes.document.detail(doc.id)}>
                           {doc.name}
@@ -122,6 +123,7 @@ export function DocumentListPage() {
           )}
         </div>
       </div>
+      </SlideUp>
     </div>
   );
 }

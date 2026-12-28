@@ -8,6 +8,7 @@ import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, maxLength, url } from '../../utils/validation';
 import { Link } from 'react-router-dom';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function OrganisationFormPage() {
   const { id } = useParams();
@@ -73,13 +74,15 @@ export function OrganisationFormPage() {
   };
 
   return (
-    <div className="page organisation-form-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page organisation-form-page">
       <div className="page-header">
         <Link to={routes.organisation.list} className="back-link">← Back</Link>
         <h1>{isEdit ? 'Edit Organisation' : 'Create Organisation'}</h1>
       </div>
 
-      <div className="card">
+      <ScaleIn duration={400} delay={50}>
+        <div className="card">
         <div className="card-body">
           {error && <div className="alert alert-error">{error}</div>}
 
@@ -187,7 +190,9 @@ export function OrganisationFormPage() {
           </form>
         </div>
       </div>
+      </ScaleIn>
     </div>
+    </SlideUp>
   );
 }
 

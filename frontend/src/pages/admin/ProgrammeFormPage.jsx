@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { programmeService } from '../../services/programme/programme.service';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { Skeleton, ScaleIn } from '../../components/animations';
 
 /**
  * AdminProgrammeFormPage - Create or Edit a Programme
@@ -160,7 +161,7 @@ export function AdminProgrammeFormPage() {
       >
         <main className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
           <div className="flex flex-col items-center justify-center min-h-[200px]">
-            <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary/20 border-t-primary mx-auto mb-4"></div>
+            <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
             <p className="font-body text-body-md text-on-surface-variant">Loading programme...</p>
           </div>
         </main>
@@ -204,7 +205,8 @@ export function AdminProgrammeFormPage() {
       )}
 
       {/* Programme Form */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <ScaleIn duration={400} delay={50}>
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
         <h2 className="font-title text-title-lg text-umber border-b border-outline-variant pb-gutter-xs">
           {modeLabel}
         </h2>
@@ -331,6 +333,7 @@ export function AdminProgrammeFormPage() {
           )}
         </form>
       </section>
+      </ScaleIn>
     </PageLayout>
   );
 }

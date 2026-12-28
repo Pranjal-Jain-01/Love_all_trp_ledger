@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { poolExpensePublicService } from "../../services/public/pool-expense.service.js";
+import DataError from "../../components/common/DataError";
+import { SlideUp, StaggeredList, Skeleton } from "../../components/animations";
 
 function formatAmount(value, currency) {
   try {
@@ -38,42 +40,44 @@ export function PublicTraceabilityDashboard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
+  const cancelledRef = useRef(false);
 
-    async function loadDashboard() {
-      setLoading(true);
-      setError("");
-      try {
-        const [expenseResponse, activityResponse] = await Promise.all([
-          poolExpensePublicService.getTraceability({ limit: 50 }),
-          poolExpensePublicService.getActivities({ limit: 6 }),
-        ]);
-        if (cancelled) return;
+  const loadDashboard = useCallback(async () => {
+    cancelledRef.current = false;
+    setLoading(true);
+    setError("");
+    try {
+      const [expenseResponse, activityResponse] = await Promise.all([
+        poolExpensePublicService.getTraceability({ limit: 50 }),
+        poolExpensePublicService.getActivities({ limit: 6 }),
+      ]);
+      if (cancelledRef.current) return;
 
-        setTraceability(expenseResponse);
-        setActivities(activityResponse.data || []);
-      } catch (requestError) {
-        if (!cancelled) {
-          setError(requestError.message || "Could not load the public traceability data.");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+      setTraceability(expenseResponse);
+      setActivities(activityResponse.data || []);
+    } catch (requestError) {
+      if (!cancelledRef.current) {
+        setError(requestError.message || "Could not load the public traceability data.");
       }
+    } finally {
+      if (!cancelledRef.current) setLoading(false);
     }
+  }, []);
 
+  useEffect(() => {
     loadDashboard();
     return () => {
-      cancelled = true;
+      cancelledRef.current = true;
     };
-  }, []);
+  }, [loadDashboard]);
 
   const currencies = traceability?.summary?.byCurrency || [];
   const categories = traceability?.summary?.byCategory || [];
   const expenses = traceability?.data || [];
 
   return (
-    <main className="min-h-screen bg-surface text-on-surface">
+    <SlideUp duration={600} delay={80}>
+      <main className="min-h-screen bg-surface text-on-surface">
       <header className="border-b border-outline-variant bg-umber text-on-umber">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 md:px-8">
           <a href="/public-ledger" className="font-title text-title-lg">LoveAll Ledger</a>
@@ -105,15 +109,13 @@ export function PublicTraceabilityDashboard() {
         </aside>
 
         {error && (
-          <div role="alert" className="rounded-md border border-error p-4 text-error">
-            {error}
-          </div>
+          <DataError message={error} onRetry={loadDashboard} />
         )}
 
         {loading ? (
-          <p role="status" className="py-10 text-center text-on-surface-variant">
-            Loading reported records…
-          </p>
+          <div className="py-10 text-center">
+            <Skeleton className="w-48 h-6 mx-auto" />
+          </div>
         ) : (
           <>
             <section aria-labelledby="summary-title" className="flex flex-col gap-4">
@@ -125,7 +127,7 @@ export function PublicTraceabilityDashboard() {
                   No non-simulated expense reports are publicly available yet.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <StaggeredList className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" stagger={70}>
                   {currencies.map((item) => (
                     <article key={item.currency} className="rounded-md border border-outline-variant bg-surface-container-lowest p-5">
                       <p className="font-label text-label-md text-on-surface-variant">
@@ -142,7 +144,7 @@ export function PublicTraceabilityDashboard() {
                       </p>
                     </article>
                   ))}
-                </div>
+                </StaggeredList>
               )}
             </section>
 
@@ -164,8 +166,8 @@ export function PublicTraceabilityDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant">
-                      {categories.map((item) => (
-                        <tr key={`${item.currency}-${item.category}`}>
+                      {categories.map((item, i) => (
+                        <tr key={`${item.currency}-${item.category}`} className="animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                           <td className="px-4 py-3">{item.category}</td>
                           <td className="px-4 py-3">{item.currency}</td>
                           <td className="px-4 py-3 text-right tabular-nums">
@@ -207,8 +209,8 @@ export function PublicTraceabilityDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant">
-                      {expenses.map((expense) => (
-                        <tr key={expense.id}>
+                      {expenses.map((expense, i) => (
+                        <tr key={expense.id} className="animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                           <td className="px-4 py-4">
                             <div>{formatDate(expense.spentAt)}</div>
                             <div className="text-body-sm text-on-surface-variant">{expense.fundPoolName}</div>
@@ -248,7 +250,7 @@ export function PublicTraceabilityDashboard() {
               {activities.length === 0 ? (
                 <p className="text-on-surface-variant">No public activities are available yet.</p>
               ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <StaggeredList className="grid grid-cols-1 gap-4 md:grid-cols-2" stagger={70}>
                   {activities.map((activity) => (
                     <article key={activity.id} className="rounded-md border border-outline-variant bg-surface-container-lowest p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -266,13 +268,14 @@ export function PublicTraceabilityDashboard() {
                       </p>
                     </article>
                   ))}
-                </div>
+                </StaggeredList>
               )}
             </section>
           </>
         )}
       </div>
     </main>
+    </SlideUp>
   );
 }
 

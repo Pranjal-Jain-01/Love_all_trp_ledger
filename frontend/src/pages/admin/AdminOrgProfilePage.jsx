@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, ScaleIn } from '../../components/animations';
 
 export function AdminOrgProfilePage() {
   const [showSaved, setShowSaved] = useState(false);
@@ -65,21 +66,28 @@ export function AdminOrgProfilePage() {
       breadcrumbs={breadcrumbs}
       user={{ name: 'Priya Nair', role: 'Platform Admin', initials: 'PN' }}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-        <div>
-          <h1 className="font-headline text-headline-lg text-umber">Organisation Profile</h1>
+      <StaggeredList stagger={90}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 className="font-headline text-headline-lg text-umber">Organisation Profile</h1>
           <p className="font-body text-body-md text-on-surface-variant">Manage authorised contact information and review locked legal registration details.</p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md self-start">Pending ASIP Verification</span>
       </div>
+      </StaggeredList>
 
-      <div id="profile-saved" role="status" hidden={!showSaved} className="flex items-center gap-gutter-sm p-gutter-md rounded-md bg-success-container border border-success/25 text-on-success-container">
-        <span className="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
-        <p className="font-body text-body-sm">Authorised contact details updated (SIMULATED). Legal registration fields require ASIP compliance review to modify.</p>
-      </div>
+      {showSaved && (
+        <ScaleIn duration={300} delay={50}>
+          <div id="profile-saved" role="status" hidden={!showSaved} className="flex items-center gap-gutter-sm p-gutter-md rounded-md bg-success-container border border-success/25 text-on-success-container">
+            <span className="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
+            <p className="font-body text-body-sm">Authorised contact details updated (SIMULATED). Legal registration fields require ASIP compliance review to modify.</p>
+        </div>
+        </ScaleIn>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start">
-        {/* Left Main Form (2 cols) */}
+        <StaggeredList stagger={90}>
+          {/* Left Main Form (2 cols) */}
         <form id="org-profile-form" onSubmit={handleSubmit} className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
           <section className="flex flex-col gap-gutter-md">
             <h2 className="font-title text-title-md text-umber border-b border-outline-variant pb-gutter-xs">Legal Registration (Locked After Submission)</h2>
@@ -197,7 +205,7 @@ export function AdminOrgProfilePage() {
             <p className="font-body text-body-sm text-on-surface-variant">2 Verified · 1 Pending · 1 Rejected · 1 Expired</p>
             <div className="grid grid-cols-2 gap-gutter-sm">
               {certificateStats.map((stat, i) => (
-                <div key={i} className={`p-gutter-sm rounded ${stat.className}`}>
+                <div key={i} className={`p-gutter-sm rounded animate-slide-up ${stat.className}`} style={{ animationDelay: `${i * 60}ms` }}>
                   <p className={`font-headline text-title-lg ${stat.countColor}`}>{stat.count}</p>
                   <p className={`font-label text-label-sm ${stat.labelColor}`}>{stat.label}</p>
                 </div>
@@ -209,6 +217,7 @@ export function AdminOrgProfilePage() {
             </a>
           </section>
         </aside>
+        </StaggeredList>
       </div>
     </PageLayout>
   );

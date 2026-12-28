@@ -8,6 +8,7 @@ import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, email } from '../../utils/validation';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
 
 export function OrganisationMembersPage() {
   const { id } = useParams();
@@ -51,7 +52,8 @@ export function OrganisationMembersPage() {
   };
 
   return (
-    <div className="page organisation-members-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page organisation-members-page">
       <div className="page-header">
         <Link to={routes.organisation.detail(id)} className="back-link">← Back</Link>
         <h1>Members</h1>
@@ -82,8 +84,8 @@ export function OrganisationMembersPage() {
               </tr>
             </thead>
             <tbody>
-              {org?.members?.map(member => (
-                <tr key={member.id}>
+              {org?.members?.map((member, i) => (
+                <tr key={member.id} className="animate-slide-up" style={{ animationDelay: `${i * 50}ms` }}>
                   <td>
                     <div className="member-cell">
                       <span className="avatar">{member.firstName?.charAt(0)}{member.lastName?.charAt(0)}</span>
@@ -119,7 +121,8 @@ export function OrganisationMembersPage() {
 
       {showInvite && (
         <div className="modal-overlay" onClick={() => setShowInvite(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <ScaleIn duration={300} delay={50}>
+            <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h3>Invite Member</h3>
               <button onClick={() => setShowInvite(false)} className="modal-close">×</button>
@@ -166,9 +169,11 @@ export function OrganisationMembersPage() {
               </div>
             </form>
           </div>
+          </ScaleIn>
         </div>
       )}
     </div>
+    </SlideUp>
   );
 }
 

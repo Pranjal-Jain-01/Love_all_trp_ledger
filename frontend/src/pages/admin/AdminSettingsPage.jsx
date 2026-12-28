@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
 
 // Admin Settings Page
 // NGO Administrator - Settings management for the organisation
@@ -121,16 +122,18 @@ export function AdminSettingsPage() {
         breadcrumbs={breadcrumbs}
       >
         <main className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-            <div>
-              <h1 className="font-headline text-headline-lg text-umber">Platform Settings</h1>
-              <p className="font-body text-body-md text-on-surface-variant">Configure organisation settings, notifications, security, and integrations.</p>
+          <ScaleIn duration={400} delay={50}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <div>
+                <h1 className="font-headline text-headline-lg text-umber">Platform Settings</h1>
+                <p className="font-body text-body-md text-on-surface-variant">Configure organisation settings, notifications, security, and integrations.</p>
+              </div>
             </div>
-          </div>
-          <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
-            <div className="animate-spin rounded-full h-10 w-10 border-3 border-primary/20 border-t-primary mx-auto mb-4"></div>
-            <p className="font-body text-body-md text-on-surface-variant">Loading settings...</p>
-          </div>
+            <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
+              <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
+              <p className="font-body text-body-md text-on-surface-variant">Loading settings...</p>
+            </div>
+          </ScaleIn>
         </main>
       </PageLayout>
     );
@@ -167,13 +170,14 @@ export function AdminSettingsPage() {
       <main className="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
         {/* Tab Navigation */}
         <nav className="bg-surface-container-lowest border border-outline-variant rounded-md p-1 shadow-sm flex gap-1" role="tablist" aria-label="Settings sections">
-          {tabs.map((tab) => (
+          {tabs.map((tab, index) => (
             <button
               key={tab.id}
               role="tab"
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-gutter-md py-2.5 rounded-md font-label text-label-md transition-colors ${
+              style={{ animationDelay: `${index * 60}ms` }}
+              className={`animate-slide-up flex items-center gap-2 px-gutter-md py-2.5 rounded-md font-label text-label-md transition-colors ${
                 activeTab === tab.id
                   ? 'bg-primary text-on-primary'
                   : 'text-umber-container/85 hover:bg-umber-hover hover:text-on-umber'
@@ -194,7 +198,8 @@ export function AdminSettingsPage() {
         )}
 
         {/* Tab Panels */}
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden" role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+        <StaggeredList stagger={70}>
+          <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden" role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
 
           {/* General Settings */}
           {activeTab === 'general' && (
@@ -403,8 +408,8 @@ export function AdminSettingsPage() {
                   { key: 'fundAlerts', label: 'Fund Alerts', description: 'Notifications for fund receipts and disbursements' },
                   { key: 'weeklyDigest', label: 'Weekly Digest', description: 'Weekly summary of activities and metrics' },
                   { key: 'monthlyReport', label: 'Monthly Report', description: 'Monthly detailed report via email' },
-                ].map((item) => (
-                  <div key={item.key} className="flex items-center justify-between p-4 bg-surface-container border border-outline-variant rounded-lg">
+                ].map((item, index) => (
+                  <div key={item.key} className="animate-slide-up flex items-center justify-between p-4 bg-surface-container border border-outline-variant rounded-lg" style={{ animationDelay: `${index * 50}ms` }}>
                     <div className="flex-1">
                       <p className="font-body text-body-md text-umber">{item.label}</p>
                       <p className="font-body text-body-sm text-on-surface-variant">{item.description}</p>
@@ -668,6 +673,7 @@ export function AdminSettingsPage() {
             </div>
           )}
         </div>
+        </StaggeredList>
       </main>
     </PageLayout>
   );
