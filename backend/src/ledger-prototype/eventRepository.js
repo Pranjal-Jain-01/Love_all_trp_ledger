@@ -6,6 +6,7 @@
  */
 
 const db = require('./database');
+const { assertSafeToResetDatabase } = require('./database');
 const { canonicalizeEvent } = require('./eventCanonicalizer');
 const { generateEventHash, saltToHex } = require('./eventHash.service');
 
@@ -123,6 +124,7 @@ function getEventCount() {
  * Deletes all events (for testing/reset purposes)
  */
 function clearAllEvents() {
+  assertSafeToResetDatabase();
   const stmt = db.getDatabase().prepare('DELETE FROM events');
   const result = stmt.run();
   return result.changes;

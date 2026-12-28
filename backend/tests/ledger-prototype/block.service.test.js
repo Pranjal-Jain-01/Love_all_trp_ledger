@@ -16,7 +16,9 @@
 
 const { initializeDatabase, closeDatabase } = require('../../src/ledger-prototype/database');
 const { insertEvent, getEventVerificationData, clearAllEvents } = require('../../src/ledger-prototype/eventRepository');
-const { initializePrivateLedger, buildBlocks, getBlock, getAllBlocks, getBlockEvents, verifyBlockChain, verifyBlockHash, clearAllBlocks, closePrivateLedger, computeBlockHash, GENESIS_PREVIOUS_HASH, privateLedgerPath } = require('../../src/ledger-prototype/block.service');
+const { initializePrivateLedger, buildBlocks, getBlock, getAllBlocks, getBlockEvents, verifyBlockChain, verifyBlockHash, clearAllBlocks, closePrivateLedger, computeBlockHash, GENESIS_PREVIOUS_HASH, getPrivateLedgerPath } = require('../../src/ledger-prototype/block.service');
+const { createIsolatedDatabases } = require('./isolatedDatabases');
+let isolatedDatabases;
 const { SIMULATED_EVENTS } = require('../../src/ledger-prototype/seedEvents');
 
 const crypto = require('crypto');
@@ -26,13 +28,13 @@ const path = require('path');
 describe('Block Service', () => {
 
   beforeAll(() => {
+    isolatedDatabases = createIsolatedDatabases();
     initializeDatabase();
     initializePrivateLedger();
   });
 
   afterAll(() => {
-    closeDatabase();
-    closePrivateLedger();
+  if (isolatedDatabases) isolatedDatabases.closeAndRemove();
   });
 
   beforeEach(() => {
@@ -352,7 +354,7 @@ describe('Block Service', () => {
 
       buildBlocks({ batchSize: 2 });
 
-      expect(fs.existsSync(privateLedgerPath)).toBe(true);
+      expect(fs.existsSync(getPrivateLedgerPath())).toBe(true);
     });
 
     test('event records and private salts are not copied into ledger database', () => {
@@ -387,7 +389,8 @@ describe('Block Service', () => {
     });
 
     test('event database and private ledger are separate files', () => {
-      const eventDbPath = path.join(__dirname, '..', '..', 'data', 'ledger-prototype.sqlite');
+      const eventDbPath = require('../../src/ledger-prototype/database').getDatabasePath();
+      const privateLedgerPath = getPrivateLedgerPath();
       expect(fs.existsSync(eventDbPath)).toBe(true);
       expect(fs.existsSync(privateLedgerPath)).toBe(true);
       expect(eventDbPath).not.toBe(privateLedgerPath);

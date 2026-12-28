@@ -14,14 +14,16 @@ const fs = require('fs');
 const path = require('path');
 const {
   initializePrivateLedger,
+  assertSafeToResetDatabase,
   getPrivateLedgerDb,
+  getInitializedPrivateLedgerDb,
   getBlock,
   computeBlockHash,
   GENESIS_PREVIOUS_HASH,
   BLOCK_VERSION,
   PAIRING_RULE
 } = require('./block.service');
-const { loadKeyPair, keysDir } = require('./generateKeys');
+const { loadKeyPair, loadPublicKeyReadOnly } = require('./generateKeys');
 
 // Signer roles
 const SIGNER_ROLES = {
@@ -306,6 +308,88 @@ function verifyFoundationSignature(blockNumber) {
  */
 function verifyWitnessSignature(blockNumber) {
   return verifySignature(blockNumber, SIGNER_ROLES.INDEPENDENT_WITNESS);
+}
+
+/**
+ * Verifies a stored signature without changing any persisted verification status.
+ * Intended for append-only lifecycle demonstrations and audit reads.
+ * @param {number} blockNumber
+ * @param {string} role
+ * @returns {Object} Verification result
+ */
+function verifySignatureReadOnly(blockNumber, role) {
+  if (!Object.values(SIGNER_ROLES).includes(role)) {
+    throw new Error(`Invalid signer role: ${role}`);
+  }
+
+  const ledgerDb = getInitializedPrivateLedgerDb();
+  const signatureRecord = ledgerDb.prepare(`
+    SELECT * FROM block_signatures WHERE block_number = ? AND signer_role = ?
+  `).get(blockNumber, role);
+  if (!signatureRecord) {
+    return {
+      valid: false,
+      role,
+      blockNumber,
+      reason: `No ${role} signature found for block ${blockNumber}`,
+      status: 'MISSING'
+    };
+  }
+
+  const block = ledgerDb.prepare(
+    'SELECT * FROM ledger_blocks WHERE block_number = ?'
+  ).get(blockNumber);
+  if (!block) {
+    return {
+      valid: false,
+      role,
+      blockNumber,
+      reason: `Block ${blockNumber} not found`,
+      status: 'ERROR'
+    };
+  }
+  const publicKey = loadPublicKeyReadOnly(role);
+  if (signatureRecord.signed_block_hash !== block.block_hash) {
+    return {
+      valid: false,
+      role,
+      blockNumber,
+      reason: 'Signed block hash does not match current block hash',
+      status: VERIFICATION_STATUS.INVALID,
+      signedHash: signatureRecord.signed_block_hash,
+      currentHash: block.block_hash
+    };
+  }
+
+  const blockHashBuffer = Buffer.from(block.block_hash, HASH_ENCODING);
+  const signatureBuffer = Buffer.from(signatureRecord.signature, HASH_ENCODING);
+  let valid = false;
+  try {
+    valid = crypto.verify(null, blockHashBuffer, publicKey, signatureBuffer);
+  } catch (error) {
+    valid = false;
+  }
+
+  return {
+    valid,
+    role,
+    blockNumber,
+    signerId: signatureRecord.signer_id,
+    fingerprint: signatureRecord.key_fingerprint,
+    algorithm: signatureRecord.algorithm,
+    signedBlockHash: signatureRecord.signed_block_hash,
+    signedAt: signatureRecord.signed_at,
+    status: valid ? VERIFICATION_STATUS.VERIFIED : VERIFICATION_STATUS.INVALID,
+    reason: valid ? 'Signature verified successfully' : 'Signature verification failed'
+  };
+}
+
+function verifyFoundationSignatureReadOnly(blockNumber) {
+  return verifySignatureReadOnly(blockNumber, SIGNER_ROLES.FOUNDATION);
+}
+
+function verifyWitnessSignatureReadOnly(blockNumber) {
+  return verifySignatureReadOnly(blockNumber, SIGNER_ROLES.INDEPENDENT_WITNESS);
 }
 
 /**
@@ -603,6 +687,7 @@ function getBlockStatus(blockNumber) {
  * @returns {Object} Reset result
  */
 function resetBlockSignatures(blockNumber) {
+  assertSafeToResetDatabase();
   const ledgerDb = getPrivateLedgerDb();
 
   const transaction = ledgerDb.transaction(() => {
@@ -642,6 +727,9 @@ module.exports = {
   // Verification
   verifyFoundationSignature,
   verifyWitnessSignature,
+  verifySignatureReadOnly,
+  verifyFoundationSignatureReadOnly,
+  verifyWitnessSignatureReadOnly,
   verifySignature,
   verifyBothSignatures,
 

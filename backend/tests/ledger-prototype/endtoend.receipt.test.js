@@ -17,9 +17,6 @@
  * Run with: npx jest --runInBand tests/ledger-prototype/endtoend.receipt.test.js
  */
 
-const fs = require('fs');
-const path = require('path');
-
 const {
   initializeDatabase,
   closeDatabase,
@@ -46,9 +43,8 @@ const { insertEvent, clearAllEvents } = require('../../src/ledger-prototype/even
 const { generateMerkleProof, verifyMerkleProofAgainstRoot } = require('../../src/ledger-prototype/merkleProof.service');
 const { verifyEventHash } = require('../../src/ledger-prototype/eventHash.service');
 const { generateKeyPair } = require('../../src/ledger-prototype/generateKeys');
-
-// Test data directory (shared sqlite files - gitignored)
-const testDataDir = path.join(__dirname, '..', '..', 'data');
+const { createIsolatedDatabases } = require('./isolatedDatabases');
+let isolatedDatabases;
 
 // A fresh simulated event not in the standard seed set
 const END2END_EVENT = {
@@ -230,13 +226,8 @@ function restoreBlockHash() {
 // ---------------------------------------------------------------------------
 
 beforeAll(() => {
-  // Ensure data dir exists (database.js also does this, but be explicit)
-  if (!fs.existsSync(testDataDir)) {
-    fs.mkdirSync(testDataDir, { recursive: true });
-  }
-
-  // Ensure Ed25519 signing keys exist for Foundation + Witness.
-  // generateKeyPair loads existing keys when present, so this is safe to rerun.
+  isolatedDatabases = createIsolatedDatabases();
+  // Generate test signing keys inside the isolated temp directory.
   generateKeyPair('FOUNDATION');
   generateKeyPair('INDEPENDENT_WITNESS');
 
@@ -303,15 +294,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  // Leave the shared SQLite files clean for other test files.
-  const ledgerDb = getPrivateLedgerDb();
-  ledgerDb.prepare('DELETE FROM block_signatures').run();
-  clearAllBlocks();
-  clearAllEvents();
-
-  closeDatabase();
-  closePrivateLedger();
-  // Note: signing-keys/ is left in place (it pre-existed and is shared).
+  if (isolatedDatabases) isolatedDatabases.closeAndRemove();
 });
 
 // ---------------------------------------------------------------------------
