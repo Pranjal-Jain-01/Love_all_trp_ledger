@@ -39,15 +39,14 @@ export const publicService = {
     return apiClient.get('/public/stats');
   },
 
-<<<<<<< HEAD
   // Get public activities (ledger entries)
   async getActivities(params = {}) {
     return apiClient.get('/public/activities', params);
-=======
+  },
+
   // Public aggregate of supervisor-approved, attributed meal records.
   async getVerifiedMealImpact() {
     return apiClient.get('/prototype-ledger/meal-records/verified-impact');
->>>>>>> 81f6e583d9f95ff94248be04e548fa32e72ce84d6d0ebca80f0264a884b11419
   },
 
   // Search public content
