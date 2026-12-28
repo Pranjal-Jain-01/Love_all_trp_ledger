@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { useAuth } from '../../context/AuthContext';
@@ -18,7 +18,7 @@ import { StaggeredList, ScaleIn } from '../../components/animations';
 // 5. Only 'approved' records count as verified impact
 //
 // Data is loaded from the backend:
-//   GET /api/prototype-ledger/meal-records          -> available job IDs / QR codes (entry view)
+//   GET /api/prototype-ledger/meal-jobs/lookup      -> authoritative simulated job lookup
 //   GET /api/prototype-ledger/meal-records?approvalState=pending  -> pending records (supervisor view)
 //   GET /api/prototype-ledger/meal-records/verified-impact        -> verified impact (supervisor view)
 //   POST /api/prototype-ledger/meal-records         -> submit a new record (always created as 'pending')
@@ -28,18 +28,6 @@ import { StaggeredList, ScaleIn } from '../../components/animations';
 // - POST /api/prototype-ledger/meal-records always creates records as 'pending'
 // - GET /api/prototype-ledger/meal-records/verified-impact returns only 'approved' records
 // - PATCH /approve and /reject require supervisor role
-
-const APPROVAL_STATE_LABELS = {
-  pending: 'Pending Review',
-  approved: 'Approved',
-  rejected: 'Rejected',
-};
-
-const APPROVAL_STATE_CLASSES = {
-  pending: 'bg-warning-container text-on-warning-container',
-  approved: 'bg-success-container text-on-success-container',
-  rejected: 'bg-error-container text-on-error-container',
-};
 
 export function FieldEntryPage() {
   const { user, loading: authLoading, isAuthenticated, selectedRole, setSelectedRole, USER_ROLES } = useAuth();
@@ -63,6 +51,12 @@ export function FieldEntryPage() {
   const [submitError, setSubmitError] = useState('');
   const [evidenceUploading, setEvidenceUploading] = useState(false);
   const [evidenceError, setEvidenceError] = useState('');
+  const [matchedJob, setMatchedJob] = useState(null);
+  const [jobLookupLoading, setJobLookupLoading] = useState(false);
+  const [pendingEvidenceRecord, setPendingEvidenceRecord] = useState(null);
+  const [decisionBusy, setDecisionBusy] = useState({});
+  const [decisionMessage, setDecisionMessage] = useState('');
+  const submissionLock = useRef(false);
   const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
 
   // Ensure authenticated
@@ -73,22 +67,6 @@ export function FieldEntryPage() {
     }
   }, [authLoading, isAuthenticated, navigate]);
 
-  // Backend data: available job IDs / QR codes from meal records (entry view).
-  const {
-    data: jobsData,
-    loading: jobsLoading,
-    error: jobsError,
-    refetch: refetchJobs,
-  } = useApi(() => apiClient.get('/prototype-ledger/meal-records'), []);
-
-  const availableJobs = (jobsData?.records ?? []).map((record) => ({
-    jobId: record.jobId,
-    qrCode: record.qrCode,
-    location: record.location,
-    mealCount: record.mealCount,
-    time: record.time,
-  }));
-
   // Supervisor view: pending records + verified impact from the backend.
   const {
     data: pendingData,
@@ -97,6 +75,15 @@ export function FieldEntryPage() {
     execute: executePending,
     refetch: refetchPending,
   } = useApi(() => apiClient.get('/prototype-ledger/meal-records?approvalState=pending'), [], {
+    immediate: view === 'supervisor',
+  });
+  const {
+    data: rejectedData,
+    loading: rejectedLoading,
+    error: rejectedError,
+    execute: executeRejected,
+    refetch: refetchRejected,
+  } = useApi(() => apiClient.get('/prototype-ledger/meal-records?approvalState=rejected'), [], {
     immediate: view === 'supervisor',
   });
   const {
@@ -112,21 +99,23 @@ export function FieldEntryPage() {
   useEffect(() => {
     if (view === 'supervisor') {
       executePending();
+      executeRejected();
       executeVerified();
     }
-  }, [view, executePending, executeVerified]);
+  }, [view, executePending, executeRejected, executeVerified]);
 
   const refetchSupervisor = useCallback(() => {
     refetchPending();
+    refetchRejected();
     refetchVerified();
-  }, [refetchPending, refetchVerified]);
+  }, [refetchPending, refetchRejected, refetchVerified]);
 
-  const supervisorLoading = pendingLoading || verifiedLoading;
-  const supervisorError = pendingError || verifiedError;
+  const supervisorLoading = pendingLoading || rejectedLoading || verifiedLoading;
+  const supervisorError = pendingError || rejectedError || verifiedError;
   const pendingRecords = pendingData?.records ?? [];
-  const verifiedRecords = verifiedData?.records ?? [];
-  const verifiedCount = verifiedData?.count ?? verifiedRecords.length;
-  const totalMealsVerified = verifiedData?.totalMealsVerified ?? 0;
+  const rejectedCount = Number.isFinite(rejectedData?.count) ? rejectedData.count : null;
+  const verifiedCount = Number.isFinite(verifiedData?.count) ? verifiedData.count : null;
+  const totalMealsVerified = Number.isFinite(verifiedData?.totalMealsVerified) ? verifiedData.totalMealsVerified : null;
 
   const worker = {
     name: (user && user.name) || 'Vikram Patil',
@@ -144,29 +133,52 @@ export function FieldEntryPage() {
     setScanInput(e.target.value);
   };
 
-  const handleScanLookup = () => {
-    const input = scanInput.trim().toUpperCase();
+  const handleScanLookup = async (identifier = scanInput) => {
+    const input = identifier.trim().toUpperCase();
     if (!input) {
       setScanResult({ error: 'Please enter a QR code or Job ID' });
       return;
     }
 
-    const match = availableJobs.find(
-      (j) => j.jobId?.toUpperCase() === input || j.qrCode?.toUpperCase() === input
-    );
-
-    if (match) {
+    setJobLookupLoading(true);
+    try {
+      const response = await apiClient.get('/prototype-ledger/meal-jobs/lookup', { identifier: input });
+      const match = response.job;
+      setMatchedJob(match);
       setScanResult({ match });
       setFormData(prev => ({
         ...prev,
         jobId: match.jobId,
         qrCode: match.qrCode,
-        location: match.location,
-        mealCount: match.mealCount,
-        time: match.time,
+        location: match.locationGuidance || '',
       }));
-    } else {
-      setScanResult({ error: `No record found for "${input}".` });
+    } catch (error) {
+      setMatchedJob(null);
+      setScanResult({ error: error.message || `No active job found for "${input}".` });
+    } finally {
+      setJobLookupLoading(false);
+    }
+  };
+
+  const handleQrImage = async (event) => {
+    const image = event.target.files?.[0];
+    if (!image) return;
+    if (typeof window.BarcodeDetector !== 'function' || typeof window.createImageBitmap !== 'function') {
+      setScanResult({ error: 'QR image scanning is not supported by this browser. Enter the job ID or QR value manually.' });
+      return;
+    }
+    try {
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const bitmap = await window.createImageBitmap(image);
+      const codes = await detector.detect(bitmap);
+      bitmap.close?.();
+      if (!codes.length || !codes[0].rawValue) throw new Error('No QR code was found in that image.');
+      setScanInput(codes[0].rawValue);
+      await handleScanLookup(codes[0].rawValue);
+    } catch (error) {
+      setScanResult({ error: error.message || 'Could not scan this QR image. Enter the job ID or QR value manually.' });
+    } finally {
+      event.target.value = '';
     }
   };
 
@@ -174,7 +186,7 @@ export function FieldEntryPage() {
     const { name, value, type } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'number' ? (value === '' ? '' : parseInt(value) || 0) : value,
+      [name]: value,
     }));
   };
 
@@ -183,11 +195,26 @@ export function FieldEntryPage() {
     if (file) {
       setFormData(prev => ({ ...prev, photoFile: file }));
       setPhotoPreview(URL.createObjectURL(file));
+      setPendingEvidenceRecord((pending) => pending ? { ...pending, photoFile: file } : pending);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submissionLock.current) return;
+    if (!matchedJob || matchedJob.jobId !== formData.jobId) {
+      setSubmitError('Look up an active registered job before submitting.');
+      return;
+    }
+    if (!formData.photoFile) {
+      setSubmitError('Select photo evidence before submitting. If upload fails, you can retry it for the same record.');
+      return;
+    }
+    if (!/^\d+$/.test(String(formData.mealCount)) || !Number.isSafeInteger(Number(formData.mealCount))) {
+      setSubmitError('Meal count must be a whole number of zero or more.');
+      return;
+    }
+    submissionLock.current = true;
     setSubmitting(true);
     setSubmitMessage('');
     setSubmitError('');
@@ -200,55 +227,76 @@ export function FieldEntryPage() {
         recordId,
         jobId: formData.jobId,
         qrCode: formData.qrCode,
-        time: formData.time,
+        time: new Date(formData.time).toISOString(),
         location: formData.location,
-        mealCount: formData.mealCount,
-        photoAsset: null,
+        mealCount: Number(formData.mealCount),
         notes: formData.notes || 'Recorded via field entry',
       });
 
       // Step 2: Upload photo evidence to ImageKit (non-fatal — record stays saved).
-      if (formData.photoFile) {
-        setEvidenceUploading(true);
-        try {
-          await apiClient.upload(
-            `/prototype-ledger/meal-records/${recordId}/evidence`,
-            formData.photoFile,
-            { recordId }
-          );
-          setSubmitMessage(response.message || 'Record submitted successfully.');
-        } catch (uploadErr) {
-          setEvidenceError(uploadErr.message || 'Photo evidence upload failed. Record saved without photo.');
-        } finally {
-          setEvidenceUploading(false);
-        }
-      } else {
-        setSubmitMessage(response.message || 'Record submitted successfully.');
-      }
-
+      setPendingEvidenceRecord({ recordId, photoFile: formData.photoFile });
       setView('success');
+      await uploadEvidence(recordId, formData.photoFile, response);
     } catch (err) {
       setSubmitError(err.message || 'Failed to submit meal record.');
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   };
 
+  const uploadEvidence = async (recordId, file, response) => {
+    setEvidenceUploading(true);
+    setEvidenceError('');
+    try {
+      const upload = await apiClient.upload(`/prototype-ledger/meal-records/${recordId}/evidence`, file, { recordId });
+      if (!upload?.success || !upload?.data?.photoAsset) throw new Error('Server did not confirm the evidence upload.');
+      setPendingEvidenceRecord(null);
+      setSubmitMessage(response?.message || `Record ${recordId} is complete and awaiting supervisor review.`);
+    } catch (uploadErr) {
+      setSubmitMessage('');
+      setEvidenceError(`Record ${recordId} was submitted and remains pending. Evidence is still required. ${uploadErr.message || 'Upload failed.'}`);
+      setPendingEvidenceRecord({ recordId, photoFile: file });
+    } finally {
+      setEvidenceUploading(false);
+    }
+  };
+
+  const handleRetryEvidence = () => {
+    if (!pendingEvidenceRecord?.photoFile) {
+      setEvidenceError('Choose a photo file before retrying the evidence upload.');
+      return;
+    }
+    uploadEvidence(pendingEvidenceRecord.recordId, pendingEvidenceRecord.photoFile);
+  };
+
   const handleApprove = async (recordId) => {
+    if (decisionBusy[recordId]) return;
+    setDecisionBusy((current) => ({ ...current, [recordId]: true }));
+    setDecisionMessage('');
     try {
       await apiClient.patch(`/prototype-ledger/meal-records/${recordId}/approve`);
+      setDecisionMessage(`Record ${recordId} approved and counted as verified impact.`);
       await refetchSupervisor();
     } catch (err) {
-      alert(`Failed to approve: ${err.message}`);
+      setDecisionMessage(`Approval failed for ${recordId}: ${err.message}`);
+    } finally {
+      setDecisionBusy((current) => ({ ...current, [recordId]: false }));
     }
   };
 
   const handleReject = async (recordId) => {
+    if (decisionBusy[recordId]) return;
+    setDecisionBusy((current) => ({ ...current, [recordId]: true }));
+    setDecisionMessage('');
     try {
       await apiClient.patch(`/prototype-ledger/meal-records/${recordId}/reject`);
+      setDecisionMessage(`Record ${recordId} rejected; it will not count as verified impact.`);
       await refetchSupervisor();
     } catch (err) {
-      alert(`Failed to reject: ${err.message}`);
+      setDecisionMessage(`Rejection failed for ${recordId}: ${err.message}`);
+    } finally {
+      setDecisionBusy((current) => ({ ...current, [recordId]: false }));
     }
   };
 
@@ -303,8 +351,9 @@ export function FieldEntryPage() {
         <span className="material-symbols-outlined text-[20px] text-warning" aria-hidden="true">science</span>
         <div>
           <span className="font-label text-label-md text-on-warning-container font-medium">Role Switch</span>
+          <p className="font-body text-body-sm text-on-warning-container font-medium">UI demonstration only: switching roles does not change the authenticated server identity or grant supervisor access.</p>
           <p className="font-body text-body-sm text-on-warning-container/80 leading-snug">
-            Switch between Field Worker and Supervisor to test the full entry → approval flow.
+            Role switching changes the display only; server requests require the authenticated account's actual role and active organisation membership.
           </p>
         </div>
       </div>
@@ -359,6 +408,7 @@ export function FieldEntryPage() {
         ) : (
           <>
             {roleSwitchBanner}
+            {decisionMessage && <p role="status" className="my-gutter-md rounded-md bg-primary-container/50 p-gutter-md font-body text-body-sm text-on-surface">{decisionMessage}</p>}
 
             {/* Supervisor View */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
@@ -387,13 +437,13 @@ export function FieldEntryPage() {
               </article>
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
                 <span className="font-label text-label-md text-on-surface-variant">Approved (Verified Impact)</span>
-                <p className={`font-headline text-headline-lg text-success tabular-nums mt-gutter-xs`}>{verifiedCount}</p>
-                <span className="font-body text-body-sm text-on-surface-variant">{totalMealsVerified} meals verified</span>
+                <p className={`font-headline text-headline-lg text-success tabular-nums mt-gutter-xs`}>{verifiedCount ?? '—'}</p>
+                <span className="font-body text-body-sm text-on-surface-variant">{totalMealsVerified ?? '—'} meals verified</span>
               </article>
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
                 <span className="font-label text-label-md text-on-surface-variant">Rejected</span>
                 <p className={`font-headline text-headline-lg text-error tabular-nums mt-gutter-xs`}>
-                  {pendingRecords.filter((r) => r.approvalState === 'rejected').length}
+                  {rejectedCount ?? '—'}
                 </p>
                 <span className="font-body text-body-sm text-on-surface-variant">Not counted as impact</span>
               </article>
@@ -422,6 +472,7 @@ export function FieldEntryPage() {
                         <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Location</th>
                         <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Meal Count</th>
                         <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Time</th>
+                        <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Photo Evidence</th>
                         <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider text-right">Action</th>
                       </tr>
                     </thead>
@@ -433,18 +484,23 @@ export function FieldEntryPage() {
                           <td className="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">{record.location}</td>
                           <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">{record.mealCount}</td>
                           <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-on-surface-variant tabular-nums whitespace-nowrap">{record.time}</td>
+                          <td className="px-gutter-md py-3.5">
+                            {record.photoAsset ? <a href={record.photoAsset} target="_blank" rel="noreferrer"><img src={record.photoAsset} alt={`Server uploaded evidence for ${record.recordId}`} className="h-16 w-16 rounded object-cover" /></a> : <span className="text-error font-label text-label-sm">Evidence required</span>}
+                          </td>
                           <td className="px-gutter-md py-3.5 text-right whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => handleApprove(record.recordId)}
-                              className="px-3 py-1.5 rounded-md bg-success text-on-success text-label-sm font-medium hover:bg-success-hover transition-colors"
+                              disabled={!record.photoAsset || !!decisionBusy[record.recordId]}
+                              className="px-3 py-1.5 rounded-md bg-success text-on-success text-label-sm font-medium hover:bg-success-hover transition-colors disabled:opacity-50"
                             >
-                              Approve
+                              {decisionBusy[record.recordId] ? 'Saving…' : 'Approve'}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleReject(record.recordId)}
-                              className="ml-2 px-3 py-1.5 rounded-md bg-error text-on-error text-label-sm font-medium hover:bg-error-hover transition-colors"
+                              disabled={!!decisionBusy[record.recordId]}
+                              className="ml-2 px-3 py-1.5 rounded-md bg-error text-on-error text-label-sm font-medium hover:bg-error-hover transition-colors disabled:opacity-50"
                             >
                               Reject
                             </button>
@@ -462,56 +518,32 @@ export function FieldEntryPage() {
               <div className="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
                 <h2 className="font-title text-title-lg text-umber">Verified Impact (Approved Only)</h2>
                 <span className="font-label text-label-sm text-on-surface-variant">
-                  {verifiedCount} record(s) · {totalMealsVerified} meals
+                  {verifiedCount ?? '—'} record(s) · {totalMealsVerified ?? '—'} meals
                 </span>
               </div>
 
-              {verifiedCount === 0 ? (
+              {verifiedCount === null ? (
+                <div className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
+                  <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">hourglass_empty</span>
+                  <p className="font-body text-body-md text-on-surface-variant">Verified impact totals are unavailable.</p>
+                </div>
+              ) : verifiedCount === 0 ? (
                 <div className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
                   <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">verified</span>
                   <p className="font-body text-body-md text-on-surface-variant">No approved records yet. Approve pending records to count them as verified impact.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-surface-container-low border-b border-outline-variant">
-                      <tr>
-                        <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Record ID</th>
-                        <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Job ID</th>
-                        <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Meal Count</th>
-                        <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Status</th>
-                        <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Verified Impact</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-outline-variant">
-                      {verifiedRecords.map((record, i) => (
-                        <tr key={i} className="animate-slide-up hover:bg-surface-container-low/50" style={{ animationDelay: `${i * 50}ms` }}>
-                          <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">{record.recordId}</td>
-                          <td className="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">{record.jobId}</td>
-                          <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">{record.mealCount}</td>
-                          <td className="px-gutter-md py-3.5">
-                            <span className={`px-2.5 py-0.5 rounded-full ${APPROVAL_STATE_CLASSES.approved} font-label text-label-sm`}>
-                              {APPROVAL_STATE_LABELS.approved}
-                            </span>
-                          </td>
-                          <td className="px-gutter-md py-3.5">
-                            <span className="font-label text-label-sm text-success">✓ Counted as verified impact</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
+                  <span className="material-symbols-outlined text-[40px] text-success" aria-hidden="true">verified</span>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    Aggregate only: {verifiedCount} approved records and {totalMealsVerified ?? '—'} verified meals. Individual records are not included in this summary.
+                  </p>
                 </div>
               )}
             </section>
           </>
         )
       ) : (
-        jobsLoading ? (
-          loader('Loading Job Records…')
-        ) : jobsError ? (
-          <DataError onRetry={refetchJobs} />
-        ) : (
           <>
             {roleSwitchBanner}
 
@@ -583,13 +615,18 @@ export function FieldEntryPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={handleScanLookup}
-                          disabled={submitting}
+                          onClick={() => handleScanLookup()}
+                          disabled={submitting || jobLookupLoading}
                           className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_scanner</span>
-                          <span>Scan</span>
+                          <span>{jobLookupLoading ? 'Looking up…' : 'Look up'}</span>
                         </button>
+                        <label className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md border border-outline-variant text-umber font-label text-label-md cursor-pointer">
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_scanner</span>
+                          <span>Scan QR image</span>
+                          <input type="file" accept="image/*" capture="environment" onChange={handleQrImage} className="sr-only" aria-label="Capture or choose a QR code image" />
+                        </label>
                       </div>
 
                       {scanResult && (
@@ -604,7 +641,7 @@ export function FieldEntryPage() {
                           >
                             {scanResult.error ? 'error' : 'check_circle'}
                           </span>
-                          <span className="font-body text-body-sm">{scanResult.error || `Recognised ${scanResult.match.jobId} — ${scanResult.location}`}</span>
+                          <span className="font-body text-body-sm">{scanResult.error || `Matched ${scanResult.match.jobId} - ${scanResult.match.description} (${scanResult.match.locationGuidance})`}</span>
                         </div>
                       )}
                     </section>
@@ -625,9 +662,15 @@ export function FieldEntryPage() {
                               name="jobId"
                               value={formData.jobId}
                               onChange={handleFormChange}
+                              readOnly
                               className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                             />
                           </label>
+                          {matchedJob && (
+                            <div className="md:col-span-2 rounded-md bg-primary-container/50 p-gutter-md font-body text-body-sm text-on-surface" role="status">
+                              Registered job: <strong>{matchedJob.jobId}</strong> · {matchedJob.description} · {matchedJob.locationGuidance}
+                            </div>
+                          )}
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-lg text-on-surface">Time</span>
                             <input
@@ -657,6 +700,8 @@ export function FieldEntryPage() {
                               value={formData.mealCount}
                               onChange={handleFormChange}
                               min="0"
+                              step="1"
+                              required
                               className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                             />
                           </label>
@@ -664,7 +709,8 @@ export function FieldEntryPage() {
                             <span className="font-label text-label-lg text-on-surface">Photo</span>
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/jpeg,image/png,image/gif"
+                              required
                               onChange={handlePhotoChange}
                               className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                             />
@@ -722,12 +768,22 @@ export function FieldEntryPage() {
                     <span className="material-symbols-outlined text-[40px] text-success" aria-hidden="true">check_circle</span>
                   </div>
                   <div>
-                    <h2 className="font-headline text-headline-lg text-umber">Record Submitted</h2>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      Your meal distribution record has been submitted as <strong className="text-warning">pending</strong>.
-                      It will count as verified impact only after a supervisor approves it.
+                    <h2 className="font-headline text-headline-lg text-umber">{evidenceUploading ? 'Uploading Photo Evidence' : pendingEvidenceRecord ? 'Record Submitted — Evidence Required' : 'Record Submitted'}</h2>
+                    <p className="font-body text-body-md text-on-surface-variant" role="status">
+                      {evidenceUploading ? `Record ${pendingEvidenceRecord?.recordId} is pending while the server processes its evidence.` : pendingEvidenceRecord ? `Record ${pendingEvidenceRecord.recordId} is pending. Evidence is not attached yet and approval is blocked until upload succeeds.` : 'Photo evidence was confirmed by the server. The record is pending supervisor review and counts as verified impact only after approval.'}
                     </p>
                   </div>
+                  {pendingEvidenceRecord && (
+                    <div className="flex flex-col items-center gap-gutter-sm" aria-label="Retry evidence upload">
+                      <label className="font-label text-label-sm text-on-surface">Choose another photo if needed
+                        <input type="file" accept="image/jpeg,image/png,image/gif" capture="environment" onChange={handlePhotoChange} className="block mt-2" />
+                      </label>
+                      <button type="button" disabled={evidenceUploading} onClick={handleRetryEvidence} className="px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label disabled:opacity-50">
+                        {evidenceUploading ? 'Uploading…' : 'Retry photo upload'}
+                      </button>
+                      {evidenceError && <p role="alert" className="text-error font-body text-body-sm">{evidenceError}</p>}
+                    </div>
+                  )}
                   <a
                     href="/field-dashboard"
                     className="inline-flex items-center gap-1.5 px-gutter-lg py-3 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors shadow-sm"
@@ -739,7 +795,7 @@ export function FieldEntryPage() {
               )}
             </>
           )
-        )}
+      }
     </PageLayout>
   );
 }
