@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { useAuth } from '../../context/AuthContext';
+import { ScaleIn } from '../../components/animations';
 
 // Finance navigation items
 const financeNavigationItems = [
@@ -154,16 +155,19 @@ export function FinanceExpenseNewPage() {
         </div>
 
         {/* Success Notification */}
-        <div id="expense-success" hidden={!showSuccess} className="bg-success-container border border-success/30 text-on-success-container rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+        <ScaleIn duration={400} delay={50}>
+          <div id="expense-success" hidden={!showSuccess} className="bg-success-container border border-success/30 text-on-success-container rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-sm">
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
             <span className="font-label text-label-md">Expense recorded and linked to supporting evidence. Returning to Expenses list...</span>
           </div>
           <a href="/finance-transfers" className="font-label text-label-md underline shrink-0">View Expenses List →</a>
         </div>
+        </ScaleIn>
 
         {/* Two-Column Desktop Form */}
-        <form id="expense-form" onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start" novalidate>
+        <ScaleIn duration={400} delay={50}>
+          <form id="expense-form" onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start" novalidate>
           {/* Section 1: Expense Details (7 cols) */}
           <section className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
             <div className="border-b border-outline-variant pb-gutter-sm">
@@ -274,7 +278,8 @@ export function FinanceExpenseNewPage() {
             </div>
 
             {/* Missing Evidence Warning (when removed & amount > 50k) */}
-            <div id="doc-missing-alert" hidden={!errors.document} className="bg-error-container border border-error/30 text-on-error-container rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+            <ScaleIn duration={400} delay={50}>
+              <div id="doc-missing-alert" hidden={!errors.document} className="bg-error-container border border-error/30 text-on-error-container rounded-md p-gutter-md flex flex-col gap-gutter-xs">
               <div className="flex items-center gap-1.5 font-label text-label-md">
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
                 <span>Supporting document required</span>
@@ -282,6 +287,7 @@ export function FinanceExpenseNewPage() {
               <p className="font-body text-body-sm">Expenses above ₹50,000 require a linked invoice or voucher before saving.</p>
               <button id="reopen-picker-btn" type="button" className="self-start mt-1 px-3 py-1.5 rounded bg-surface-container-lowest border border-outline-variant font-label text-label-sm text-umber cursor-pointer" onClick={() => setHasDoc(true)}>Select or Upload Document</button>
             </div>
+            </ScaleIn>
 
             {/* Inline Document Picker Preview */}
             <div className="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
@@ -322,6 +328,7 @@ export function FinanceExpenseNewPage() {
             </div>
           </div>
         </form>
+        </ScaleIn>
       </main>
     </PageLayout>
   );

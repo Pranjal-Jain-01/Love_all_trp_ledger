@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { StaggeredList, Skeleton, ScaleIn, SlideUp } from '../../components/animations';
 
 export function AdminEmployeesSplitPage() {
   const [activeTab, setActiveTab] = useState('roster');
@@ -231,11 +232,13 @@ export function AdminEmployeesSplitPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface">
+    <SlideUp duration={500} delay={60}>
+      <div className="min-h-screen bg-surface">
       {/* Header */}
       <header className="bg-white border-b border-sand-border sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+          <StaggeredList stagger={90}>
+            <div className="flex items-center gap-4">
             <a href="/admin-employees" className="flex items-center gap-3 p-2 rounded-lg hover:bg-surface-container-low transition-colors">
               <span className="material-symbols-outlined text-[24px] text-clay">arrow_back</span>
               <span className="font-body font-semibold text-umber">Back to Employees</span>
@@ -245,11 +248,13 @@ export function AdminEmployeesSplitPage() {
               <p className="font-body text-sm text-umber-muted">Split view: Roster & Invites</p>
             </div>
           </div>
+          </StaggeredList>
         </div>
 
         {/* Tab Navigation */}
-        <div className="border-t border-sand-border">
-          <nav className="max-w-7xl mx-auto px-6 flex" aria-label="Employee management tabs">
+        <StaggeredList stagger={90}>
+          <div className="border-t border-sand-border">
+            <nav className="max-w-7xl mx-auto px-6 flex" aria-label="Employee management tabs">
             <button
               onClick={() => setActiveTab('roster')}
               className={`flex items-center gap-2 px-6 py-4 border-b-2 font-body font-semibold text-sm transition-colors ${
@@ -279,7 +284,8 @@ export function AdminEmployeesSplitPage() {
               </span>
             </button>
           </nav>
-        </div>
+          </div>
+        </StaggeredList>
       </header>
 
       {/* Main Content */}
@@ -308,7 +314,7 @@ export function AdminEmployeesSplitPage() {
             <div className="bg-white rounded-2xl border border-sand-border overflow-hidden">
               {rosterLoading ? (
                 <div className="p-12 text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-3 border-clay/20 border-t-clay mx-auto mb-4"></div>
+                  <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
                   <p className="font-body text-umber-muted">Loading roster...</p>
                 </div>
               ) : rosterEmployees.length === 0 ? (
@@ -338,8 +344,8 @@ export function AdminEmployeesSplitPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-sand-border/50">
-                      {rosterEmployees.map(emp => (
-                        <tr key={emp.id} className="hover:bg-surface/50 transition-colors">
+                      {rosterEmployees.map((emp, index) => (
+                        <tr key={emp.id} className="animate-slide-up hover:bg-surface/50 transition-colors" style={{ animationDelay: `${index * 50}ms` }}>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-4">
                               <div className="w-10 h-10 rounded-full bg-clay/10 flex items-center justify-center">
@@ -443,7 +449,7 @@ export function AdminEmployeesSplitPage() {
             <div className="bg-white rounded-2xl border border-sand-border overflow-hidden">
               {inviteLoading ? (
                 <div className="p-12 text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-3 border-clay/20 border-t-clay mx-auto mb-4"></div>
+                  <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
                   <p className="font-body text-umber-muted">Loading invitations...</p>
                 </div>
               ) : invites.length === 0 ? (
@@ -473,8 +479,8 @@ export function AdminEmployeesSplitPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-sand-border/50">
-                      {invites.map(invite => (
-                        <tr key={invite.id} className="hover:bg-surface/50 transition-colors">
+                      {invites.map((invite, index) => (
+                        <tr key={invite.id} className="animate-slide-up hover:bg-surface/50 transition-colors" style={{ animationDelay: `${index * 50}ms` }}>
                           <td className="px-6 py-4">
                             <div>
                               <p className="font-body font-semibold text-sm text-umber">{invite.name}</p>
@@ -577,7 +583,8 @@ export function AdminEmployeesSplitPage() {
         {/* Invite Modal */}
         {showInviteModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setShowInviteModal(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <ScaleIn duration={300} delay={50}>
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
               <div className="p-6 border-b border-sand-border flex items-center justify-between">
                 <h3 className="font-display font-bold text-xl text-umber">Invite New Employee</h3>
                 <button
@@ -722,10 +729,12 @@ export function AdminEmployeesSplitPage() {
                 </div>
               </form>
             </div>
+            </ScaleIn>
           </div>
         )}
       </main>
-    </div>
+      </div>
+    </SlideUp>
   );
 }
 

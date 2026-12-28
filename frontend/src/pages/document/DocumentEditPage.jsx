@@ -4,10 +4,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useOrganisationContext } from '../../context/OrganisationContext';
+import { useApi } from '../../hooks/useApi';
+import apiClient from '../../services/api';
 import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required } from '../../utils/validation';
 import { Link } from 'react-router-dom';
+import DataError from '../../components/common/DataError';
+import { SlideUp, Skeleton } from '../../components/animations';
 
 export function DocumentEditPage() {
   const { id } = useParams();
@@ -17,26 +21,26 @@ export function DocumentEditPage() {
     name: '',
     description: '',
   });
-  const [doc, setDoc] = useState(null);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const { data, loading, error: apiError, refetch } = useApi(
+    async () => {
+      if (!id) return null;
+      const response = await apiClient.get(`/documents/${id}`);
+      return response.data || response;
+    },
+    [id]
+  );
+
+  const doc = data;
 
   useEffect(() => {
-    loadDocument();
-  }, [id]);
-
-  const loadDocument = async () => {
-    try {
-      // const { documentService } = await import('../../services/document/document.service');
-      // const response = await documentService.getById(id);
-      // const docData = response.data || response;
-      // setDoc(docData);
-      // setFormData({ name: docData.name, description: docData.description });
-    } catch (err) {
-      console.error('Failed to load document:', err);
+    if (doc) {
+      setFormData({ name: doc.name || '', description: doc.description || '' });
     }
-  };
+  }, [doc]);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -58,77 +62,85 @@ export function DocumentEditPage() {
       return;
     }
 
-    setLoading(true);
+    setSaving(true);
     try {
-      // const { documentService } = await import('../../services/document/document.service');
-      // await documentService.update(id, formData);
+      await apiClient.put(`/documents/${id}`, formData);
       navigate(routes.document.detail(id));
     } catch (err) {
       setError(err.message || 'Update failed');
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  if (!doc && !loading) {
-    return <div className="page-error">Document not found</div>;
-  }
+  if (loading) return (
+    <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
+      <Skeleton width="220px" height="16px" />
+      <p className="font-body text-body-md text-on-surface-variant">Loading document…</p>
+    </div>
+  );
+  if (apiError) return <DataError onRetry={refetch} />;
+  if (!doc) return <div className="page-error">Document not found</div>;
 
   return (
     <div className="page document-edit-page">
-      <div className="page-header">
-        <Link to={routes.document.detail(id)} className="back-link">← Back</Link>
-        <h1>Edit Document</h1>
-      </div>
-
-      <div className="card">
-        <div className="card-body">
-          {error && <div className="alert alert-error">{error}</div>}
-
-          <form onSubmit={handleSubmit} className="form">
-            <div className="form-group">
-              <label htmlFor="name">Document Name *</label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                className={errors.name ? 'error' : ''}
-                placeholder="Enter document name"
-                disabled={loading}
-              />
-              {errors.name && <span className="error-message">{errors.name}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="description">Description</label>
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                rows={4}
-                placeholder="Optional description"
-                disabled={loading}
-              />
-            </div>
-
-            <div className="form-actions">
-              <Link to={routes.document.detail(id)} className="btn btn-secondary">
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={loading}
-              >
-                {loading ? 'Updating...' : 'Update Document'}
-              </button>
-            </div>
-          </form>
+      <SlideUp duration={500} delay={60}>
+        <div className="page-header">
+          <Link to={routes.document.detail(id)} className="back-link">← Back</Link>
+          <h1>Edit Document</h1>
         </div>
-      </div>
+
+        <div className="card">
+          <div className="card-body">
+            {error && <div className="alert alert-error">{error}</div>}
+
+            <form onSubmit={handleSubmit} className="form">
+              <ScaleIn duration={400} delay={100} className="space-y-gutter-lg">
+                <div className="form-group">
+                  <label htmlFor="name">Document Name *</label>
+                  <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    className={errors.name ? 'error' : ''}
+                    placeholder="Enter document name"
+                    disabled={loading}
+                  />
+                  {errors.name && <span className="error-message">{errors.name}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="description">Description</label>
+                  <textarea
+                    id="description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    rows={4}
+                    placeholder="Optional description"
+                    disabled={loading}
+                  />
+                </div>
+
+                <div className="form-actions">
+                  <Link to={routes.document.detail(id)} className="btn btn-secondary">
+                    Cancel
+                  </Link>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={saving}
+                  >
+                    {saving ? 'Updating...' : 'Update Document'}
+                  </button>
+                </div>
+              </ScaleIn>
+            </form>
+          </div>
+        </div>
+      </SlideUp>
     </div>
   );
 }

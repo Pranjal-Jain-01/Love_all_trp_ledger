@@ -1,4 +1,5 @@
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList } from '../../components/animations';
 
 export function FinanceDashboardPage() {
   // Navigation items for Finance Officer sidebar
@@ -133,13 +134,15 @@ export function FinanceDashboardPage() {
 
       {/* 4 Top Ledger Metrics */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
-        {kpis.map((kpi, i) => (
-          <article key={i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-1">
-            <span className="font-label text-label-md text-on-surface-variant">{kpi.label}</span>
-            <p className="font-headline text-headline-md text-umber tabular-nums">{kpi.value}</p>
-            <span className={`font-body text-body-sm ${kpi.detailColor}`}>{kpi.detail}</span>
-          </article>
-        ))}
+        <StaggeredList stagger={70}>
+          {kpis.map((kpi, i) => (
+            <article key={i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-1">
+              <span className="font-label text-label-md text-on-surface-variant">{kpi.label}</span>
+              <p className="font-headline text-headline-md text-umber tabular-nums">{kpi.value}</p>
+              <span className={`font-body text-body-sm ${kpi.detailColor}`}>{kpi.detail}</span>
+            </article>
+          ))}
+        </StaggeredList>
       </section>
 
       {/* Two-Column Ledger Activity */}
@@ -151,18 +154,20 @@ export function FinanceDashboardPage() {
             <a href="/finance-contributions" className="font-label text-label-md text-primary hover:underline">View All Pools →</a>
           </div>
           <div className="divide-y divide-outline-variant">
-            {incomingContributions.map((c, i) => (
-              <div key={i} className="px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-sm">
-                <div>
-                  <p className="font-body text-body-md text-umber font-medium">{c.name}</p>
-                  <p className="font-mono text-mono-sm text-on-surface-variant">{c.pool}</p>
+            <StaggeredList stagger={50}>
+              {incomingContributions.map((c, i) => (
+                <div key={i} className="px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-sm">
+                  <div>
+                    <p className="font-body text-body-md text-umber font-medium">{c.name}</p>
+                    <p className="font-mono text-mono-sm text-on-surface-variant">{c.pool}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-mono-sm text-umber tabular-nums">{c.amount}</p>
+                    <span className={`px-2 py-0.5 rounded-full ${c.statusClass} font-label text-label-sm`}>{c.status}</span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-mono text-mono-sm text-umber tabular-nums">{c.amount}</p>
-                  <span className={`px-2 py-0.5 rounded-full ${c.statusClass} font-label text-label-sm`}>{c.status}</span>
-                </div>
-              </div>
-            ))}
+              ))}
+            </StaggeredList>
           </div>
         </section>
 
@@ -173,18 +178,20 @@ export function FinanceDashboardPage() {
             <a href="/finance-transfers" className="font-label text-label-md text-primary hover:underline">Manage Transfers →</a>
           </div>
           <div className="divide-y divide-outline-variant">
-            {outgoingTransfers.map((t, i) => (
-              <div key={i} className="px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-sm">
-                <div>
-                  <p className="font-body text-body-md text-umber font-medium">{t.name}</p>
-                  <p className="font-mono text-mono-sm text-on-surface-variant">{t.pool}</p>
+            <StaggeredList stagger={50}>
+              {outgoingTransfers.map((t, i) => (
+                <div key={i} className="px-gutter-lg py-3.5 flex items-center justify-between gap-gutter-sm">
+                  <div>
+                    <p className="font-body text-body-md text-umber font-medium">{t.name}</p>
+                    <p className="font-mono text-mono-sm text-on-surface-variant">{t.pool}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-mono-sm text-umber tabular-nums">{t.amount}</p>
+                    <span className={`px-2 py-0.5 rounded-full ${t.statusClass} font-label text-label-sm`}>{t.status}</span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-mono text-mono-sm text-umber tabular-nums">{t.amount}</p>
-                  <span className={`px-2 py-0.5 rounded-full ${t.statusClass} font-label text-label-sm`}>{t.status}</span>
-                </div>
-              </div>
-            ))}
+              ))}
+            </StaggeredList>
           </div>
         </section>
       </div>

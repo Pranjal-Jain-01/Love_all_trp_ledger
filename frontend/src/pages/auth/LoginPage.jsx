@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { routes } from '../../routes';
 import { validateForm } from '../../utils/validation';
 import { required, email } from '../../utils/validation';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function LoginPage() {
   const { login, loading: authLoading } = useAuthContext();
@@ -57,6 +58,7 @@ export function LoginPage() {
   };
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="auth-page login-page">
       <div className="auth-container">
         <div className="auth-card">
@@ -65,8 +67,13 @@ export function LoginPage() {
             <p>Sign in to your account</p>
           </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          {error && (
+            <ScaleIn duration={400} delay={50}>
+              <div className="alert alert-error">{error}</div>
+            </ScaleIn>
+          )}
 
+          <ScaleIn duration={400} delay={50}>
           <form onSubmit={handleSubmit} className="auth-form">
             <div className="form-group">
               <label htmlFor="email">Email</label>
@@ -117,6 +124,7 @@ export function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
+          </ScaleIn>
 
           <div className="auth-footer">
             <p>
@@ -130,6 +138,7 @@ export function LoginPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

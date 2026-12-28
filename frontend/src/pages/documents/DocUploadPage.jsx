@@ -1,6 +1,8 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { useApi } from '../../hooks/useApi';
 import { documentService } from '../../services/document/document.service';
+import DataError from '../../components/common/DataError';
 
 const DOCUMENT_TYPES = [
   { value: 'certificate', label: 'Certificate' },
@@ -86,23 +88,16 @@ export function DocUploadPage() {
 
   const fileInputRef = useRef(null);
 
-  const loadDocuments = useCallback(async () => {
-    setLoading(true);
-    try {
+  const { data: remoteDocuments, loading: docsLoading, error: docsError, refetch } = useApi(
+    async () => {
       const response = await documentService.list({ limit: 50 });
-      const docs = response.data || response.documents || [];
-      setDocuments(docs.map(mapDocument));
-    } catch (err) {
-      console.error('Failed to load documents:', err);
-      setError(err.message || 'Failed to load documents');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      const docs = response.data || response.documents || response || [];
+      return docs.map(mapDocument);
+    },
+    []
+  );
 
-  useEffect(() => {
-    loadDocuments();
-  }, [loadDocuments]);
+  const documents = remoteDocuments || [];
 
   const handleDrag = (e) => {
     e.preventDefault();
@@ -244,8 +239,8 @@ export function DocUploadPage() {
             <p className="text-on-surface-variant mt-1">Upload and manage documents with metadata and version control</p>
           </div>
           <div className="flex gap-2">
-            <button className="btn btn-secondary" onClick={loadDocuments} disabled={loading}>
-              {loading ? 'Loading...' : '🔄 Refresh'}
+            <button className="btn btn-secondary" onClick={refetch} disabled={docsLoading}>
+              {docsLoading ? 'Loading...' : '🔄 Refresh'}
             </button>
             <button className="btn btn-primary" disabled={isUploading || selectedFiles.length === 0} onClick={() => fileInputRef.current?.click()}>
               {isUploading ? 'Uploading...' : 'Select Files'}
@@ -490,7 +485,13 @@ export function DocUploadPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {loading ? (
+                  {docsError ? (
+                    <tr>
+                      <td colSpan={9} className="py-12 text-center">
+                        <DataError onRetry={refetch} />
+                      </td>
+                    </tr>
+                  ) : docsLoading ? (
                     <tr>
                       <td colSpan={9} className="py-12 text-center text-on-surface-variant">Loading...</td>
                     </tr>
@@ -501,8 +502,8 @@ export function DocUploadPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredDocuments.map((doc) => (
-                      <tr key={doc.id} className="border-b border-border/50 hover:bg-surface-hover transition-colors">
+                    filteredDocuments.map((doc, index) => (
+                      <tr key={doc.id} className="animate-slide-up border-b border-border/50 hover:bg-surface-hover transition-colors" style={{ animationDelay: `${index * 50}ms` }}>
                         <td className="py-3">
                           <div className="flex items-center gap-3">
                             <span className="text-2xl">{doc.icon}</span>

@@ -9,6 +9,7 @@ import { validateForm } from '../../utils/validation';
 import { required } from '../../utils/validation';
 import { Link } from 'react-router-dom';
 import { isFileTypeAllowed, formatFileSize } from '../../utils/helpers';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function DocumentUploadPage() {
   const { currentOrganisation } = useOrganisationContext();
@@ -84,94 +85,98 @@ export function DocumentUploadPage() {
 
   return (
     <div className="page document-upload-page">
-      <div className="page-header">
-        <Link to={routes.document.list} className="back-link">← Back</Link>
-        <h1>Upload Document</h1>
-      </div>
+      <SlideUp duration={500} delay={60}>
+        <div className="page-header">
+          <Link to={routes.document.list} className="back-link">← Back</Link>
+          <h1>Upload Document</h1>
+        </div>
 
-      <div className="card">
-        <div className="card-body">
-          {error && <div className="alert alert-error">{error}</div>}
+        <div className="card">
+          <div className="card-body">
+            {error && <div className="alert alert-error">{error}</div>}
 
-          <form onSubmit={handleSubmit} className="form">
-            <div className="form-group">
-              <label>Select File *</label>
-              <div className="file-upload-area" onClick={() => document.getElementById('fileInput')?.click()}>
-                <input
-                  type="file"
-                  id="fileInput"
-                  onChange={handleFileChange}
-                  style={{ display: 'none' }}
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.gif"
-                />
-                {file ? (
-                  <div className="file-selected">
-                    <span className="file-name">{file.name}</span>
-                    <span className="file-size">{formatFileSize(file.size)}</span>
-                    <button type="button" onClick={() => setFile(null)} className="btn btn-sm btn-outline">Remove</button>
+            <form onSubmit={handleSubmit} className="form">
+              <ScaleIn duration={400} delay={100} className="space-y-gutter-lg">
+                <div className="form-group">
+                  <label>Select File *</label>
+                  <div className="file-upload-area" onClick={() => document.getElementById('fileInput')?.click()}>
+                    <input
+                      type="file"
+                      id="fileInput"
+                      onChange={handleFileChange}
+                      style={{ display: 'none' }}
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.gif"
+                    />
+                    {file ? (
+                      <div className="file-selected">
+                        <span className="file-name">{file.name}</span>
+                        <span className="file-size">{formatFileSize(file.size)}</span>
+                        <button type="button" onClick={() => setFile(null)} className="btn btn-sm btn-outline">Remove</button>
+                      </div>
+                    ) : (
+                      <div className="file-placeholder">
+                        <span className="upload-icon">📁</span>
+                        <p>Click to select or drag and drop</p>
+                        <p className="hint">PDF, DOC, XLS, JPG, PNG (max 10MB)</p>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="file-placeholder">
-                    <span className="upload-icon">📁</span>
-                    <p>Click to select or drag and drop</p>
-                    <p className="hint">PDF, DOC, XLS, JPG, PNG (max 10MB)</p>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="name">Document Name *</label>
+                  <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    className={errors.name ? 'error' : ''}
+                    placeholder="Enter document name"
+                    disabled={loading}
+                  />
+                  {errors.name && <span className="error-message">{errors.name}</span>}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="description">Description</label>
+                  <textarea
+                    id="description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    rows={3}
+                    placeholder="Optional description"
+                    disabled={loading}
+                  />
+                </div>
+
+                {uploadProgress > 0 && (
+                  <div className="upload-progress">
+                    <div className="progress-bar">
+                      <div className="progress-fill" style={{ width: `${uploadProgress}%` }}></div>
+                    </div>
+                    <span>{Math.round(uploadProgress)}%</span>
                   </div>
                 )}
-              </div>
-            </div>
 
-            <div className="form-group">
-              <label htmlFor="name">Document Name *</label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                className={errors.name ? 'error' : ''}
-                placeholder="Enter document name"
-                disabled={loading}
-              />
-              {errors.name && <span className="error-message">{errors.name}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="description">Description</label>
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                rows={3}
-                placeholder="Optional description"
-                disabled={loading}
-              />
-            </div>
-
-            {uploadProgress > 0 && (
-              <div className="upload-progress">
-                <div className="progress-bar">
-                  <div className="progress-fill" style={{ width: `${uploadProgress}%` }}></div>
+                <div className="form-actions">
+                  <Link to={routes.document.list} className="btn btn-secondary">
+                    Cancel
+                  </Link>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={loading || !file}
+                  >
+                    {loading ? 'Uploading...' : 'Upload Document'}
+                  </button>
                 </div>
-                <span>{Math.round(uploadProgress)}%</span>
-              </div>
-            )}
-
-            <div className="form-actions">
-              <Link to={routes.document.list} className="btn btn-secondary">
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={loading || !file}
-              >
-                {loading ? 'Uploading...' : 'Upload Document'}
-              </button>
-            </div>
-          </form>
+              </ScaleIn>
+            </form>
+          </div>
         </div>
-      </div>
+      </SlideUp>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function ASIPLoginPage() {
   const navigate = useNavigate();
@@ -111,6 +112,7 @@ export function ASIPLoginPage() {
   }, []);
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="relative min-h-screen flex flex-col lg:flex-row bg-umber text-on-umber font-body antialiased selection:bg-primary selection:text-on-primary">
       {/* Full-bleed gradient background */}
       <div className="absolute inset-0 bg-gradient-to-r from-umber/85 via-umber/55 to-umber/40" aria-hidden="true" />
@@ -136,6 +138,7 @@ export function ASIPLoginPage() {
             <p className="font-body text-body-md text-on-surface-variant">Enter your credentials and select your active role workspace.</p>
           </div>
 
+          <ScaleIn duration={400} delay={50}>
           <div
             id="login-error"
             role="alert"
@@ -145,7 +148,9 @@ export function ASIPLoginPage() {
             <span className="material-symbols-outlined text-[18px] text-error shrink-0 mt-0.5" aria-hidden="true">error</span>
             <p className="font-body text-body-sm flex-1">{errorMessage || 'Please enter your official email or Employee ID and password.'}</p>
           </div>
+          </ScaleIn>
 
+          <ScaleIn duration={400} delay={50}>
           <form id="app-login-form" className="flex flex-col gap-gutter-md" onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-gutter-xs">
               <label htmlFor="role-select" className="font-label text-label-lg text-umber">Workspace Role</label>
@@ -227,6 +232,7 @@ export function ASIPLoginPage() {
               {!isLoading && <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>}
             </button>
           </form>
+          </ScaleIn>
 
           <div className="relative flex items-center py-1" role="separator">
             <div className="flex-grow border-t border-outline-variant"></div>
@@ -284,6 +290,7 @@ export function ASIPLoginPage() {
         </div>
       </aside>
     </div>
+    </SlideUp>
   );
 }
 

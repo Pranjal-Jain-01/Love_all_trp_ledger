@@ -40,10 +40,10 @@ export function Sidebar({
                 key={index}
                 to={item.path}
                 className={({ isActive }) =>
-                  `flex items-center gap-gutter-sm px-gutter-sm py-2 rounded font-label text-label-md transition-colors ${
+                  `flex items-center gap-gutter-sm px-gutter-sm py-2 rounded font-label text-label-md transition-colors transition-transform duration-200 ${
                     isActive
-                      ? 'bg-primary text-on-primary'
-                      : 'text-umber-container/85 hover:bg-umber-hover hover:text-on-umber'
+                      ? 'bg-primary text-on-primary hover:scale-105'
+                      : 'text-umber-container/85 hover:bg-umber-hover hover:text-on-umber hover:scale-105'
                   }`
                 }
                 aria-current={item.path === activeRoute ? 'page' : undefined}

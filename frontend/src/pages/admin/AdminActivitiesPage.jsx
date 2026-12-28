@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList } from '../../components/animations';
 
 /**
  * AdminActivitiesPage - Activity Management page for NGO Admin
@@ -301,7 +302,7 @@ export function AdminActivitiesPage() {
       </div>
 
       {/* 5 Summary Cards */}
-      <section aria-label="Activity summary metrics" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-gutter-md">
+      <StaggeredList className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-gutter-md" stagger={70}>
         <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-label text-label-md text-on-surface-variant">Total Activities</span>
@@ -372,7 +373,7 @@ export function AdminActivitiesPage() {
             </p>
           </div>
         </article>
-      </section>
+      </StaggeredList>
 
       {/* Activity Filters & Search Toolbar */}
       <section aria-label="Filter activities" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col gap-gutter-md">
@@ -526,8 +527,8 @@ export function AdminActivitiesPage() {
               </tr>
             </thead>
             <tbody id="activities-tbody" className="divide-y divide-outline-variant">
-              {filtered.map((a) => (
-                <tr key={a.id} className="hover:bg-surface-container-low/60 transition-colors cursor-pointer" data-activity-id={a.id} onClick={() => openDetails(a.id)}>
+              {filtered.map((a, i) => (
+                <tr key={a.id} className="hover:bg-surface-container-low/60 transition-colors cursor-pointer animate-slide-up" style={{ animationDelay: `${i * 50}ms` }} data-activity-id={a.id} onClick={() => openDetails(a.id)}>
                   <td className="px-3 py-3 font-mono text-mono-sm text-umber whitespace-nowrap">{a.id}</td>
                   <td className="px-3 py-3 font-body text-body-sm text-umber font-medium">{a.title}</td>
                   <td className="px-3 py-3 font-body text-body-sm text-on-surface-variant">{a.programme}</td>
@@ -552,8 +553,8 @@ export function AdminActivitiesPage() {
 
         {/* Mobile Stacked Cards */}
         <div id="mobile-cards-container" className={`md:hidden divide-y divide-outline-variant ${currentViewState === 'loading' || currentViewState === 'error' || currentViewState === 'empty' || filtered.length === 0 ? 'hidden' : ''}`}>
-          {filtered.map((a) => (
-            <article key={a.id} className="p-gutter-md flex flex-col gap-2 cursor-pointer" data-activity-id={a.id} onClick={() => openDetails(a.id)}>
+          {filtered.map((a, i) => (
+            <article key={a.id} className="p-gutter-md flex flex-col gap-2 cursor-pointer animate-slide-up" style={{ animationDelay: `${i * 60}ms` }} data-activity-id={a.id} onClick={() => openDetails(a.id)}>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-mono-sm text-umber">{a.id}</span>
                 <span className="font-body text-body-sm text-on-surface-variant">{a.date}</span>
@@ -673,8 +674,8 @@ export function AdminActivitiesPage() {
           <div className="flex flex-col gap-2">
             <p className="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Activities Submitted by Programme (SIMULATED)</p>
             <div className="flex flex-col gap-2">
-              {PROGRAMMES.map((prog) => (
-                <div key={prog.name} className="flex items-center gap-2">
+              {PROGRAMMES.map((prog, i) => (
+                <div key={prog.name} className="flex items-center gap-2 animate-slide-up" style={{ animationDelay: `${i * 60}ms` }}>
                   <span className="w-36 font-body text-body-sm text-umber truncate">{prog.name}</span>
                   <div className="flex-1 h-2.5 rounded-full bg-surface-container-low overflow-hidden">
                     <div className={`h-full ${prog.accent}`} style={{ width: `${prog.pct}%` }}></div>
@@ -698,7 +699,7 @@ export function AdminActivitiesPage() {
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm self-start">SIMULATED</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <StaggeredList className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm" stagger={70}>
             {PROGRAMMES.map((prog) => (
               <article key={prog.name} className="p-3.5 rounded border border-outline-variant bg-surface flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
@@ -727,7 +728,7 @@ export function AdminActivitiesPage() {
                 </div>
               </article>
             ))}
-          </div>
+          </StaggeredList>
         </div>
       </section>
     </PageLayout>

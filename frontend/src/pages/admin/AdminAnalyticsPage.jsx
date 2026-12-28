@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { StaggeredList } from '../../components/animations';
 import { useAuth } from '../../context/AuthContext';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 
@@ -251,9 +252,11 @@ export function AdminAnalyticsPage() {
           <p className="font-body text-body-sm text-error" role="alert">Choose a start date on or before the end date.</p>
         )}
 
-        {/* Section 1: 6 Overview Cards */}
-        <section aria-label="Platform overview metrics — simulated" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-gutter-md items-stretch">
-          {demoOverview.map((metric) => {
+        <StaggeredList stagger={100} className="flex flex-col gap-gutter-lg">
+          {/* Section 1: 6 Overview Cards */}
+          <section aria-label="Platform overview metrics — simulated" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-gutter-md items-stretch">
+            <StaggeredList stagger={70} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-gutter-md items-stretch">
+              {demoOverview.map((metric) => {
             const value = metric.label === 'Total Contributions' ? formatLakhs(selectedContributions) : metric.value;
             const detail = metric.label === 'Total Contributions'
               ? (dateRange === 'fy26' ? '+18.4% YoY · demo' : `${visibleMonths.length} monthly buckets · demo`)
@@ -271,7 +274,8 @@ export function AdminAnalyticsPage() {
               </article>
             );
           })}
-        </section>
+            </StaggeredList>
+          </section>
 
         {/* Section 2: Financial Analytics */}
         <section aria-labelledby="fin-analytics-title" className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
@@ -346,14 +350,14 @@ export function AdminAnalyticsPage() {
             <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm flex-1">
               <h3 className="font-title text-title-md text-umber">Fund Pool Distribution</h3>
               <div className="flex flex-col gap-2.5 pt-1">
-                {fundPools.map((pool) => (
+                {fundPools.map((pool, i) => (
                   <div key={pool.name}>
                     <div className="flex justify-between text-body-sm pb-1">
                       <span className="text-umber">{pool.name}</span>
                       <span className="font-mono text-mono-sm tabular-nums">{formatLakhs(pool.amount / 100000)}</span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-surface-container-low" role="img" aria-label={`${pool.name}: ${formatLakhs(pool.amount / 100000)} of INR 42.5L`}>
-                      <div className={`h-full rounded-full ${pool.color}`} style={{ width: `${(pool.amount / 4250000) * 100}%` }} />
+                      <div className={`h-full rounded-full ${pool.color} animate-scale-in`} style={{ width: `${(pool.amount / 4250000) * 100}%`, animationDelay: `${i * 80}ms` }} />
                     </div>
                   </div>
                 ))}
@@ -384,22 +388,22 @@ export function AdminAnalyticsPage() {
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-gutter-sm">
                   <span className="w-24 font-body text-body-sm text-on-surface-variant shrink-0">Education</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-primary" style={{ width: '82%' }} /></div>
+                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-primary animate-scale-in" style={{ width: '82%', animationDelay: '100ms' }} /></div>
                   <span className="font-mono text-mono-sm text-umber tabular-nums w-10 text-right">48</span>
                 </div>
                 <div className="flex items-center gap-gutter-sm">
                   <span className="w-24 font-body text-body-sm text-on-surface-variant shrink-0">Food</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-umber" style={{ width: '68%' }} /></div>
+                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-umber animate-scale-in" style={{ width: '68%', animationDelay: '200ms' }} /></div>
                   <span className="font-mono text-mono-sm text-umber tabular-nums w-10 text-right">39</span>
                 </div>
                 <div className="flex items-center gap-gutter-sm">
                   <span className="w-24 font-body text-body-sm text-on-surface-variant shrink-0">Bio-Diversity</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-success" style={{ width: '44%' }} /></div>
+                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-success animate-scale-in" style={{ width: '44%', animationDelay: '300ms' }} /></div>
                   <span className="font-mono text-mono-sm text-umber tabular-nums w-10 text-right">25</span>
                 </div>
                 <div className="flex items-center gap-gutter-sm">
                   <span className="w-24 font-body text-body-sm text-on-surface-variant shrink-0">Healthcare</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-secondary" style={{ width: '28%' }} /></div>
+                  <div className="flex-1 h-2.5 rounded-full bg-surface-container-low"><div className="h-full rounded-full bg-secondary animate-scale-in" style={{ width: '28%', animationDelay: '400ms' }} /></div>
                   <span className="font-mono text-mono-sm text-umber tabular-nums w-10 text-right">16</span>
                 </div>
               </div>
@@ -460,8 +464,8 @@ export function AdminAnalyticsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
-                {sampleEvents.map((event) => (
-                  <tr key={`${event.description}-${event.date}`} className="hover:bg-surface-container-low/60">
+                {sampleEvents.map((event, i) => (
+                  <tr key={`${event.description}-${event.date}`} className="hover:bg-surface-container-low/60 animate-slide-up" style={{ animationDelay: `${i * 60}ms` }}>
                     <td className="px-gutter-md py-3.5 font-body text-body-md text-umber">{event.description}</td>
                     <td className="px-gutter-md py-3.5 font-body text-body-sm text-umber">{event.org}</td>
                     <td className="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">{event.user}</td>
@@ -481,6 +485,7 @@ export function AdminAnalyticsPage() {
             </table>
           </div>
         </section>
+        </StaggeredList>
       </div>
     </PageLayout>
   );

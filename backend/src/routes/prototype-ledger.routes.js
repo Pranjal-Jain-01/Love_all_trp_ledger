@@ -13,6 +13,10 @@ const {
 } = require("../ledger-prototype/merkleProof.service");
 const { getEventById } = require("../ledger-prototype/eventRepository");
 const { initializeDatabase: initEventDb, getDatabase: getEventDb } = require("../ledger-prototype/database");
+const { authenticate } = require("../middleware/auth.middleware");
+const { requireRole } = require("../middleware/role.middleware");
+const upload = require("../middleware/upload.middleware");
+const { uploadMealEvidence } = require("../controllers/mealEvidence.controller");
 
 /**
  * Ledger Prototype - Receipt & Daily Block Hash endpoints.
@@ -307,6 +311,18 @@ router.post("/meal-records", (req, res) => {
     res.status(500).json({ error: "Failed to create meal record", message: error.message });
   }
 });
+
+// POST /api/prototype-ledger/meal-records/:recordId/evidence
+// Field worker uploads a photo evidence file for a meal record.
+// The image is uploaded to ImageKit and the returned URL is stored as
+// photo_asset on the meal record. Approval state is NOT changed.
+router.post(
+  "/meal-records/:recordId/evidence",
+  authenticate,
+  requireRole("field_worker"),
+  upload.single("file"),
+  uploadMealEvidence
+);
 
 // PATCH /api/prototype-ledger/meal-records/:recordId/approve
 // Supervisor action: moves a pending record to 'approved'.

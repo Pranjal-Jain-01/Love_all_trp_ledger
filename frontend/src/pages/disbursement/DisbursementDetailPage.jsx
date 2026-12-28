@@ -1,51 +1,36 @@
 // Disbursement Detail Page
-// Mirrors backend disbursement detail route
+// Mirrors backend disbursement detail route (GET /api/disbursements/:id)
 
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useOrganisationContext } from '../../context/OrganisationContext';
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useRole } from '../../hooks/useRole';
+import { useApi } from '../../hooks/useApi';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import DataError from '../../components/common/DataError';
+import { disbursementService } from '../../services/disbursement/disbursement.service';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 export function DisbursementDetailPage() {
   const { id } = useParams();
-  const { currentOrganisation } = useOrganisationContext();
   const { hasPermission } = useRole();
-  const navigate = useNavigate();
-  const [disb, setDisb] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [history] = useState([]);
 
   const canProcess = hasPermission('disb:process');
   const canSchedule = hasPermission('disb:schedule');
 
-  useEffect(() => {
-    loadDisbursement();
-  }, [id]);
+  const { data, loading, error, refetch } = useApi(
+    () => disbursementService.getById(id),
+    [id]
+  );
 
-  const loadDisbursement = async () => {
-    setLoading(true);
-    try {
-      // const { disbursementService } = await import('../../services/disbursement/disbursement.service');
-      // const response = await disbursementService.getById(id);
-      // setDisb(response.data || response);
-      // const hist = await disbursementService.getHistory(id);
-      // setHistory(hist.data || hist);
-      setDisb(null); // Placeholder
-    } catch (err) {
-      console.error('Failed to load disbursement:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const disb = data?.data || null;
 
   const handleProcess = async () => {
     try {
-      // const { disbursementService } = await import('../../services/disbursement/disbursement.service');
-      // await disbursementService.process(id);
-      loadDisbursement();
+      await disbursementService.process(id);
+      refetch();
     } catch (err) {
       alert(err.message || 'Process failed');
     }
@@ -55,15 +40,15 @@ export function DisbursementDetailPage() {
     const reason = prompt('Reason for cancellation:');
     if (!reason) return;
     try {
-      // const { disbursementService } = await import('../../services/disbursement/disbursement.service');
-      // await disbursementService.cancel(id, reason);
-      loadDisbursement();
+      await disbursementService.cancel(id, reason);
+      refetch();
     } catch (err) {
       alert(err.message || 'Cancel failed');
     }
   };
 
   if (loading) return <div className="page-loading">Loading...</div>;
+  if (error) return <DataError onRetry={refetch} />;
   if (!disb) return <div className="page-error">Disbursement not found</div>;
 
   const statusColors = {
@@ -76,7 +61,8 @@ export function DisbursementDetailPage() {
   };
 
   return (
-    <div className="page disbursement-detail-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page disbursement-detail-page">
       <div className="page-header">
         <Link to={routes.disbursement.list} className="back-link">← Back</Link>
         <div>
@@ -96,7 +82,7 @@ export function DisbursementDetailPage() {
         </div>
       </div>
 
-      <div className="grid grid-2">
+      <StaggeredList className="grid grid-2" stagger={70}>
         <div className="card">
           <div className="card-header">
             <h3>Details</h3>
@@ -152,8 +138,9 @@ export function DisbursementDetailPage() {
             </div>
           </div>
         </div>
-      </div>
+      </StaggeredList>
     </div>
+    </SlideUp>
   );
 }
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
 import apiClient from '../../services/api';
+import { Skeleton, ScaleIn, StaggeredList } from '../../components/animations';
 
 // Ledger Receipt Page - Prototype
 // Displays a receipt proving ledger inclusion of a simulated event.
@@ -101,9 +102,7 @@ export function LedgerReceiptPage() {
         ]}
       >
         <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-          <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
-            hourglass_empty
-          </span>
+          <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
           <p className="font-body text-body-md text-on-surface-variant">Loading receipt…</p>
         </div>
       </PageLayout>
@@ -126,26 +125,28 @@ export function LedgerReceiptPage() {
           { href: '/', label: 'Sign Out' },
         ]}
       >
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col items-center justify-center gap-gutter-md min-h-[300px]">
-          <span className="material-symbols-outlined text-[40px] text-error" aria-hidden="true">
-            error
-          </span>
-          <h2 className="font-title text-title-lg text-umber">Receipt Not Found</h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            {error || `No ledger receipt found for event ${eventId}.`}
-          </p>
-          {eventId && (
-            <a
-              href="/ledger-receipt/EVT-SIM-001"
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                receipt_long
-              </span>
-              <span>View sample receipt (EVT-SIM-001)</span>
-            </a>
-          )}
-        </section>
+        <ScaleIn duration={400} delay={50}>
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col items-center justify-center gap-gutter-md min-h-[300px]">
+            <span className="material-symbols-outlined text-[40px] text-error" aria-hidden="true">
+              error
+            </span>
+            <h2 className="font-title text-title-lg text-umber">Receipt Not Found</h2>
+            <p className="font-body text-body-md text-on-surface-variant">
+              {error || `No ledger receipt found for event ${eventId}.`}
+            </p>
+            {eventId && (
+              <a
+                href="/ledger-receipt/EVT-SIM-001"
+                className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  receipt_long
+                </span>
+                <span>View sample receipt (EVT-SIM-001)</span>
+              </a>
+            )}
+          </section>
+        </ScaleIn>
       </PageLayout>
     );
   }
@@ -223,7 +224,7 @@ export function LedgerReceiptPage() {
       </section>
 
       {/* Two-Column Grid: Merkle Proof & Containing Block */}
-      <div className="mt-gutter-lg grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start">
+      <StaggeredList stagger={70} className="mt-gutter-lg grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start">
         {/* Left Column: Merkle Proof */}
         <section aria-labelledby="merkle-heading" className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
           <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
@@ -267,7 +268,7 @@ export function LedgerReceiptPage() {
             <h3 className="font-label text-label-md text-umber uppercase tracking-wider">Siblings Path</h3>
             <ul className="flex flex-col gap-2">
               {proof.siblings.map((sibling, i) => (
-                <li key={i} className="flex items-center justify-between gap-2 p-2.5 rounded bg-surface border border-outline-variant">
+                <li key={i} className="animate-slide-up flex items-center justify-between gap-2 p-2.5 rounded bg-surface border border-outline-variant" style={{ animationDelay: `${i * 50}ms` }}>
                   <span className={`px-2 py-0.5 rounded bg-surface-container text-umber font-label text-label-sm shrink-0`}>
                     {sibling.position}
                   </span>
@@ -325,22 +326,24 @@ export function LedgerReceiptPage() {
           <div className="flex flex-col gap-2 pt-2 border-t border-outline-variant">
             <h3 className="font-label text-label-md text-umber uppercase tracking-wider">Events in Block #{block.blockNumber}</h3>
             <div className="flex flex-wrap gap-2">
-              {eventsInBlock.map((e) => (
-                <span
-                  key={e.eventId}
-                  className={`px-2.5 py-1 rounded-full font-mono text-mono-sm border ${
-                    e.eventId === eventId
-                      ? 'bg-primary-container text-on-primary-container border-primary/30'
-                      : 'bg-surface-container text-on-surface-variant border-outline-variant/30'
-                  }`}
-                >
-                  {e.eventId}
-                </span>
-              ))}
+              <StaggeredList stagger={70}>
+                {eventsInBlock.map((e) => (
+                  <span
+                    key={e.eventId}
+                    className={`px-2.5 py-1 rounded-full font-mono text-mono-sm border ${
+                      e.eventId === eventId
+                        ? 'bg-primary-container text-on-primary-container border-primary/30'
+                        : 'bg-surface-container text-on-surface-variant border-outline-variant/30'
+                    }`}
+                  >
+                    {e.eventId}
+                  </span>
+                ))}
+              </StaggeredList>
             </div>
           </div>
         </section>
-      </div>
+      </StaggeredList>
 
       {/* Bottom Section: Daily Block Hash */}
       <section aria-labelledby="daily-block-heading" className="mt-gutter-lg bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">

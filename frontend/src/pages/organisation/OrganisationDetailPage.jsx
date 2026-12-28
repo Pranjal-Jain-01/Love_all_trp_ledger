@@ -8,6 +8,7 @@ import { useRole } from '../../hooks/useRole';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { SlideUp, StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
 
 export function OrganisationDetailPage() {
   const { id } = useParams();
@@ -40,38 +41,47 @@ export function OrganisationDetailPage() {
   };
 
   if (loading) {
-    return <div className="page-loading">Loading...</div>;
+    return (
+      <ScaleIn duration={400} delay={50}>
+        <div className="page-loading"><Skeleton width="48px" height="48px" radius="full" /> Loading...</div>
+      </ScaleIn>
+    );
   }
 
   if (!org) {
     return (
-      <div className="page-error">
-        <h2>Organisation not found</h2>
-        <Link to={routes.organisation.list} className="btn btn-primary">
-          Back to Organisations
-        </Link>
-      </div>
+      <ScaleIn duration={400} delay={50}>
+        <div className="page-error">
+          <h2>Organisation not found</h2>
+          <Link to={routes.organisation.list} className="btn btn-primary">
+            Back to Organisations
+          </Link>
+        </div>
+      </ScaleIn>
     );
   }
 
   return (
-    <div className="page organisation-detail-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page organisation-detail-page">
       <div className="page-header">
-        <div>
-          <Link to={routes.organisation.list} className="back-link">← Back</Link>
-          <h1>{org.name}</h1>
-          <p>{org.description || 'No description'}</p>
-        </div>
-        <div className="page-actions">
-          {canManageSettings && (
-            <Link to={routes.organisation.edit(id)} className="btn btn-secondary">
-              Edit Organisation
+        <StaggeredList stagger={90}>
+          <div>
+            <Link to={routes.organisation.list} className="back-link">← Back</Link>
+            <h1>{org.name}</h1>
+            <p>{org.description || 'No description'}</p>
+          </div>
+          <div className="page-actions">
+            {canManageSettings && (
+              <Link to={routes.organisation.edit(id)} className="btn btn-secondary">
+                Edit Organisation
+              </Link>
+            )}
+            <Link to={routes.organisation.members(id)} className="btn btn-primary">
+              Manage Members
             </Link>
-          )}
-          <Link to={routes.organisation.members(id)} className="btn btn-primary">
-            Manage Members
-          </Link>
-        </div>
+          </div>
+        </StaggeredList>
       </div>
 
       <div className="tabs">
@@ -100,18 +110,20 @@ export function OrganisationDetailPage() {
       <div className="tab-content">
         {activeTab === 'overview' && (
           <div className="grid grid-3">
-            <div className="card stat-card">
-              <div className="stat-value">{org.memberCount || 0}</div>
-              <div className="stat-label">Members</div>
-            </div>
-            <div className="card stat-card">
-              <div className="stat-value">{org.documentCount || 0}</div>
-              <div className="stat-label">Documents</div>
-            </div>
-            <div className="card stat-card">
-              <div className="stat-value">{org.programmeCount || 0}</div>
-              <div className="stat-label">Programmes</div>
-            </div>
+            <StaggeredList stagger={70}>
+              <div className="card stat-card">
+                <div className="stat-value">{org.memberCount || 0}</div>
+                <div className="stat-label">Members</div>
+              </div>
+              <div className="card stat-card">
+                <div className="stat-value">{org.documentCount || 0}</div>
+                <div className="stat-label">Documents</div>
+              </div>
+              <div className="card stat-card">
+                <div className="stat-value">{org.programmeCount || 0}</div>
+                <div className="stat-label">Programmes</div>
+              </div>
+            </StaggeredList>
           </div>
         )}
 
@@ -137,8 +149,8 @@ export function OrganisationDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {org.members?.map(member => (
-                    <tr key={member.id}>
+                  {org.members?.map((member, index) => (
+                    <tr key={member.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td>
                         <div className="member-cell">
                           <span className="avatar">{member.firstName?.charAt(0)}{member.lastName?.charAt(0)}</span>
@@ -199,6 +211,7 @@ export function OrganisationDetailPage() {
         )}
       </div>
     </div>
+    </SlideUp>
   );
 }
 

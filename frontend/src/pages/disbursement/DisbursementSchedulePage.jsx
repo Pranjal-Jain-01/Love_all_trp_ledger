@@ -1,36 +1,29 @@
 // Disbursement Schedule Page
-// Mirrors backend disbursement schedule route
+// Mirrors backend disbursement schedule route (GET /api/disbursements/upcoming)
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useOrganisationContext } from '../../context/OrganisationContext';
+import { useApi } from '../../hooks/useApi';
 import { routes } from '../../routes';
 import { formatDate, formatCurrency } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import DataError from '../../components/common/DataError';
+import apiClient from '../../services/api';
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function DisbursementSchedulePage() {
   const { currentOrganisation } = useOrganisationContext();
-  const [schedule, setSchedule] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [view, setView] = useState('list'); // list, calendar
 
-  useEffect(() => {
-    loadSchedule();
-  }, [currentOrganisation?.id]);
+  const { data, loading, error, refetch } = useApi(
+    () => {
+      if (!currentOrganisation?.id) return Promise.resolve({ data: [] });
+      return apiClient.get('/disbursements/upcoming');
+    },
+    [currentOrganisation?.id]
+  );
 
-  const loadSchedule = async () => {
-    if (!currentOrganisation?.id) return;
-    setLoading(true);
-    try {
-      // const { disbursementService } = await import('../../services/disbursement/disbursement.service');
-      // const response = await disbursementService.getSchedule({ orgId: currentOrganisation.id });
-      // setSchedule(response.data || response);
-      setSchedule([]); // Placeholder
-    } catch (err) {
-      console.error('Failed to load schedule:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const schedule = data?.data || [];
 
   const statusColors = {
     pending: 'warning',
@@ -50,7 +43,8 @@ export function DisbursementSchedulePage() {
   }, {});
 
   return (
-    <div className="page disbursement-schedule-page">
+    <SlideUp duration={500} delay={60}>
+      <div className="page disbursement-schedule-page">
       <div className="page-header">
         <Link to={routes.disbursement.list} className="back-link">← Back</Link>
         <div>
@@ -76,9 +70,12 @@ export function DisbursementSchedulePage() {
       </div>
 
       {view === 'list' && (
-        <div className="card">
-          <div className="card-body">
-            {loading ? (
+        <ScaleIn duration={400} delay={50}>
+          <div className="card">
+            <div className="card-body">
+            {error ? (
+              <DataError onRetry={refetch} />
+            ) : loading ? (
               <div className="loading">Loading schedule...</div>
             ) : schedule.length === 0 ? (
               <div className="empty-state">
@@ -98,8 +95,8 @@ export function DisbursementSchedulePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {schedule.map(disb => (
-                      <tr key={disb.id}>
+                    {schedule.map((disb, index) => (
+                      <tr key={disb.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                         <td>{formatDate(disb.scheduledDate)}</td>
                         <td>{disb.reference}</td>
                         <td>{disb.recipientName}</td>
@@ -120,12 +117,16 @@ export function DisbursementSchedulePage() {
             )}
           </div>
         </div>
+        </ScaleIn>
       )}
 
       {view === 'calendar' && (
-        <div className="card">
-          <div className="card-body">
-            {loading ? (
+        <ScaleIn duration={400} delay={50}>
+          <div className="card">
+            <div className="card-body">
+            {error ? (
+              <DataError onRetry={refetch} />
+            ) : loading ? (
               <div className="loading">Loading calendar...</div>
             ) : (
               <div className="calendar-view">
@@ -159,8 +160,10 @@ export function DisbursementSchedulePage() {
             )}
           </div>
         </div>
+        </ScaleIn>
       )}
     </div>
+    </SlideUp>
   );
 }
 

@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import "./EmployeeManagement.css";
+import { SlideUp, ScaleIn } from '../../components/animations';
 
 const initialEmployees = [
   {
@@ -137,7 +138,8 @@ function EmployeeManagement() {
   }
 
   return (
-    <div className="employee-app">
+    <SlideUp duration={500} delay={60}>
+      <div className="employee-app">
       {/* Mobile backdrop */}
       {mobileMenuOpen && (
         <button
@@ -286,7 +288,8 @@ function EmployeeManagement() {
 
           {/* Invite form */}
           {inviteOpen && (
-            <section className="invite-card">
+            <ScaleIn duration={400} delay={50}>
+              <section className="invite-card">
               <div className="invite-heading">
                 <h2>Invite New Employee & Assign Role</h2>
                 <span>SIMULATED INVITATION</span>
@@ -360,6 +363,7 @@ function EmployeeManagement() {
                 {message}
               </div>
             </section>
+              </ScaleIn>
           )}
 
           {/* Employee table */}
@@ -386,8 +390,8 @@ function EmployeeManagement() {
                 </thead>
 
                 <tbody>
-                  {employees.map((employee) => (
-                    <tr key={employee.id}>
+                  {employees.map((employee, index) => (
+                    <tr key={employee.id} className="animate-slide-up" style={{ animationDelay: `${index * 50}ms` }}>
                       <td className="employee-id">
                         {employee.id}
                       </td>
@@ -502,6 +506,7 @@ function EmployeeManagement() {
         </div>
       )}
     </div>
+    </SlideUp>
   );
 }
 

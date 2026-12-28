@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { routes } from '../../routes';
 import { authService } from '../../services/auth/auth.service';
+import { SlideUp, ScaleIn, Skeleton } from '../../components/animations';
 
 export function VerifyEmailPage() {
   const [status, setStatus] = useState('verifying'); // verifying, success, error
@@ -45,20 +46,23 @@ export function VerifyEmailPage() {
 
   if (status === 'verifying') {
     return (
+      <SlideUp duration={500} delay={60}>
       <div className="auth-page verify-email-page">
         <div className="auth-container">
           <div className="auth-card">
             <div className="auth-header">
               <h1>Verifying Email</h1>
-              <div className="spinner"></div>
+              <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
             </div>
           </div>
         </div>
       </div>
+      </SlideUp>
     );
   }
 
   return (
+    <SlideUp duration={500} delay={60}>
     <div className="auth-page verify-email-page">
       <div className="auth-container">
         <div className="auth-card">
@@ -66,9 +70,11 @@ export function VerifyEmailPage() {
             <h1>{status === 'success' ? 'Email Verified' : 'Verification Failed'}</h1>
           </div>
 
+          <ScaleIn duration={400} delay={50}>
           <div className={`alert alert-${status === 'success' ? 'success' : 'error'}`}>
             {message}
           </div>
+          </ScaleIn>
 
           <div className="auth-actions">
             {status === 'success' ? (
@@ -89,6 +95,7 @@ export function VerifyEmailPage() {
         </div>
       </div>
     </div>
+    </SlideUp>
   );
 }
 

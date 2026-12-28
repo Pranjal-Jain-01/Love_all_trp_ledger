@@ -1,12 +1,14 @@
-import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useApi } from '../../hooks/useApi';
+import { apiClient } from '../../services/api';
+import DataError from '../../components/common/DataError';
+import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
 
 export function FieldSubmitActivityPage() {
-  const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
   const [formData, setFormData] = useState({
-    programme: 'PRG-EDU-02 — Rural STEM Bridge Labs',
+    programme: '',
     activityDate: '2026-12-16',
     activityTitle: '',
     location: 'Bhor Taluka, Pune District',
@@ -14,6 +16,19 @@ export function FieldSubmitActivityPage() {
     expense: '18,400',
     fieldSummary: '',
   });
+
+  // Backend data: available programmes for the dropdown.
+  const {
+    data: programmesData,
+    loading: programmesLoading,
+    error: programmesError,
+    refetch: refetchProgrammes,
+  } = useApi(() => apiClient.get('/programmes'), []);
+
+  const programmes = (programmesData?.data ?? []).map((p) => ({
+    value: p.id || p.name || '',
+    label: p.name || p.title || 'Unnamed Programme',
+  }));
 
   const handleChange = (e) => {
     const { name, value, type } = e.target;
@@ -29,7 +44,7 @@ export function FieldSubmitActivityPage() {
     setTimeout(() => setShowSaved(false), 3000);
   };
 
-  // Mock evidence files
+  // Mock evidence files (attachment UI only; not part of the submission payload).
   const evidenceFiles = [
     {
       name: 'bhor_kit_handover_sim.jpg',
@@ -45,13 +60,9 @@ export function FieldSubmitActivityPage() {
     }
   ];
 
-  const programmes = [
-    { value: 'PRG-EDU-02 — Rural STEM Bridge Labs', label: 'PRG-EDU-02 — Rural STEM Bridge Labs' },
-    { value: 'PRG-FOD-01 — Mid-Day Nutrition Drive', label: 'PRG-FOD-01 — Mid-Day Nutrition Drive' }
-  ];
-
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
+    <SlideUp duration={500} delay={60}>
+      <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       {/* Persistent Deep Umber Sidebar */}
       <aside className="hidden lg:flex lg:w-[260px] shrink-0 bg-umber text-on-umber flex-col justify-between min-h-screen border-r border-umber-hover">
         <div className="flex flex-col">
@@ -75,6 +86,11 @@ export function FieldSubmitActivityPage() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
                 <span>Submit Activity Record</span>
               </a>
+              <a href="/field-submissions" aria-current="page" className="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-md">
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
+                <span>My Submission</span>
+              </a>
+              
               <a href="/field-submissions" className="flex items-center justify-between gap-gutter-sm px-gutter-sm py-2.5 rounded text-umber-container/85 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors">
                 <span className="flex items-center gap-gutter-sm">
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
@@ -131,7 +147,6 @@ export function FieldSubmitActivityPage() {
             </nav>
           </div>
           <div className="flex items-center gap-gutter-md shrink-0">
-            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">SIMULATED DATA</span>
             <div className="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant">
               <div className="w-8 h-8 rounded-full bg-umber text-on-umber flex items-center justify-center font-label text-label-md shrink-0">VP</div>
               <div className="hidden sm:flex flex-col">
@@ -148,128 +163,143 @@ export function FieldSubmitActivityPage() {
             <p className="font-body text-body-md text-on-surface-variant">Record completed programme fieldwork and attach supporting receipts, photos, or attendance logs.</p>
           </div>
 
-          <div id="activity-saved" role="status" hidden={!showSaved} className="flex items-center gap-gutter-sm p-gutter-md rounded-md bg-success-container border border-success/25 text-on-success-container">
-            <span className="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
-            <p className="font-body text-body-sm">Activity record ACT-2026-107 submitted to Supervisor queue (SIMULATED).</p>
-          </div>
+          <ScaleIn duration={400} delay={50}>
+            <div id="activity-saved" role="status" hidden={!showSaved} className="flex items-center gap-gutter-sm p-gutter-md rounded-md bg-success-container border border-success/25 text-on-success-container">
+              <span className="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
+              <p className="font-body text-body-sm">Activity record submitted to Supervisor queue.</p>
+            </div>
+          </ScaleIn>
 
-          <form id="activity-form" onSubmit={handleSubmit} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-lg text-on-surface">Assigned Programme</span>
-                <select
-                  name="programme"
-                  value={formData.programme}
-                  onChange={handleChange}
-                  className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                >
-                  {programmes.map((p, i) => (
-                    <option key={i} value={p.value}>{p.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-lg text-on-surface">Activity Date</span>
-                <input
-                  type="date"
-                  name="activityDate"
-                  value={formData.activityDate}
-                  onChange={handleChange}
-                  className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs md:col-span-2">
-                <span className="font-label text-label-lg text-on-surface">Activity Title</span>
-                <input
-                  type="text"
-                  name="activityTitle"
-                  placeholder="e.g. Science Kit Delivery & Lab Setup — Bhor High School"
-                  value={formData.activityTitle}
-                  onChange={handleChange}
-                  className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                />
-              </label>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-lg text-on-surface">District / Village Location</span>
-                <input
-                  type="text"
-                  name="location"
-                  value={formData.location}
-                  onChange={handleChange}
-                  className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-gutter-sm">
+          {programmesError ? (
+            <DataError onRetry={refetchProgrammes} />
+          ) : programmesLoading ? (
+            <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
+              <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">hourglass_empty</span>
+              <p className="font-body text-body-md text-on-surface-variant">Loading Programmes…</p>
+            </div>
+          ) : (
+            <ScaleIn duration={400} delay={50}>
+              <form id="activity-form" onSubmit={handleSubmit} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                 <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-lg text-on-surface">Beneficiaries</span>
-                  <input
-                    type="number"
-                    name="beneficiaries"
-                    value={formData.beneficiaries}
+                  <span className="font-label text-label-lg text-on-surface">Assigned Programme</span>
+                  <select
+                    name="programme"
+                    value={formData.programme}
                     onChange={handleChange}
-                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                  />
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  >
+                    <option value="">Select a programme</option>
+                    {programmes.map((p, i) => (
+                      <option key={i} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
                 </label>
                 <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-lg text-on-surface">Expense (INR)</span>
+                  <span className="font-label text-label-lg text-on-surface">Activity Date</span>
+                  <input
+                    type="date"
+                    name="activityDate"
+                    value={formData.activityDate}
+                    onChange={handleChange}
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
+                <label className="flex flex-col gap-gutter-xs md:col-span-2">
+                  <span className="font-label text-label-lg text-on-surface">Activity Title</span>
                   <input
                     type="text"
-                    name="expense"
-                    value={formData.expense}
+                    name="activityTitle"
+                    placeholder="e.g. Science Kit Delivery & Lab Setup — Bhor High School"
+                    value={formData.activityTitle}
                     onChange={handleChange}
-                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-lg text-on-surface">District / Village Location</span>
+                  <input
+                    type="text"
+                    name="location"
+                    value={formData.location}
+                    onChange={handleChange}
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
+                <div className="grid grid-cols-2 gap-gutter-sm">
+                  <label className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-lg text-on-surface">Beneficiaries</span>
+                    <input
+                      type="number"
+                      name="beneficiaries"
+                      value={formData.beneficiaries}
+                      onChange={handleChange}
+                      className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-lg text-on-surface">Expense (INR)</span>
+                    <input
+                      type="text"
+                      name="expense"
+                      value={formData.expense}
+                      onChange={handleChange}
+                      className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                    />
+                  </label>
+                </div>
+                <label className="flex flex-col gap-gutter-xs md:col-span-2">
+                  <span className="font-label text-label-lg text-on-surface">Field Summary &amp; Notes</span>
+                  <textarea
+                    name="fieldSummary"
+                    rows={3}
+                    placeholder="Describe items distributed, session outcomes, and any field observations..."
+                    value={formData.fieldSummary}
+                    onChange={handleChange}
+                    className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
                   />
                 </label>
               </div>
-              <label className="flex flex-col gap-gutter-xs md:col-span-2">
-                <span className="font-label text-label-lg text-on-surface">Field Summary &amp; Notes</span>
-                <textarea
-                  name="fieldSummary"
-                  rows={3}
-                  placeholder="Describe items distributed, session outcomes, and any field observations..."
-                  value={formData.fieldSummary}
-                  onChange={handleChange}
-                  className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                />
-              </label>
-            </div>
 
-            {/* Supporting Evidence Section */}
-            <section className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-md">
-              <div className="flex items-center justify-between gap-gutter-sm">
-                <h2 className="font-title text-title-md text-umber">Supporting Evidence Attachments</h2>
-                <span className="font-label text-label-sm text-on-surface-variant">SIMULATED EVIDENCE QUEUE</span>
-              </div>
-              <div className="border-2 border-dashed border-outline-variant rounded-md p-gutter-lg bg-surface-container-low flex flex-col items-center text-center gap-gutter-xs">
-                <span className="material-symbols-outlined text-[28px] text-primary" aria-hidden="true">cloud_upload</span>
-                <p className="font-label text-label-md text-umber">Attach field photos, signed attendance sheets, or vendor receipts</p>
-                <p className="font-body text-body-sm text-on-surface-variant">PDF, JPG, or PNG · Max 10 MB per file (SIMULATED)</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                {evidenceFiles.map((file, i) => (
-                  <div key={i} className="p-gutter-sm rounded border border-outline-variant bg-surface-container-low flex items-center justify-between gap-gutter-sm">
-                    <div className="min-w-0">
-                      <p className="font-mono text-mono-sm text-umber truncate">{file.name}</p>
-                      <p className="font-body text-body-sm text-on-surface-variant">{file.location}</p>
+              {/* Supporting Evidence Section */}
+              <section className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-md">
+                <div className="flex items-center justify-between gap-gutter-sm">
+                  <h2 className="font-title text-title-md text-umber">Supporting Evidence Attachments</h2>
+                  <span className="font-label text-label-sm text-on-surface-variant">Evidence Queue</span>
+                </div>
+                <div className="border-2 border-dashed border-outline-variant rounded-md p-gutter-lg bg-surface-container-low flex flex-col items-center text-center gap-gutter-xs">
+                  <span className="material-symbols-outlined text-[28px] text-primary" aria-hidden="true">cloud_upload</span>
+                  <p className="font-label text-label-md text-umber">Attach field photos, signed attendance sheets, or vendor receipts</p>
+                  <p className="font-body text-body-sm text-on-surface-variant">PDF, JPG, or PNG · Max 10 MB per file</p>
+                </div>
+                <StaggeredList stagger={70} className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                  {evidenceFiles.map((file, i) => (
+                    <div key={i} className="p-gutter-sm rounded border border-outline-variant bg-surface-container-low flex items-center justify-between gap-gutter-sm">
+                      <div className="min-w-0">
+                        <p className="font-mono text-mono-sm text-umber truncate">{file.name}</p>
+                        <p className="font-body text-body-sm text-on-surface-variant">{file.location}</p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full ${file.statusClass} font-label text-label-sm shrink-0`}>{file.status}</span>
                     </div>
-                    <span className={`px-2 py-0.5 rounded-full ${file.statusClass} font-label text-label-sm shrink-0`}>{file.status}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </StaggeredList>
+              </section>
 
-            <div className="pt-gutter-md border-t border-outline-variant flex justify-end gap-gutter-sm">
-              <button
-                type="submit"
-                className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer"
-              >
-                <span>Submit for Supervisor Verification</span>
-              </button>
-            </div>
-          </form>
+              <div className="pt-gutter-md border-t border-outline-variant flex justify-end gap-gutter-sm">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer"
+                >
+                  <span>Submit for Supervisor Verification</span>
+                </button>
+              </div>
+            </form>
+            </ScaleIn>
+          )}
         </main>
       </div>
-    </div>
+      </div>
+    </SlideUp>
   );
 }
 
