@@ -64,15 +64,16 @@ const {
   VERIFICATION_STATUS,
   BLOCK_STATUS
 } = require('../../src/ledger-prototype/signature.service');
-const { generateAllKeys, keysDir } = require('../../src/ledger-prototype/generateKeys');
+const { configureKeysDirectoryForTests } = require('../../src/ledger-prototype/generateKeys');
+const { createIsolatedDatabases } = require('./isolatedDatabases');
 const { insertEvent, clearAllEvents, getEventCount, getEventVerificationData } = require('../../src/ledger-prototype/eventRepository');
 const { SIMULATED_EVENTS } = require('../../src/ledger-prototype/seedEvents');
 const { verifyEventHash } = require('../../src/ledger-prototype/eventHash.service');
 const { computeBlockHash } = require('../../src/ledger-prototype/block.service');
 
 // Test database paths
-const testDataDir = path.join(__dirname, '..', '..', 'data');
-const testSigningKeysDir = path.join(testDataDir, 'signing-keys-test');
+let isolatedDatabases;
+let testSigningKeysDir;
 
 // Helper to generate test keys in isolated directory
 function generateTestKeys() {
@@ -121,6 +122,9 @@ let originalBlockHashes = {};
 
 // Setup and teardown
 beforeAll(() => {
+  isolatedDatabases = createIsolatedDatabases();
+  testSigningKeysDir = path.join(isolatedDatabases.root, 'signing-keys');
+  configureKeysDirectoryForTests(testSigningKeysDir, isolatedDatabases.root);
   // Generate test keys
   generateTestKeys();
 
@@ -149,13 +153,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  closeDatabase();
-  closePrivateLedger();
-
-  // Clean up test keys
-  if (fs.existsSync(testSigningKeysDir)) {
-    fs.rmSync(testSigningKeysDir, { recursive: true, force: true });
-  }
+  if (isolatedDatabases) isolatedDatabases.closeAndRemove();
 });
 
 beforeEach(() => {

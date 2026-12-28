@@ -128,6 +128,7 @@ function getAllMealRecords(approvalState) {
  * Clears all meal records (for testing/reset).
  */
 function clearAllMealRecords() {
+  db.assertSafeToResetDatabase();
   const database = db.getDatabase();
   const result = database.prepare('DELETE FROM meal_records').run();
   return result.changes;

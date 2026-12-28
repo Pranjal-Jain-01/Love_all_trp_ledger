@@ -19,15 +19,18 @@ const { insertEvent, getEventById, getAllEvents, getEventVerificationData, getEv
 const { canonicalizeEvent } = require('../../src/ledger-prototype/eventCanonicalizer');
 const { generateEventHash, verifyEventHash, saltToHex, hexToSalt, SALT_LENGTH, HASH_ENCODING } = require('../../src/ledger-prototype/eventHash.service');
 const { SIMULATED_EVENTS } = require('../../src/ledger-prototype/seedEvents');
+const { createIsolatedDatabases } = require('./isolatedDatabases');
+let isolatedDatabases;
 
 // Initialize database before all tests
 beforeAll(() => {
+  isolatedDatabases = createIsolatedDatabases();
   initializeDatabase();
 });
 
 // Close database after all tests
 afterAll(() => {
-  closeDatabase();
+  if (isolatedDatabases) isolatedDatabases.closeAndRemove();
 });
 
 // Clear events before each test for isolation

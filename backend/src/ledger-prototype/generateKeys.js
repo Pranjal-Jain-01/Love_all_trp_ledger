@@ -14,13 +14,51 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { validateTestMarker, validateIsolatedPath } = require('./isolatedTestPaths');
 
 // Signing keys directory
-const keysDir = path.join(__dirname, '..', '..', 'data', 'signing-keys');
+const defaultKeysDir = path.join(__dirname, '..', '..', 'data', 'signing-keys');
+let activeKeysDir = defaultKeysDir;
+let isolatedTestRoot = null;
 
-// Ensure directory exists with restricted permissions
-if (!fs.existsSync(keysDir)) {
-  fs.mkdirSync(keysDir, { recursive: true, mode: 0o700 });
+function configureKeysDirectoryForTests(candidatePath, rootPath) {
+  const checked = validateIsolatedPath(candidatePath, rootPath, 'signing-keys', 'directory', { mustNotExist: true });
+  validateTestMarker(rootPath);
+  activeKeysDir = checked.targetPath;
+  isolatedTestRoot = checked.rootPath;
+  return activeKeysDir;
+}
+
+function getKeysDirectory() {
+  if (activeKeysDir !== defaultKeysDir) {
+    validateTestMarker(isolatedTestRoot);
+    validateIsolatedPath(activeKeysDir, isolatedTestRoot, 'signing-keys', 'directory');
+  }
+  if (!fs.existsSync(activeKeysDir)) fs.mkdirSync(activeKeysDir, { recursive: true, mode: 0o700 });
+  return activeKeysDir;
+}
+
+function assertTestKeyFilePath(filePath) {
+  if (activeKeysDir === defaultKeysDir) return;
+  const keysDirectory = getKeysDirectory();
+  if (path.dirname(path.resolve(filePath)) !== keysDirectory) {
+    throw new Error('Isolated test key file must be inside its configured key directory');
+  }
+  let stat;
+  try {
+    stat = fs.lstatSync(filePath);
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw error;
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error('Symlinked or non-file test signing keys are not allowed');
+  }
+  const realFile = fs.realpathSync.native ? fs.realpathSync.native(filePath) : fs.realpathSync(filePath);
+  const realDirectory = fs.realpathSync.native ? fs.realpathSync.native(keysDirectory) : fs.realpathSync(keysDirectory);
+  if (path.dirname(realFile) !== realDirectory) {
+    throw new Error('Test signing key resolves outside its configured directory');
+  }
 }
 
 /**
@@ -34,8 +72,11 @@ function generateKeyPair(role) {
     privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
   });
 
+  const keysDir = getKeysDirectory();
   const privateKeyPath = path.join(keysDir, `${role.toLowerCase()}-private.pem`);
   const publicKeyPath = path.join(keysDir, `${role.toLowerCase()}-public.pem`);
+  assertTestKeyFilePath(privateKeyPath);
+  assertTestKeyFilePath(publicKeyPath);
 
   // Check if keys already exist
   if (fs.existsSync(privateKeyPath) && fs.existsSync(publicKeyPath)) {
@@ -89,8 +130,11 @@ function generateKeyPair(role) {
  * @returns {Object} Key metadata
  */
 function loadKeyPair(role) {
+  const keysDir = getKeysDirectory();
   const privateKeyPath = path.join(keysDir, `${role.toLowerCase()}-private.pem`);
   const publicKeyPath = path.join(keysDir, `${role.toLowerCase()}-public.pem`);
+  assertTestKeyFilePath(privateKeyPath);
+  assertTestKeyFilePath(publicKeyPath);
 
   if (!fs.existsSync(privateKeyPath) || !fs.existsSync(publicKeyPath)) {
     throw new Error(`Keys for ${role} not found. Run generateKeys.js first.`);
@@ -111,6 +155,58 @@ function loadKeyPair(role) {
     publicKey,
     fingerprint
   };
+}
+
+/**
+ * Loads only an existing public key without creating the key directory or files.
+ * Used by read-only signature verification, which must fail closed when setup is absent.
+ */
+function loadPublicKeyReadOnly(role) {
+  if (role !== 'FOUNDATION' && role !== 'INDEPENDENT_WITNESS') {
+    throw new Error('Invalid signer role');
+  }
+
+  let keysDir = activeKeysDir;
+  if (activeKeysDir !== defaultKeysDir) {
+    validateTestMarker(isolatedTestRoot);
+    keysDir = validateIsolatedPath(
+      activeKeysDir,
+      isolatedTestRoot,
+      'signing-keys',
+      'directory',
+      { mustExist: true }
+    ).targetPath;
+  }
+
+  let directoryStat;
+  try {
+    directoryStat = fs.lstatSync(keysDir);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error('Signing key directory is not already available');
+    throw error;
+  }
+  if (directoryStat.isSymbolicLink() || !directoryStat.isDirectory()) {
+    throw new Error('Signing key directory is unsafe');
+  }
+
+  const keyPath = path.join(keysDir, `${role.toLowerCase()}-public.pem`);
+  let keyStat;
+  try {
+    keyStat = fs.lstatSync(keyPath);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error('Required signer public key is not already available');
+    throw error;
+  }
+  if (keyStat.isSymbolicLink() || !keyStat.isFile()) {
+    throw new Error('Signer public key is unsafe');
+  }
+
+  const realDirectory = fs.realpathSync.native ? fs.realpathSync.native(keysDir) : fs.realpathSync(keysDir);
+  const realKey = fs.realpathSync.native ? fs.realpathSync.native(keyPath) : fs.realpathSync(keyPath);
+  if (path.dirname(realKey) !== realDirectory) {
+    throw new Error('Signer public key resolves outside its configured directory');
+  }
+  return fs.readFileSync(keyPath, 'utf8');
 }
 
 /**
@@ -148,7 +244,7 @@ function generateAllKeys() {
   console.log('   • They do NOT represent real Foundation or witness credentials');
 
   console.log('\n✅ Key generation complete!');
-  console.log('\n📁 Keys stored in:', keysDir);
+  console.log('\n📁 Keys stored in:', getKeysDirectory());
   console.log('🔒 Private key permissions: 0o600 (owner read/write only)');
 
   return { foundation, witness };
@@ -167,6 +263,9 @@ if (require.main === module) {
 module.exports = {
   generateKeyPair,
   loadKeyPair,
+  loadPublicKeyReadOnly,
   generateAllKeys,
-  keysDir
+  configureKeysDirectoryForTests,
+  get keysDir() { return activeKeysDir; },
+  getKeysDirectory
 };

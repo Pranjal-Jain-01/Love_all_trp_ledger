@@ -19,6 +19,7 @@ jest.mock("../../src/storage/storage.service.js", () => ({
 
 const express = require("express");
 const request = require("supertest");
+const { uploadToImageKit } = require("../../src/storage/storage.service");
 
 const { getDatabase: getEventDb } = require("../../src/ledger-prototype/database");
 const {
@@ -27,6 +28,8 @@ const {
 } = require("../../src/ledger-prototype/seedMealRecords");
 
 const prototypeLedgerRoutes = require("../../src/routes/prototype-ledger.routes");
+const { createIsolatedDatabases } = require("../ledger-prototype/isolatedDatabases");
+let isolatedDatabases;
 
 const app = express();
 app.use(express.json());
@@ -56,6 +59,10 @@ function seedTestRecord() {
   );
 }
 
+beforeAll(() => {
+  isolatedDatabases = createIsolatedDatabases();
+});
+
 beforeEach(() => {
   initializeMealRecordsTable();
   clearAllMealRecords();
@@ -63,7 +70,20 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  clearAllMealRecords();
+  let resetError;
+  try {
+    if (isolatedDatabases) clearAllMealRecords();
+  } catch (error) {
+    resetError = error;
+  } finally {
+    try {
+      if (isolatedDatabases) isolatedDatabases.closeAndRemove();
+    } catch (cleanupError) {
+      if (!resetError) throw cleanupError;
+      resetError.cleanupErrors = [...(resetError.cleanupErrors || []), cleanupError];
+    }
+  }
+  if (resetError) throw resetError;
 });
 
 describe("Meal Evidence Upload API", () => {

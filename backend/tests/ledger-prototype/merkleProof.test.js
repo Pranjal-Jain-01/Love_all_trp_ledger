@@ -22,6 +22,8 @@ const { SIMULATED_EVENTS } = require('../../src/ledger-prototype/seedEvents');
 const { initializePrivateLedger, buildBlocks, closePrivateLedger, clearAllBlocks, getPrivateLedgerDb } = require('../../src/ledger-prototype/block.service');
 
 const crypto = require('crypto');
+const { createIsolatedDatabases } = require('./isolatedDatabases');
+let isolatedDatabases;
 
 function generateTestHash(seed) {
   return crypto.createHash('sha256').update(`test-${seed}`).digest('hex');
@@ -30,13 +32,13 @@ function generateTestHash(seed) {
 describe('Merkle Proof Service', () => {
 
   beforeAll(() => {
+    isolatedDatabases = createIsolatedDatabases();
     initializeDatabase();
     initializePrivateLedger();
   });
 
   afterAll(() => {
-    closeDatabase();
-    closePrivateLedger();
+  if (isolatedDatabases) isolatedDatabases.closeAndRemove();
   });
 
   beforeEach(() => {

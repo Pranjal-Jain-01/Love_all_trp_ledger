@@ -10,6 +10,7 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { validateTestMarker, validateIsolatedSqlitePath } = require('./isolatedTestPaths');
 const { buildMerkleTree } = require('./merkleTree.service');
 const { getEventVerificationData, getAllEvents } = require('./eventRepository');
 const { initializeDatabase: initEventDb } = require('./database');
@@ -22,9 +23,28 @@ const PAIRING_RULE = 'duplicate-last-if-odd';
 
 // Database path for private ledger (separate from event database)
 const dataDir = path.join(__dirname, '..', '..', 'data');
-const privateLedgerPath = path.join(dataDir, 'private-ledger.sqlite');
+const defaultPrivateLedgerPath = path.join(dataDir, 'private-ledger.sqlite');
+let privateLedgerPath = defaultPrivateLedgerPath;
+let isolatedTestRoot = null;
 
 let privateLedgerDb = null;
+
+function configurePrivateLedgerPathForTests(candidatePath, rootPath) {
+  if (privateLedgerDb) throw new Error('Cannot change the private ledger path after opening the connection');
+  const checked = validateIsolatedSqlitePath(candidatePath, rootPath, 'private-ledger.sqlite', { mustNotExist: true });
+  validateTestMarker(rootPath);
+  privateLedgerPath = checked.targetPath;
+  isolatedTestRoot = checked.rootPath;
+  return privateLedgerPath;
+}
+
+function assertSafeToReset() {
+  if (!isolatedTestRoot || privateLedgerPath === defaultPrivateLedgerPath) {
+    throw new Error('Refusing to reset the default private ledger; an isolated test database is required');
+  }
+  validateTestMarker(isolatedTestRoot);
+  validateIsolatedSqlitePath(privateLedgerPath, isolatedTestRoot, 'private-ledger.sqlite');
+}
 
 /**
  * Initializes the private ledger database
@@ -35,6 +55,8 @@ function initializePrivateLedger() {
     return privateLedgerDb;
   }
 
+  if (privateLedgerPath !== defaultPrivateLedgerPath) assertSafeToReset();
+  else if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
   privateLedgerDb = new Database(privateLedgerPath);
   privateLedgerDb.pragma('journal_mode = WAL');
   privateLedgerDb.pragma('foreign_keys = ON');
@@ -79,6 +101,14 @@ function initializePrivateLedger() {
 function getPrivateLedgerDb() {
   if (!privateLedgerDb) {
     initializePrivateLedger();
+  }
+  return privateLedgerDb;
+}
+
+// Read-only callers must not trigger SQLite initialization or schema creation.
+function getInitializedPrivateLedgerDb() {
+  if (!privateLedgerDb) {
+    throw new Error('Private ledger database is not already initialized');
   }
   return privateLedgerDb;
 }
@@ -487,6 +517,7 @@ function verifyBlockHash(blockNumber) {
  * @returns {number} Number of deleted blocks
  */
 function clearAllBlocks() {
+  assertSafeToReset();
   const ledgerDb = getPrivateLedgerDb();
   ledgerDb.prepare('DELETE FROM ledger_block_events').run();
   const result = ledgerDb.prepare('DELETE FROM ledger_blocks').run();
@@ -496,6 +527,7 @@ function clearAllBlocks() {
 module.exports = {
   initializePrivateLedger,
   getPrivateLedgerDb,
+  getInitializedPrivateLedgerDb,
   closePrivateLedger,
   computeBlockHash,
   buildBlocks,
@@ -505,7 +537,10 @@ module.exports = {
   verifyBlockChain,
   verifyBlockHash,
   clearAllBlocks,
-  privateLedgerPath,
+  configurePrivateLedgerPathForTests,
+  assertSafeToResetDatabase: assertSafeToReset,
+  get privateLedgerPath() { return privateLedgerPath; },
+  getPrivateLedgerPath: () => privateLedgerPath,
   GENESIS_PREVIOUS_HASH,
   BLOCK_VERSION,
   PAIRING_RULE
