@@ -1,108 +1,46 @@
 /**
- * Event Canonicalizer for Ledger Prototype
+ * Canonical serialization for simulated ledger events.
  *
- * Provides deterministic serialization of financial event records.
- * The same logical event will always produce the same canonical representation.
- *
- * Key requirements:
- * - Deterministic property ordering (alphabetical)
- * - Normalized timestamps (ISO 8601 UTC)
- * - Preserved decimal strings for amounts
- * - Rejection of undefined/null/unsupported fields
- * - No reliance on JSON.stringify property ordering (which is not guaranteed)
+ * Contribution and meal events have separate schemas so meal counts are never
+ * represented as financial amounts or other contribution-only fields.
  */
 
-const SUPPORTED_FIELDS = [
+const COMMON_FIELDS = [
   'eventId',
   'organisationRef',
   'sequenceNumber',
   'eventType',
   'sourceRecordReference',
+  'occurredAt',
+  'simulated'
+];
+
+const CONTRIBUTION_FIELDS = [
+  ...COMMON_FIELDS,
   'sourceOrigin',
   'fundNature',
   'receiptType',
   'purposeCategory',
   'amount',
-  'currency',
-  'occurredAt',
-  'simulated'
+  'currency'
 ];
 
-const VALID_EVENT_TYPES = ['CONTRIBUTION_RECEIVED'];
+const MEAL_FIELDS = [...COMMON_FIELDS, 'mealCount'];
+const SUPPORTED_FIELDS = [...new Set([...CONTRIBUTION_FIELDS, ...MEAL_FIELDS])];
+const VALID_EVENT_TYPES = ['CONTRIBUTION_RECEIVED', 'MEAL_DISTRIBUTION_VERIFIED'];
 const VALID_SOURCE_ORIGINS = ['DOMESTIC', 'FOREIGN'];
 const VALID_FUND_NATURES = ['GENERAL', 'CORPUS'];
 const VALID_RECEIPT_TYPES = ['CSR', 'DONATION', 'MEMBERSHIP_FEE'];
 const VALID_PURPOSE_CATEGORIES = ['FOOD', 'EDUCATION', 'HEALTHCARE', 'BIO_DIVERSITY', 'OPERATIONS'];
 
-/**
- * Validates and normalizes a timestamp to ISO 8601 UTC
- * @param {string} timestamp - Timestamp string
- * @returns {string} Normalized ISO 8601 UTC timestamp
- * @throws {Error} If timestamp is invalid
- */
 function normalizeTimestamp(timestamp) {
   const date = new Date(timestamp);
-  if (isNaN(date.getTime())) {
-    throw new Error(`Invalid timestamp: ${timestamp}`);
-  }
-  // Ensure UTC with milliseconds
+  if (isNaN(date.getTime())) throw new Error(`Invalid timestamp: ${timestamp}`);
   return date.toISOString();
 }
 
-/**
- * Validates an event field against allowed values
- * @param {string} field - Field name
- * @param {*} value - Field value
- * @throws {Error} If value is invalid
- */
-function validateField(field, value) {
+function validateCommonField(field, value) {
   switch (field) {
-    case 'eventType':
-      if (!VALID_EVENT_TYPES.includes(value)) {
-        throw new Error(`Invalid eventType: ${value}. Must be one of: ${VALID_EVENT_TYPES.join(', ')}`);
-      }
-      break;
-    case 'sourceOrigin':
-      if (!VALID_SOURCE_ORIGINS.includes(value)) {
-        throw new Error(`Invalid sourceOrigin: ${value}. Must be one of: ${VALID_SOURCE_ORIGINS.join(', ')}`);
-      }
-      break;
-    case 'fundNature':
-      if (!VALID_FUND_NATURES.includes(value)) {
-        throw new Error(`Invalid fundNature: ${value}. Must be one of: ${VALID_FUND_NATURES.join(', ')}`);
-      }
-      break;
-    case 'receiptType':
-      if (!VALID_RECEIPT_TYPES.includes(value)) {
-        throw new Error(`Invalid receiptType: ${value}. Must be one of: ${VALID_RECEIPT_TYPES.join(', ')}`);
-      }
-      break;
-    case 'purposeCategory':
-      if (!VALID_PURPOSE_CATEGORIES.includes(value)) {
-        throw new Error(`Invalid purposeCategory: ${value}. Must be one of: ${VALID_PURPOSE_CATEGORIES.join(', ')}`);
-      }
-      break;
-    case 'currency':
-      if (value !== 'INR') {
-        throw new Error(`Invalid currency: ${value}. Must be INR`);
-      }
-      break;
-    case 'simulated':
-      if (value !== true) {
-        throw new Error(`Invalid simulated: ${value}. Must be true for prototype events`);
-      }
-      break;
-    case 'amount':
-      // Validate decimal string format
-      if (!/^\d+\.\d{2}$/.test(value)) {
-        throw new Error(`Invalid amount format: ${value}. Must be decimal string with 2 decimal places (e.g., "50000.00")`);
-      }
-      break;
-    case 'sequenceNumber':
-      if (!Number.isInteger(value) || value < 1) {
-        throw new Error(`Invalid sequenceNumber: ${value}. Must be a positive integer`);
-      }
-      break;
     case 'eventId':
     case 'organisationRef':
     case 'sourceRecordReference':
@@ -110,19 +48,52 @@ function validateField(field, value) {
         throw new Error(`Invalid ${field}: must be a non-empty string`);
       }
       break;
+    case 'sequenceNumber':
+      if (!Number.isInteger(value) || value < 1) {
+        throw new Error(`Invalid sequenceNumber: ${value}. Must be a positive integer`);
+      }
+      break;
+    case 'simulated':
+      if (value !== true) throw new Error(`Invalid simulated: ${value}. Must be true for prototype events`);
+      break;
+    case 'occurredAt':
+      return normalizeTimestamp(value);
   }
+  return value;
 }
 
-/**
- * Creates a canonical representation of an event record.
- * Uses deterministic property ordering (alphabetical by field name).
- *
- * @param {Object} event - Raw event object
- * @returns {string} Canonical JSON string
- * @throws {Error} If event is invalid or contains unsupported fields
- */
+function validateContributionField(field, value) {
+  switch (field) {
+    case 'sourceOrigin':
+      if (!VALID_SOURCE_ORIGINS.includes(value)) throw new Error(`Invalid sourceOrigin: ${value}`);
+      break;
+    case 'fundNature':
+      if (!VALID_FUND_NATURES.includes(value)) throw new Error(`Invalid fundNature: ${value}`);
+      break;
+    case 'receiptType':
+      if (!VALID_RECEIPT_TYPES.includes(value)) throw new Error(`Invalid receiptType: ${value}`);
+      break;
+    case 'purposeCategory':
+      if (!VALID_PURPOSE_CATEGORIES.includes(value)) throw new Error(`Invalid purposeCategory: ${value}`);
+      break;
+    case 'currency':
+      if (value !== 'INR') throw new Error(`Invalid currency: ${value}. Must be INR`);
+      break;
+    case 'amount':
+      if (typeof value !== 'string' || !/^\d+\.\d{2}$/.test(value)) {
+        throw new Error(`Invalid amount format: ${value}. Must be decimal string with 2 decimal places (e.g., "50000.00")`);
+      }
+      break;
+  }
+  return value;
+}
+
+/** Creates a deterministic canonical JSON representation of a supported event. */
 function canonicalizeEvent(event) {
-  // Check for unsupported fields
+  if (!event || typeof event !== 'object' || Array.isArray(event)) {
+    throw new Error('Event must be an object');
+  }
+
   const eventKeys = Object.keys(event);
   for (const key of eventKeys) {
     if (!SUPPORTED_FIELDS.includes(key)) {
@@ -130,46 +101,46 @@ function canonicalizeEvent(event) {
     }
   }
 
-  // Check for missing required fields
-  for (const field of SUPPORTED_FIELDS) {
-    if (!(field in event)) {
-      throw new Error(`Missing required field: ${field}`);
-    }
+  if (!VALID_EVENT_TYPES.includes(event.eventType)) {
+    throw new Error(`Invalid eventType: ${event.eventType}. Must be one of: ${VALID_EVENT_TYPES.join(', ')}`);
+  }
+
+  const requiredFields = event.eventType === 'MEAL_DISTRIBUTION_VERIFIED'
+    ? MEAL_FIELDS
+    : CONTRIBUTION_FIELDS;
+  const allowedFields = new Set(requiredFields);
+
+  for (const key of eventKeys) {
+    if (!allowedFields.has(key)) throw new Error(`Unsupported field for ${event.eventType}: ${key}`);
+  }
+  for (const field of requiredFields) {
+    if (!(field in event)) throw new Error(`Missing required field: ${field}`);
     if (event[field] === undefined || event[field] === null) {
       throw new Error(`Field ${field} cannot be null or undefined`);
     }
   }
 
-  // Validate each field
-  for (const field of SUPPORTED_FIELDS) {
-    validateField(field, event[field]);
-  }
-
-  // Create ordered object with deterministic property ordering
-  const orderedEvent = {};
-  for (const field of SUPPORTED_FIELDS.sort()) {
+  const normalized = {};
+  for (const field of [...requiredFields].sort()) {
     let value = event[field];
-    // Normalize timestamp
-    if (field === 'occurredAt') {
-      value = normalizeTimestamp(value);
+    if (COMMON_FIELDS.includes(field)) value = validateCommonField(field, value);
+    if (field === 'eventType' && !VALID_EVENT_TYPES.includes(value)) {
+      throw new Error(`Invalid eventType: ${value}`);
     }
-    orderedEvent[field] = value;
+    if (event.eventType === 'CONTRIBUTION_RECEIVED' && !COMMON_FIELDS.includes(field)) {
+      value = validateContributionField(field, value);
+    }
+    if (field === 'mealCount' && (!Number.isInteger(value) || value < 0)) {
+      throw new Error(`Invalid mealCount: ${value}. Must be a non-negative integer`);
+    }
+    normalized[field] = value;
   }
-
-  // Use JSON.stringify with deterministic ordering (keys are already sorted)
-  // JSON.stringify preserves insertion order for object keys in modern Node.js
-  return JSON.stringify(orderedEvent);
+  return JSON.stringify(normalized);
 }
 
-/**
- * Parses and validates a canonical event string back to an object
- * @param {string} canonicalEvent - Canonical JSON string
- * @returns {Object} Parsed event object
- */
 function parseCanonicalEvent(canonicalEvent) {
   try {
     const event = JSON.parse(canonicalEvent);
-    // Re-validate to ensure integrity
     canonicalizeEvent(event);
     return event;
   } catch (error) {
@@ -177,10 +148,6 @@ function parseCanonicalEvent(canonicalEvent) {
   }
 }
 
-/**
- * Gets the list of supported fields for documentation
- * @returns {string[]} List of supported field names
- */
 function getSupportedFields() {
   return [...SUPPORTED_FIELDS];
 }

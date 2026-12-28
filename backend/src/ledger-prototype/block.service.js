@@ -328,6 +328,92 @@ function buildBlocks(options = {}) {
 }
 
 /**
+ * Appends one already-stored event as a new block without rebuilding or
+ * renumbering existing blocks. The immediate transaction serializes competing
+ * writers across SQLite connections; a previously committed matching event is
+ * returned as an idempotent success.
+ */
+function appendEventToLedger(eventId) {
+  const verificationData = getEventVerificationData(eventId);
+  if (!verificationData) throw new Error(`Event ${eventId} is not present in the event repository`);
+
+  const ledgerDb = getPrivateLedgerDb();
+  const append = ledgerDb.transaction(() => {
+    const memberships = ledgerDb.prepare(
+      `SELECT block_number, event_hash, leaf_index
+       FROM ledger_block_events WHERE event_id = ? ORDER BY block_number`
+    ).all(eventId);
+
+    if (memberships.length > 1) {
+      throw new Error(`Event ${eventId} already has multiple ledger memberships`);
+    }
+    if (memberships.length === 1) {
+      const membership = memberships[0];
+      if (membership.event_hash !== verificationData.hash) {
+        throw new Error(`Stored ledger membership does not match event ${eventId}`);
+      }
+      const block = ledgerDb.prepare(
+        'SELECT block_hash FROM ledger_blocks WHERE block_number = ?'
+      ).get(membership.block_number);
+      if (!block || !verifyBlockHash(membership.block_number).valid) {
+        throw new Error(`Existing ledger block for event ${eventId} is invalid`);
+      }
+      return { created: false, blockNumber: membership.block_number, blockHash: block.block_hash };
+    }
+
+    const lastBlock = ledgerDb.prepare(
+      'SELECT block_number, block_hash FROM ledger_blocks ORDER BY block_number DESC LIMIT 1'
+    ).get();
+    if (lastBlock) {
+      const chainCheck = verifyBlockChain();
+      if (!chainCheck.valid) throw new Error('Cannot append to an invalid ledger block chain');
+    }
+
+    const event = JSON.parse(verificationData.canonicalEvent);
+    const merkleTree = buildMerkleTree([{
+      eventId,
+      eventHash: verificationData.hash,
+      sequenceNumber: event.sequenceNumber
+    }]);
+    const header = {
+      blockNumber: (lastBlock?.block_number || 0) + 1,
+      blockVersion: BLOCK_VERSION,
+      createdAt: new Date().toISOString(),
+      eventCount: 1,
+      merkleRoot: merkleTree.merkleRoot,
+      previousBlockHash: lastBlock?.block_hash || GENESIS_PREVIOUS_HASH,
+      hashAlgorithm: 'SHA-256',
+      pairingRule: PAIRING_RULE
+    };
+    const blockHash = computeBlockHash(header);
+
+    ledgerDb.prepare(`
+      INSERT INTO ledger_blocks (block_number, block_version, created_at, event_count,
+                                 merkle_root, previous_block_hash, block_hash, hash_algorithm, pairing_rule)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      header.blockNumber,
+      header.blockVersion,
+      header.createdAt,
+      header.eventCount,
+      header.merkleRoot,
+      header.previousBlockHash,
+      blockHash,
+      header.hashAlgorithm,
+      header.pairingRule
+    );
+    ledgerDb.prepare(`
+      INSERT INTO ledger_block_events (block_number, event_id, event_hash, leaf_index)
+      VALUES (?, ?, ?, ?)
+    `).run(header.blockNumber, eventId, verificationData.hash, 0);
+
+    return { created: true, blockNumber: header.blockNumber, blockHash };
+  });
+
+  return append.immediate();
+}
+
+/**
  * Gets a block by number
  * @param {number} blockNumber - Block number
  * @returns {Object|null} Block object or null
@@ -531,6 +617,7 @@ module.exports = {
   closePrivateLedger,
   computeBlockHash,
   buildBlocks,
+  appendEventToLedger,
   getBlock,
   getAllBlocks,
   getBlockEvents,
