@@ -16,6 +16,18 @@ export const authService = {
     return response;
   },
 
+  // Login NGO / field worker via organisation code (ngoid)
+  async loginNgo(credentials) {
+    const response = await apiClient.post('/auth/loginNgo', credentials);
+    if (response.accessToken) {
+      apiClient.setAuthToken(response.accessToken);
+      if (response.refreshToken) {
+        localStorage.setItem('refreshToken', response.refreshToken);
+      }
+    }
+    return response;
+  },
+
   // Register user
   async register(userData) {
     return apiClient.post('/auth/register', userData);

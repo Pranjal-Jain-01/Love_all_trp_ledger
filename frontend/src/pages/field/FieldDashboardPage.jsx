@@ -135,20 +135,7 @@ export function FieldDashboardPage() {
       href: '/field-entry',
       className: 'border border-outline-variant hover:border-primary text-umber',
     },
-    {
-      label: 'Record Activity',
-      icon: 'add_task',
-      desc: 'Submit a completed activity with details.',
-      href: '/field-submit-activity',
-      className: 'bg-primary text-on-primary hover:bg-primary-hover shadow-sm',
-    },
-    {
-      label: 'Upload Evidence',
-      icon: 'cloud_upload',
-      desc: 'Attach photos or supporting documents.',
-      href: '#evidence',
-      className: 'border border-outline-variant hover:border-primary text-umber',
-    },
+   
     {
       label: 'My Assignments',
       icon: 'assignment',
@@ -272,15 +259,15 @@ export function FieldDashboardPage() {
                 Welcome back. Here is your field activity overview for today. · Sunday, 20 Dec 2026 · {worker.organisation}
               </p>
             </div>
-            <a href="/field-submit-activity" className="inline-flex items-center justify-center gap-2 px-gutter-lg py-3 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors shadow-sm self-start">
+            <a href="/field-entry" className="inline-flex items-center justify-center gap-2 px-gutter-lg py-3 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors shadow-sm self-start">
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">add_circle</span>
-              <span>+ Record New Activity</span>
+              <span> Record New Activity</span>
             </a>
           </section>
 
           {/* Daily Overview Cards */}
           <section aria-label="Daily overview metrics" className="mt-gutter-md grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
-            <StaggeredList stagger={70}>
+            
               {statusCards.map((card, i) => (
                 <article key={i} className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col justify-between gap-1 h-full">
                   <div className="flex items-center justify-between gap-2">
@@ -293,14 +280,14 @@ export function FieldDashboardPage() {
                   <span className="font-body text-body-sm text-on-surface-variant">{card.detail}</span>
                 </article>
               ))}
-            </StaggeredList>
+           
           </section>
 
           {/* Quick Actions */}
           <section aria-labelledby="quick-actions-heading" className="mt-gutter-lg flex flex-col gap-gutter-sm">
             <h2 id="quick-actions-heading" className="font-headline text-headline-md text-umber">Quick Actions</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
-              <StaggeredList stagger={60}>
+            
                 {quickActions.map((action, i) => (
                   <a key={i} href={action.href} className={`${action.className} rounded-md p-gutter-md text-left flex flex-col justify-between gap-gutter-sm transition-colors cursor-pointer h-full`}>
                     <div className="w-10 h-10 rounded-md bg-surface-container-low text-umber flex items-center justify-center">
@@ -312,7 +299,7 @@ export function FieldDashboardPage() {
                     </div>
                   </a>
                 ))}
-              </StaggeredList>
+              
             </div>
           </section>
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { authService } from '../../services/auth/auth.service';
 import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function FieldworkLoginPage() {
@@ -30,20 +31,41 @@ export function FieldworkLoginPage() {
 
     setIsSubmitting(true);
 
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 900));
+    try {
+      const response = await authService.loginNgo({
+        ngoid: orgCode.trim(),
+        password,
+      });
+      const userData = response.user;
 
-    setIsSubmitting(false);
+      // Map backend role to frontend role
+      const backendToFrontendRole = {
+        ORG_ADMIN: 'ngo_admin',
+        FINANCE_OFFICER: 'finance_officer',
+        PROGRAMME_MANAGER: 'programme_manager',
+        SUPERVISOR: 'supervisor',
+        FIELD_WORKER: 'field_worker',
+        USER: 'ngo_admin',
+      };
+      const actualUserRole = backendToFrontendRole[userData?.role] || 'ngo_admin';
 
-    // Demo validation - in real app, this would be an API call
-    if (password.length < 6 || orgCode.trim().toLowerCase() === 'invalid') {
-      setShowError(true);
-    } else {
+      // Field portal is only for field workers
+      if (actualUserRole !== 'field_worker') {
+        setShowError(true);
+        setErrorMessage('This account is not registered as a field worker.');
+        setIsSubmitting(false);
+        return;
+      }
+
       setShowSuccess(true);
-      // Navigate to field operations ledger after success
       setTimeout(() => {
         navigate('/field-dashboard');
-      }, 1500);
+      }, 800);
+    } catch (err) {
+      setShowError(true);
+      setErrorMessage(err.message || 'Organisation Code or passphrase not recognised. Please check your entry.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
