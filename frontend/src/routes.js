@@ -44,6 +44,10 @@ export const routes = {
     dashboard: '/verifier-dashboard',
     centre: '/verifier-centre',
   },
+  supervisor: {
+    dashboard: '/supervisor-verification-queue',
+    queue: '/supervisor-verification-queue',
+  },
   public: {
     dashboard: '/dashboard',
     ledger: '/public-ledger',
