@@ -35,13 +35,20 @@ class ApiClient {
     return headers;
   }
 
-  // Generic request method
+  // Generic request method with timeout protection so a hung backend
+  // cannot leave the login (or any form) stuck on "loading" forever.
+  // Pass `timeoutMs` in options to override the default (30s).
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`;
     const config = {
       headers: this.getHeaders(options.headers),
       ...options,
     };
+
+    const timeoutMs = options.timeoutMs ?? 30000;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    config.signal = controller.signal;
 
     try {
       const response = await fetch(url, config);
@@ -69,13 +76,23 @@ class ApiClient {
 
       return data;
     } catch (error) {
+      clearTimeout(timeoutId);
       if (error instanceof ApiError) throw error;
+      if (error.name === 'AbortError') {
+        throw new ApiError('Request timed out. The server may be unreachable.', 0, null);
+      }
       throw new ApiError(error.message || 'Network error', 0, null);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
-  // Token refresh
+  // Token refresh with timeout protection so a hung refresh endpoint
+  // cannot leave the app stuck on loading after login.
   async refreshToken() {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
     try {
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) return false;
@@ -84,6 +101,7 @@ class ApiClient {
         method: 'POST',
         headers: this.defaultHeaders,
         body: JSON.stringify({ refreshToken }),
+        signal: controller.signal,
       });
 
       if (response.ok) {
@@ -97,6 +115,8 @@ class ApiClient {
       return false;
     } catch {
       return false;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

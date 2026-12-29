@@ -19,7 +19,7 @@ export const ROLE_DEFAULT_ROUTES = {
   [USER_ROLES.NGO_ADMIN]: '/admin-dashboard',
   [USER_ROLES.FINANCE_OFFICER]: '/finance-dashboard',
   [USER_ROLES.FIELD_WORKER]: '/field-dashboard',
-  [USER_ROLES.SUPERVISOR]: '/admin-dashboard',
+  [USER_ROLES.SUPERVISOR]: '/supervisor-verification-queue',
   [USER_ROLES.PROGRAMME_MANAGER]: '/admin-programmes',
 };
 
@@ -49,6 +49,7 @@ export const ROLE_PERMISSIONS = {
     'admin-programmes-create', 'admin-programmes-edit',
     'public-ledger',
     'verifier-dashboard', 'verifier-centre',
+    'supervisor-verification-queue',
   ],
   [USER_ROLES.PROGRAMME_MANAGER]: [
     'admin-dashboard', 'admin-programmes', 'admin-assignments',

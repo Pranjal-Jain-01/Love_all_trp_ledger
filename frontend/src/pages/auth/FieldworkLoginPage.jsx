@@ -73,9 +73,7 @@ export function FieldworkLoginPage() {
       setRole(actualUserRole);
 
       setShowSuccess(true);
-      setTimeout(() => {
-        navigate('/field-dashboard');
-      }, 800);
+      navigate('/field-dashboard');
     } catch (err) {
       setShowError(true);
       setErrorMessage(err.message || 'Organisation Code or passphrase not recognised. Please check your entry.');
