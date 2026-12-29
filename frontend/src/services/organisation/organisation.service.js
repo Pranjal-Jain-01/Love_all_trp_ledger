@@ -9,6 +9,11 @@ export const organisationService = {
     return apiClient.get('/organisations', params);
   },
 
+  // Get the authenticated user's own organisation without requesting the admin list.
+  async getMine() {
+    return apiClient.get('/organisations/me');
+  },
+
   // Get organisation by ID
   async getById(id) {
     return apiClient.get(`/organisations/${id}`);

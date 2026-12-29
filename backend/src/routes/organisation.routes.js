@@ -36,15 +36,15 @@ router.post("/me/registrations", authenticate, requireRole("ORG_ADMIN"), upload.
 router.get('/', authenticate, requireRole("ORG_ADMIN"), listOrganisations);
 // POST /api/v1/organisations - Create organisation
 router.post('/', authenticate, registerOrganisation);
+// GET /api/v1/organisations/me - Return only the authenticated user's organisation.
+// Keep this before /:id so Express does not interpret "me" as an organisation ID.
+router.get("/me", authenticate, requireRole("ORG_ADMIN", "FIELD_WORKER"), getMyOrganisation);
 // GET /api/v1/organisations/:id - Get organisation by ID
 router.get('/:id', authenticate, getOrganisationById);
 // PUT /api/v1/organisations/:id - Update organisation
 router.put('/:id', authenticate, requireRole("ORG_ADMIN"), updateOrganisation);
 // DELETE /api/v1/organisations/:id - Delete organisation
 router.delete('/:id', authenticate, requireRole("ORG_ADMIN"), deleteOrganisation);
-
-// My organisation endpoints (for logged-in user's organisation)
-router.get("/me", authenticate, requireRole("ORG_ADMIN"), getMyOrganisation);
 
 // Member management endpoints
 // GET /api/v1/organisations/:id/members - Get members

@@ -89,6 +89,41 @@ describe('Ledger Prototype - Event Hashing', () => {
       const parsed = JSON.parse(canonical);
       expect(parsed.occurredAt).toBe('2026-12-19T10:00:00.000Z');
     });
+
+    test('canonicalizes a meal event without contribution-only fields', () => {
+      const event = {
+        eventId: 'MEAL-EVT-opaque',
+        organisationRef: 'org-test',
+        sequenceNumber: 12,
+        eventType: 'MEAL_DISTRIBUTION_VERIFIED',
+        sourceRecordReference: 'MEAL-EVT-opaque',
+        occurredAt: '2026-12-19T10:00:00Z',
+        simulated: true,
+        mealCount: 28
+      };
+      const parsed = JSON.parse(canonicalizeEvent(event));
+      expect(parsed).toMatchObject({ eventType: 'MEAL_DISTRIBUTION_VERIFIED', mealCount: 28, simulated: true });
+      expect(parsed).not.toHaveProperty('amount');
+      expect(parsed).not.toHaveProperty('currency');
+    });
+
+    test.each(['workerId', 'personalDetails', 'photoAsset', 'evidenceUrl', 'jobId', 'qrCode', 'notes', 'location'])(
+      'rejects private meal field %s',
+      (field) => {
+        const event = {
+          eventId: 'MEAL-EVT-opaque',
+          organisationRef: 'org-test',
+          sequenceNumber: 12,
+          eventType: 'MEAL_DISTRIBUTION_VERIFIED',
+          sourceRecordReference: 'MEAL-EVT-opaque',
+          occurredAt: '2026-12-19T10:00:00Z',
+          simulated: true,
+          mealCount: 28,
+          [field]: 'must-not-be-canonicalized'
+        };
+        expect(() => canonicalizeEvent(event)).toThrow('Unsupported field');
+      }
+    );
   });
 
   describe('Salt Generation', () => {

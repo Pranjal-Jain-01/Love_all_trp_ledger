@@ -31,6 +31,9 @@ const request = require("supertest");
 const { uploadToImageKit } = require("../../src/storage/storage.service");
 const { getDatabase } = require("../../src/ledger-prototype/database");
 const { initializeMealRecordsTable, clearAllMealRecords } = require("../../src/ledger-prototype/seedMealRecords");
+const { getEventById, eventExists } = require("../../src/ledger-prototype/eventRepository");
+const blockService = require("../../src/ledger-prototype/block.service");
+const mealRecordLedger = require("../../src/ledger-prototype/mealRecordLedger.service");
 const prototypeLedgerRoutes = require("../../src/routes/prototype-ledger.routes");
 const { createIsolatedDatabases } = require("../ledger-prototype/isolatedDatabases");
 
@@ -167,6 +170,49 @@ describe("prototype meal-record authorization", () => {
     expect((await decide("MEAL-NO-EVIDENCE", "reject")).status).toBe(200);
   });
 
+  test("pending records do not create meal events or block memberships", async () => {
+    const recordId = "MEAL-NO-PENDING-COMMIT";
+    await postMeal(mealRecord(recordId));
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    expect(eventExists(eventId)).toBe(false);
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
+    ).get(eventId).count).toBe(0);
+  });
+
+  test("approval transaction failure rolls back approval, outbox, and event insertion", async () => {
+    const recordId = "MEAL-ROLLBACK-APPROVAL";
+    await postMeal(mealRecord(recordId));
+    attachServerEvidence(recordId);
+    mealRecordLedger.ensureMealRecordCommitmentTable(getDatabase());
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    getDatabase().exec(`
+      CREATE TRIGGER fail_meal_event_insert
+      BEFORE INSERT ON events
+      WHEN NEW.event_id = '${eventId}'
+      BEGIN SELECT RAISE(ABORT, 'injected isolated event insertion failure'); END;
+    `);
+
+    const response = await decide(recordId, "approve");
+    getDatabase().exec("DROP TRIGGER fail_meal_event_insert");
+    expect(response.status).toBe(500);
+    expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get(recordId).approval_state).toBe("pending");
+    expect(getDatabase().prepare("SELECT decision FROM meal_record_authorizations WHERE record_id = ?").get(recordId).decision).toBeNull();
+    expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM meal_record_ledger_commitments WHERE record_id = ?").get(recordId).count).toBe(0);
+    expect(eventExists(eventId)).toBe(false);
+  });
+
+  test("rejected records do not create meal events or block memberships", async () => {
+    const recordId = "MEAL-NO-REJECTED-COMMIT";
+    await postMeal(mealRecord(recordId));
+    expect((await decide(recordId, "reject")).status).toBe(200);
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    expect(eventExists(eventId)).toBe(false);
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
+    ).get(eventId).count).toBe(0);
+  });
+
   test("runs the simulated job through evidence upload, supervisor approval, and verified aggregate", async () => {
     const lookup = await request(app).get("/api/prototype-ledger/meal-jobs/lookup?identifier=QR-MEAL002").set("Authorization", "Bearer worker-token");
     expect(lookup.status).toBe(200);
@@ -186,7 +232,24 @@ describe("prototype meal-record authorization", () => {
 
     const pending = await listMeals("supervisor-token", "?approvalState=pending");
     expect(pending.body.records.find((record) => record.recordId === recordId).photoAsset).toBe(evidence.body.data.photoAsset);
-    expect((await decide(recordId, "approve")).status).toBe(200);
+    const approval = await decide(recordId, "approve");
+    expect(approval.status).toBe(200);
+    expect(approval.body.ledgerCommitmentState).toBe("committed");
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    const canonicalMealEvent = getEventById(eventId);
+    expect(canonicalMealEvent).toMatchObject({
+      eventType: "MEAL_DISTRIBUTION_VERIFIED",
+      mealCount: 42,
+      eventId,
+      sourceRecordReference: eventId,
+      simulated: true,
+    });
+    expect(canonicalMealEvent).not.toHaveProperty("jobId");
+    expect(canonicalMealEvent).not.toHaveProperty("location");
+    expect(canonicalMealEvent).not.toHaveProperty("photoAsset");
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
+    ).get(eventId).count).toBe(1);
     expect((await listMeals("supervisor-token", "?approvalState=pending")).body.records.some((record) => record.recordId === recordId)).toBe(false);
     const totals = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
     expect(totals.body.totalMealsVerified).toBe(42);
@@ -364,15 +427,111 @@ describe("prototype meal-record authorization", () => {
     expect(getDatabase().prepare("SELECT approval_state FROM meal_records WHERE record_id = ?").get("MEAL-SELF-REVIEW").approval_state).toBe("pending");
   });
 
-  test("rejects repeated approval and conflicting approval after rejection", async () => {
+  test("repeated approval confirms commitment without changing reviewer attribution", async () => {
     await postMeal(mealRecord("MEAL-REPEATED-APPROVE"));
     attachServerEvidence("MEAL-REPEATED-APPROVE");
     expect((await decide("MEAL-REPEATED-APPROVE", "approve")).status).toBe(200);
-    expect((await decide("MEAL-REPEATED-APPROVE", "approve")).status).toBe(404);
+    const repeated = await decide("MEAL-REPEATED-APPROVE", "approve");
+    expect(repeated.status).toBe(200);
+    expect(repeated.body.ledgerCommitmentState).toBe("committed");
+    expect(getDatabase().prepare(
+      "SELECT reviewed_by_id FROM meal_record_authorizations WHERE record_id = ?"
+    ).get("MEAL-REPEATED-APPROVE").reviewed_by_id).toBe("supervisor-1");
+    const eventId = mealRecordLedger.getMealLedgerEventId("MEAL-REPEATED-APPROVE");
+    expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM events WHERE event_id = ?").get(eventId).count).toBe(1);
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
 
     await postMeal(mealRecord("MEAL-REJECT-THEN-APPROVE"));
     expect((await decide("MEAL-REJECT-THEN-APPROVE", "reject")).status).toBe(200);
     expect((await decide("MEAL-REJECT-THEN-APPROVE", "approve")).status).toBe(404);
+  });
+
+  test("concurrent approval and retry create one event and one block membership", async () => {
+    const recordId = "MEAL-CONCURRENT-APPROVAL";
+    await postMeal(mealRecord(recordId));
+    attachServerEvidence(recordId);
+    const responses = await Promise.all([decide(recordId, "approve"), decide(recordId, "approve")]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM events WHERE event_id = ?").get(eventId).count).toBe(1);
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
+    expect(getDatabase().prepare(
+      "SELECT reviewed_by_id FROM meal_record_authorizations WHERE record_id = ?"
+    ).get(recordId).reviewed_by_id).toBe("supervisor-1");
+  });
+
+  test("block append failure stays pending and supervisor refresh recovers it", async () => {
+    const recordId = "MEAL-RECOVER-BLOCK-FAILURE";
+    await postMeal(mealRecord(recordId, { mealCount: 7 }));
+    attachServerEvidence(recordId);
+    const before = (await request(app).get("/api/prototype-ledger/meal-records/verified-impact")).body;
+    const appendSpy = jest.spyOn(blockService, "appendEventToLedger").mockImplementationOnce(() => {
+      throw new Error("injected isolated block append failure");
+    });
+
+    const failed = await decide(recordId, "approve");
+    appendSpy.mockRestore();
+    expect(failed.status).toBe(503);
+    expect(failed.body).toMatchObject({ approvalState: "approved", ledgerCommitmentState: "pending", retryable: true });
+    expect((await request(app).get("/api/prototype-ledger/meal-records/verified-impact")).body).toMatchObject({
+      count: before.count,
+      totalMealsVerified: before.totalMealsVerified,
+    });
+
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    expect(eventExists(eventId)).toBe(true);
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(0);
+    const supervisorRefresh = await listMeals("supervisor-token", "?approvalState=approved");
+    expect(supervisorRefresh.status).toBe(200);
+    expect(supervisorRefresh.body.records.find((record) => record.recordId === recordId).ledgerCommitmentState).toBe("committed");
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
+  });
+
+  test("supervisor reconciliation commits an eligible approved record missing its outbox row", async () => {
+    const recordId = "MEAL-RECOVER-MISSING-OUTBOX";
+    await postMeal(mealRecord(recordId, { mealCount: 9 }));
+    attachServerEvidence(recordId);
+    getDatabase().prepare("UPDATE meal_records SET approval_state = 'approved' WHERE record_id = ?").run(recordId);
+    getDatabase().prepare(
+      `UPDATE meal_record_authorizations
+       SET reviewed_by_id = 'supervisor-1', decision = 'approved', reviewed_at = ?
+       WHERE record_id = ?`
+    ).run(new Date().toISOString(), recordId);
+
+    const before = (await request(app).get("/api/prototype-ledger/meal-records/verified-impact")).body;
+    expect(before.totalMealsVerified).toBe(0);
+    const refreshed = await listMeals("supervisor-token", "?approvalState=approved");
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.records.find((record) => record.recordId === recordId).ledgerCommitmentState).toBe("committed");
+    const after = (await request(app).get("/api/prototype-ledger/meal-records/verified-impact")).body;
+    expect(after.count).toBe(before.count + 1);
+    expect(after.totalMealsVerified).toBe(before.totalMealsVerified + 9);
+  });
+
+  test("retry recovers when block insertion succeeded but outbox update failed", async () => {
+    const recordId = "MEAL-RECOVER-OUTBOX-FAILURE";
+    await postMeal(mealRecord(recordId));
+    attachServerEvidence(recordId);
+    mealRecordLedger.ensureMealRecordCommitmentTable(getDatabase());
+    getDatabase().exec(`
+      CREATE TRIGGER fail_meal_commitment_update
+      BEFORE UPDATE OF commitment_state ON meal_record_ledger_commitments
+      WHEN NEW.commitment_state = 'committed'
+      BEGIN SELECT RAISE(FAIL, 'injected isolated outbox failure'); END;
+    `);
+
+    const failed = await decide(recordId, "approve");
+    expect(failed.status).toBe(503);
+    expect(failed.body.ledgerCommitmentState).toBe("pending");
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
+
+    getDatabase().exec("DROP TRIGGER fail_meal_commitment_update");
+    const retry = await decide(recordId, "approve");
+    expect(retry.status).toBe(200);
+    expect(retry.body.ledgerCommitmentState).toBe("committed");
+    expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM events WHERE event_id = ?").get(eventId).count).toBe(1);
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
   });
 
   test("serializes concurrent supervisor decisions so only one can succeed", async () => {

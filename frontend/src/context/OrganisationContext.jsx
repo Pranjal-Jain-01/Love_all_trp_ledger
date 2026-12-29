@@ -13,23 +13,21 @@ export function OrganisationProvider({ children }) {
   const [currentOrg, setCurrentOrg] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Load organisations when user changes
-  // Only roles with organisation-list access (e.g. NGO_ADMIN) may call this
-  // endpoint; field workers and other roles receive a 403 Forbidden from the backend.
-  useEffect(() => {
-    if (user && hasPermission('admin-organisations')) {
-      loadOrganisations();
-    } else {
+  const loadOrganisations = useCallback(async () => {
+    if (!user) {
       setOrganisations([]);
       setCurrentOrg(null);
+      return;
     }
-  }, [user, hasPermission]);
 
-  const loadOrganisations = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await organisationService.list();
-      const orgs = response.organisations || response.data || response;
+      const role = (user.organisationRole || user.role || '').replace(/[-\s]/g, '_').toUpperCase();
+      const response = role === 'FIELD_WORKER'
+        ? await organisationService.getMine()
+        : await organisationService.list();
+      const payload = response?.organisations ?? response?.data ?? response;
+      const orgs = Array.isArray(payload) ? payload : (payload?.id ? [payload] : []);
       setOrganisations(orgs);
 
       // Restore current org from localStorage
@@ -53,7 +51,12 @@ export function OrganisationProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
+
+  // Load only the data allowed for the authenticated role.
+  useEffect(() => {
+    void loadOrganisations();
+  }, [loadOrganisations]);
 
   const switchOrganisation = useCallback((orgId) => {
     const org = organisations.find(o => o.id === orgId);

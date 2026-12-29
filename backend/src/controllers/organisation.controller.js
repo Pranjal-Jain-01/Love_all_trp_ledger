@@ -1,5 +1,27 @@
 const organisationService = require("../services/organisation.service");
 const { createError } = require("../services/organisation.service");
+const prisma = require("../database/prisma");
+
+async function fieldWorkerCanAccessOrganisation(userId, organisationId) {
+  if (!userId || !organisationId) return false;
+
+  const [membership, assignment] = await Promise.all([
+    prisma.organisationMembership.findFirst({
+      where: { userId, organisationId, role: "FIELD_WORKER", isActive: true },
+      select: { id: true },
+    }),
+    prisma.programmeAssignment.findFirst({
+      where: {
+        userId,
+        isActive: true,
+        programme: { is: { organisationId } },
+      },
+      select: { id: true },
+    }),
+  ]);
+
+  return Boolean(membership || assignment);
+}
 
 async function registerOrganisation(req, res, next) {
   try {
@@ -96,6 +118,15 @@ async function getMyOrganisation(req, res, next) {
       });
     }
 
+    const role = (req.user.organisationRole || req.user.role || "").toUpperCase();
+    if (role === "FIELD_WORKER" &&
+        !await fieldWorkerCanAccessOrganisation(req.user.id, organisationId)) {
+      return res.status(403).json({
+        success: false,
+        message: "An active organisation membership or programme assignment is required",
+      });
+    }
+
     const organisation = await organisationService.getOrganisationById(organisationId);
 
     if (!organisation) {
@@ -142,6 +173,15 @@ async function listOrganisations(req, res, next) {
 async function getOrganisationById(req, res, next) {
   try {
     const { id } = req.params;
+    const role = (req.user.organisationRole || req.user.role || "").toUpperCase();
+    if (role === "FIELD_WORKER" &&
+        !await fieldWorkerCanAccessOrganisation(req.user.id, id)) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not assigned to this organisation",
+      });
+    }
+
     const organisation = await organisationService.getOrganisationById(id);
 
     if (!organisation) {

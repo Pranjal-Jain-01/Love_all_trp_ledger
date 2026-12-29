@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { useAuth } from '../../context/AuthContext';
+import { useOrganisationContext } from '../../context/OrganisationContext';
 import { apiClient } from '../../services/api';
 import DataError from '../../components/common/DataError';
 import { routes } from '../../routes';
@@ -15,7 +16,7 @@ import { StaggeredList, ScaleIn } from '../../components/animations';
 // 2. Records time, location, meal count, and photo
 // 3. Submits the record (created as 'pending' - not yet verified)
 // 4. Supervisor reviews pending records and approves or rejects
-// 5. Only 'approved' records count as verified impact
+// 5. Only approved records committed to the prototype ledger count as verified impact
 //
 // Data is loaded from the backend:
 //   GET /api/prototype-ledger/meal-jobs/lookup      -> authoritative simulated job lookup
@@ -26,11 +27,12 @@ import { StaggeredList, ScaleIn } from '../../components/animations';
 //
 // Server-side enforcement:
 // - POST /api/prototype-ledger/meal-records always creates records as 'pending'
-// - GET /api/prototype-ledger/meal-records/verified-impact returns only 'approved' records
+// - GET /api/prototype-ledger/meal-records/verified-impact returns only approved, attributed, ledger-committed records
 // - PATCH /approve and /reject require supervisor role
 
 export function FieldEntryPage() {
   const { user, loading: authLoading, isAuthenticated, selectedRole, setSelectedRole, USER_ROLES } = useAuth();
+  const { currentOrganisation } = useOrganisationContext();
   const navigate = useNavigate();
 
   const [view, setView] = useState('entry'); // 'entry' | 'supervisor' | 'success'
@@ -45,6 +47,11 @@ export function FieldEntryPage() {
   });
   const [scanInput, setScanInput] = useState('');
   const [scanResult, setScanResult] = useState(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [cameraDevices, setCameraDevices] = useState([]);
+  const [activeCameraId, setActiveCameraId] = useState('');
   const [photoPreview, setPhotoPreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
@@ -58,6 +65,11 @@ export function FieldEntryPage() {
   const [decisionMessage, setDecisionMessage] = useState('');
   const submissionLock = useRef(false);
   const [roleSwitchOpen, setRoleSwitchOpen] = useState(false);
+  const videoRef = useRef(null);
+  const cameraStreamRef = useRef(null);
+  const scanFrameRef = useRef(null);
+  const scanningRef = useRef(false);
+  const cameraAttemptRef = useRef(0);
 
   // Ensure authenticated
   useEffect(() => {
@@ -118,10 +130,10 @@ export function FieldEntryPage() {
   const totalMealsVerified = Number.isFinite(verifiedData?.totalMealsVerified) ? verifiedData.totalMealsVerified : null;
 
   const worker = {
-    name: (user && user.name) || 'Vikram Patil',
-    id: (user && user.id) || 'EMP-042-019',
-    organisation: (user && user.organisation) || 'Sahyadri Rural Trust',
-    initials: (user && user.initials) || 'VP',
+    name: (user && user.name) || 'Field Worker',
+    id: (user && user.id) || '—',
+    organisation: currentOrganisation?.name || (user && user.organisation) || '—',
+    initials: (user && user.initials) || 'FW',
   };
 
   const roleBadge = {
@@ -131,6 +143,8 @@ export function FieldEntryPage() {
 
   const handleScanInputChange = (e) => {
     setScanInput(e.target.value);
+    setMatchedJob(null);
+    setScanResult(null);
   };
 
   const handleScanLookup = async (identifier = scanInput) => {
@@ -143,7 +157,10 @@ export function FieldEntryPage() {
     setJobLookupLoading(true);
     try {
       const response = await apiClient.get('/prototype-ledger/meal-jobs/lookup', { identifier: input });
-      const match = response.job;
+      const match = response?.job;
+      if (!match?.jobId || !match?.qrCode) {
+        throw new Error('The backend did not return a registered meal job for this code.');
+      }
       setMatchedJob(match);
       setScanResult({ match });
       setFormData(prev => ({
@@ -160,26 +177,136 @@ export function FieldEntryPage() {
     }
   };
 
-  const handleQrImage = async (event) => {
-    const image = event.target.files?.[0];
-    if (!image) return;
-    if (typeof window.BarcodeDetector !== 'function' || typeof window.createImageBitmap !== 'function') {
-      setScanResult({ error: 'QR image scanning is not supported by this browser. Enter the job ID or QR value manually.' });
+  const stopCamera = useCallback((updateState = true) => {
+    cameraAttemptRef.current += 1;
+    scanningRef.current = false;
+    if (scanFrameRef.current !== null) {
+      window.cancelAnimationFrame(scanFrameRef.current);
+      scanFrameRef.current = null;
+    }
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    if (updateState) setCameraActive(false);
+  }, []);
+
+  useEffect(() => () => stopCamera(false), [stopCamera]);
+
+  useEffect(() => {
+    if (view !== 'entry') stopCamera();
+  }, [view, stopCamera]);
+
+  const startCamera = useCallback(async (deviceId = '') => {
+    setCameraError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera access is unavailable in this browser or page context. Enter the Job ID manually.');
       return;
     }
-    try {
-      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-      const bitmap = await window.createImageBitmap(image);
-      const codes = await detector.detect(bitmap);
-      bitmap.close?.();
-      if (!codes.length || !codes[0].rawValue) throw new Error('No QR code was found in that image.');
-      setScanInput(codes[0].rawValue);
-      await handleScanLookup(codes[0].rawValue);
-    } catch (error) {
-      setScanResult({ error: error.message || 'Could not scan this QR image. Enter the job ID or QR value manually.' });
-    } finally {
-      event.target.value = '';
+    if (typeof window.BarcodeDetector !== 'function') {
+      setCameraError('This browser does not support live QR scanning. Enter the Job ID manually.');
+      return;
     }
+
+    let detector;
+    try {
+      detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    } catch {
+      setCameraError('This browser cannot initialize its QR scanner. Enter the Job ID manually.');
+      return;
+    }
+
+    stopCamera();
+    const cameraAttempt = cameraAttemptRef.current;
+    setCameraStarting(true);
+    let stream;
+    try {
+      const videoConstraints = deviceId
+        ? { deviceId: { exact: deviceId } }
+        : { facingMode: { ideal: 'environment' } };
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: videoConstraints });
+      if (cameraAttempt !== cameraAttemptRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      cameraStreamRef.current = stream;
+      const video = videoRef.current;
+      if (!video) throw new Error('Camera preview is unavailable.');
+      video.srcObject = stream;
+      await video.play();
+      if (cameraAttempt !== cameraAttemptRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      const trackSettings = stream.getVideoTracks()[0]?.getSettings?.() || {};
+      let selectedCameraId = trackSettings.deviceId || deviceId;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        if (cameraAttempt !== cameraAttemptRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        const cameras = devices.filter((device) => device.kind === 'videoinput');
+        setCameraDevices(cameras);
+        selectedCameraId ||= cameras[0]?.deviceId || '';
+      } catch {
+        setCameraDevices([]);
+      }
+      if (cameraAttempt !== cameraAttemptRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      setActiveCameraId(selectedCameraId);
+
+      setCameraActive(true);
+      scanningRef.current = true;
+      const scanFrame = async () => {
+        if (!scanningRef.current) return;
+        if (video.readyState >= 2) {
+          try {
+            const codes = await detector.detect(video);
+            const value = codes.find((code) => code.rawValue?.trim())?.rawValue?.trim();
+            if (value) {
+              stopCamera();
+              setScanInput(value);
+              await handleScanLookup(value);
+              return;
+            }
+          } catch {
+            setCameraError('Live QR detection failed. Stop the camera and enter the Job ID manually.');
+            stopCamera();
+            return;
+          }
+        }
+        if (scanningRef.current) scanFrameRef.current = window.requestAnimationFrame(scanFrame);
+      };
+      scanFrameRef.current = window.requestAnimationFrame(scanFrame);
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      if (cameraAttempt !== cameraAttemptRef.current) return;
+      cameraStreamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
+      const errorName = error?.name || '';
+      if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError' || errorName === 'SecurityError') {
+        setCameraError('Camera permission was denied or blocked. Allow camera access in your browser settings, or enter the Job ID manually.');
+      } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
+        setCameraError('No camera is available on this device. Enter the Job ID manually.');
+      } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError' || errorName === 'AbortError') {
+        setCameraError('The camera could not start because it may already be in use. Close other camera apps and try again.');
+      } else {
+        setCameraError(error?.message || 'Could not start the camera. Enter the Job ID manually.');
+      }
+      setCameraActive(false);
+    } finally {
+      setCameraStarting(false);
+    }
+  }, [handleScanLookup, stopCamera]);
+
+  const switchCamera = () => {
+    if (cameraDevices.length < 2) return;
+    const currentIndex = cameraDevices.findIndex((device) => device.deviceId === activeCameraId);
+    const nextDevice = cameraDevices[(currentIndex + 1 + cameraDevices.length) % cameraDevices.length];
+    void startCamera(nextDevice.deviceId);
   };
 
   const handleFormChange = (e) => {
@@ -275,11 +402,15 @@ export function FieldEntryPage() {
     setDecisionBusy((current) => ({ ...current, [recordId]: true }));
     setDecisionMessage('');
     try {
-      await apiClient.patch(`/prototype-ledger/meal-records/${recordId}/approve`);
-      setDecisionMessage(`Record ${recordId} approved and counted as verified impact.`);
+      const response = await apiClient.patch(`/prototype-ledger/meal-records/${recordId}/approve`);
+      setDecisionMessage(response.ledgerCommitmentState === 'committed'
+        ? `Record ${recordId} approved and committed to the prototype ledger.`
+        : `Record ${recordId} approved; ledger commitment is still pending.`);
       await refetchSupervisor();
     } catch (err) {
-      setDecisionMessage(`Approval failed for ${recordId}: ${err.message}`);
+      setDecisionMessage(err.data?.ledgerCommitmentState === 'pending'
+        ? `Record ${recordId} is approved, but ledger commitment is pending. Retry approval or refresh this review to resume it.`
+        : `Approval failed for ${recordId}: ${err.message}`);
     } finally {
       setDecisionBusy((current) => ({ ...current, [recordId]: false }));
     }
@@ -422,7 +553,7 @@ export function FieldEntryPage() {
                 <h1 className="font-headline text-headline-lg text-umber">Supervisor Review</h1>
                 <p className="font-body text-body-md text-on-surface-variant">
                   Review pending meal distribution records. Approve or reject each record.
-                  Only <strong className="text-success">approved</strong> records count as verified impact.
+                  Only approved records committed to the ledger count as verified impact.
                 </p>
               </div>
             </div>
@@ -436,7 +567,7 @@ export function FieldEntryPage() {
                 <span className="font-body text-body-sm text-on-surface-variant">Awaiting your review</span>
               </article>
               <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm">
-                <span className="font-label text-label-md text-on-surface-variant">Approved (Verified Impact)</span>
+                <span className="font-label text-label-md text-on-surface-variant">Ledger-committed verified impact</span>
                 <p className={`font-headline text-headline-lg text-success tabular-nums mt-gutter-xs`}>{verifiedCount ?? '—'}</p>
                 <span className="font-body text-body-sm text-on-surface-variant">{totalMealsVerified ?? '—'} meals verified</span>
               </article>
@@ -530,13 +661,13 @@ export function FieldEntryPage() {
               ) : verifiedCount === 0 ? (
                 <div className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
                   <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">verified</span>
-                  <p className="font-body text-body-md text-on-surface-variant">No approved records yet. Approve pending records to count them as verified impact.</p>
+                  <p className="font-body text-body-md text-on-surface-variant">No records are committed yet. Totals update after approval and ledger commitment.</p>
                 </div>
               ) : (
                 <div className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
                   <span className="material-symbols-outlined text-[40px] text-success" aria-hidden="true">verified</span>
                   <p className="font-body text-body-md text-on-surface-variant">
-                    Aggregate only: {verifiedCount} approved records and {totalMealsVerified ?? '—'} verified meals. Individual records are not included in this summary.
+                    Aggregate only: {verifiedCount} ledger-committed approved records and {totalMealsVerified ?? '—'} verified meals. Individual records are not included in this summary.
                   </p>
                 </div>
               )}
@@ -600,34 +731,80 @@ export function FieldEntryPage() {
                         <h2 className="font-title text-title-lg text-umber">Step 1: Scan QR Code or Enter Job ID</h2>
                       </div>
 
-                      <div className="flex flex-col sm:flex-row gap-gutter-md">
-                        <div className="flex-1">
-                          <label className="flex flex-col gap-gutter-xs">
-                            <span className="font-label text-label-lg text-on-surface">QR Code or Job ID</span>
-                            <input
-                              type="text"
-                              value={scanInput}
-                              onChange={handleScanInputChange}
-                              placeholder="e.g. JOB-2026-MEAL-001 or QR-MEAL-2026-001"
-                              className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                            />
-                          </label>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleScanLookup()}
-                          disabled={submitting || jobLookupLoading}
-                          className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_scanner</span>
-                          <span>{jobLookupLoading ? 'Looking up…' : 'Look up'}</span>
-                        </button>
-                        <label className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md border border-outline-variant text-umber font-label text-label-md cursor-pointer">
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_scanner</span>
-                          <span>Scan QR image</span>
-                          <input type="file" accept="image/*" capture="environment" onChange={handleQrImage} className="sr-only" aria-label="Capture or choose a QR code image" />
-                        </label>
-                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-end gap-gutter-md">
+  <div className="flex-1">
+    <label className="flex flex-col gap-gutter-xs">
+      <span className="font-label text-label-lg text-on-surface">Registered QR value or Job ID</span>
+      <input
+        type="text"
+        value={scanInput}
+        onChange={handleScanInputChange}
+        placeholder="Enter a registered Job ID or QR value"
+        className="w-full px-gutter-md py-2.5 rounded-md bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+      />
+    </label>
+  </div>
+  <button
+    type="button"
+    onClick={() => { stopCamera(); void handleScanLookup(); }}
+    disabled={submitting || jobLookupLoading || cameraStarting}
+    className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_scanner</span>
+    <span>{jobLookupLoading ? 'Looking up...' : 'Look up'}</span>
+  </button>
+</div>
+
+<div className="flex flex-wrap items-center gap-gutter-sm">
+  <button
+    type="button"
+    onClick={() => { void startCamera(); }}
+    disabled={cameraStarting || cameraActive || submitting || jobLookupLoading}
+    className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+  >
+    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">photo_camera</span>
+    <span>{cameraStarting ? 'Opening camera...' : 'Open Camera'}</span>
+  </button>
+  {cameraActive && (
+    <button
+      type="button"
+      onClick={() => stopCamera()}
+      className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md border border-outline-variant text-umber font-label text-label-md hover:bg-surface-container-low"
+    >
+      Stop Camera
+    </button>
+  )}
+  {cameraActive && cameraDevices.length > 1 && (
+    <button
+      type="button"
+      onClick={switchCamera}
+      className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md border border-outline-variant text-umber font-label text-label-md hover:bg-surface-container-low"
+    >
+      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">cameraswitch</span>
+      Switch Camera
+    </button>
+  )}
+  {cameraStarting && <span className="font-body text-body-sm text-on-surface-variant" role="status">Waiting for camera permission...</span>}
+</div>
+
+<video
+  ref={videoRef}
+  hidden={!cameraActive}
+  autoPlay
+  muted
+  playsInline
+  aria-label="Live camera preview for QR scanning"
+  className="w-full max-h-[420px] rounded-md bg-black object-contain"
+/>
+
+{cameraError && (
+  <div role="alert" className="p-gutter-md rounded-md bg-error-container border border-error/25 text-on-error-container font-body text-body-sm">
+    {cameraError}
+  </div>
+)}
+<p className="font-body text-body-sm text-on-surface-variant">
+  Live camera scanning is optional. You can enter a Job ID manually; all values are checked against registered jobs by the backend.
+</p>
 
                       {scanResult && (
                         <div
