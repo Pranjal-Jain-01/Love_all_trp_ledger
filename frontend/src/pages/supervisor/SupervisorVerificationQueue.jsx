@@ -28,14 +28,18 @@ const STATUS_COLOR = {
 };
 
 function RecordCard({ record, index, verifying, onVerify }) {
-  const recordId = record.record_id;
+  const recordId = record.recordId || record.record_id || '—';
   const isVerifying = verifying.has(recordId);
   const hasPhoto = Boolean(record.photoAsset);
-  const workerName = record.workerName || record.field_worker_name || 'Field Worker';
-  const workerId = record.workerId || record.field_worker_id;
+  // Backend returns jobId/location/mealCount/photoAsset in camelCase.
+  // Worker attribution comes from meal_record_authorizations (submitted_by_id);
+  // the serializer omits personal details, so we fall back to a generic label.
+  const workerName = record.workerName || record.submittedByName || 'Field Worker';
+  const workerId = record.workerId || record.submittedById || record.field_worker_id;
   const programme = record.programme || record.jobId || record.job_id || '—';
   const location = record.location || '—';
   const meals = record.mealCount ?? record.meal_count ?? '—';
+  const approvalState = record.approvalState || 'pending';
 
   const handleInspect = () => {
     // Prototype: open the standalone Activity Inspection & Sign-Off page for this record.
@@ -82,10 +86,10 @@ function RecordCard({ record, index, verifying, onVerify }) {
           )}
         </div>
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_COLOR.pending}`}
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_COLOR[approvalState] || STATUS_COLOR.pending}`}
         >
           <span className="material-symbols-outlined text-[13px] text-on-warning-container" aria-hidden="true">pending_actions</span>
-          <span>{STATUS_LABEL.pending}</span>
+          <span>{STATUS_LABEL[approvalState] || STATUS_LABEL.pending}</span>
         </span>
 
         <div className="flex items-center gap-gutter-xs">
@@ -130,9 +134,11 @@ export function SupervisorVerificationQueue() {
       const data = await apiClient.get('/prototype-ledger/meal-records', {
         approvalState: 'pending',
       });
-      setRecords(Array.isArray(data.records) ? data.records : []);
+      const records = Array.isArray(data.records) ? data.records : [];
+      setRecords(records);
     } catch (err) {
-      setError(err.message || 'Failed to load verification queue');
+      const status = err.status ? ` (HTTP ${err.status})` : '';
+      setError(`Failed to load verification queue${status}: ${err.message}`);
       setRecords([]);
     } finally {
       setLoading(false);
