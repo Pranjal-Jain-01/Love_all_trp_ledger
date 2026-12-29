@@ -3,7 +3,7 @@
 // Loads public transparency data from the backend (/public/stats, /public/programmes, /public/activities).
 // Where backend data is absent, renders "No data to show for now".
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../../hooks/useApi';
 import { publicService } from '../../services/public/public.service';
@@ -20,13 +20,9 @@ const EmptyBlock = ({ message = EMPTY_MESSAGE, minHeight = 'min-h-[200px]' }) =>
   </div>
 );
 
-const iconBadge = (icon) => (
-  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{icon}</span>
-);
-
 const formatMoney = (value) => {
   if (value == null || value === '') return '—';
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
     Number(value)
   );
 };
@@ -35,6 +31,58 @@ const formatDate = (value) => {
   if (!value) return '—';
   return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value));
 };
+
+const PUBLIC_POOLS = ['FOOD', 'EDUCATION', 'HEALTHCARE', 'BIO_DIVERSITY', 'OPERATIONS'];
+const validAmount = (value) => (typeof value === 'string' || typeof value === 'number') &&
+  /^\d+(?:\.\d{1,2})?$/.test(String(value)) && Number.isFinite(Number(value));
+
+function SimulatedTotals() {
+  const [state, setState] = useState({ loading: true, error: false, data: null });
+  const [impact, setImpact] = useState({ loading: true, error: false, data: null });
+  const load = async () => {
+    setState({ loading: true, error: false, data: null });
+    try {
+      const response = await publicService.getTransparencyTotals();
+      const data = response?.data;
+      const valid = response?.success === true && data?.simulated === true && data.currency === 'INR' &&
+        validAmount(data.receivedAmount) && validAmount(data.allocatedAmount) && validAmount(data.disbursedAmount) &&
+        Array.isArray(data.allocations) && data.allocations.length === PUBLIC_POOLS.length &&
+        PUBLIC_POOLS.every((pool) => data.allocations.some((item) => item.pool === pool && validAmount(item.amount)));
+      if (!valid) throw new Error('Malformed totals');
+      setState({ loading: false, error: false, data });
+    } catch {
+      setState({ loading: false, error: true, data: null });
+    }
+  };
+  const loadImpact = async () => {
+    setImpact({ loading: true, error: false, data: null });
+    try {
+      const data = await publicService.getVerifiedMealImpact();
+      if (data?.simulated !== true || data?.verified !== true || !Number.isSafeInteger(data.count) || data.count < 0 ||
+          !Number.isSafeInteger(data.totalMealsVerified) || data.totalMealsVerified < 0) throw new Error('Malformed impact');
+      setImpact({ loading: false, error: false, data });
+    } catch {
+      setImpact({ loading: false, error: true, data: null });
+    }
+  };
+  useEffect(() => { void load(); void loadImpact(); }, []);
+  const cardValue = (loading, error, value) => loading ? 'Loading…' : error ? 'Unavailable' : formatMoney(value);
+  const allocationSum = state.data?.allocations.reduce((sum, item) => sum + Number(item.amount), 0);
+  return (
+    <section aria-labelledby="simulated-totals-title" className="flex flex-col gap-gutter-md">
+      <div><div className="flex flex-wrap items-center gap-3"><h2 id="simulated-totals-title" className="font-title text-title-lg text-umber">Simulated public totals</h2><span className="rounded-full bg-warning-container px-2.5 py-1 font-label text-label-sm text-on-warning-container">TEST DATA</span></div>
+        <p className="mt-1 text-body-sm text-on-surface-variant">Amounts come from recorded simulated contributions, pool allocations, and processed disbursements.</p></div>
+      <div className="grid gap-gutter-md sm:grid-cols-2 xl:grid-cols-4">
+        {[['Received', state.data?.receivedAmount], ['Allocated', state.data?.allocatedAmount], ['Disbursed', state.data?.disbursedAmount]].map(([label, value]) => <article key={label} className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md"><p className="font-label text-label-sm text-on-surface-variant">{label}</p><p className="mt-1 font-title text-title-lg text-umber">{cardValue(state.loading, state.error, value)}</p></article>)}
+        <article className="rounded-md border border-outline-variant bg-surface-container-lowest p-gutter-md"><p className="font-label text-label-sm text-on-surface-variant">Approved, ledger-committed meal records</p><p className="mt-1 font-title text-title-lg text-umber">{impact.loading ? 'Loading…' : impact.error ? 'Unavailable' : impact.data.count.toLocaleString()}</p><p className="text-body-sm text-on-surface-variant">{impact.loading || impact.error ? '' : `${impact.data.totalMealsVerified.toLocaleString()} meals verified`}</p></article>
+      </div>
+      <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface-container-lowest"><table className="w-full text-left"><caption className="px-4 py-3 text-left font-title text-title-md text-umber">Allocation across named pools (INR)</caption><thead className="bg-surface-container-low"><tr><th className="px-4 py-2">Pool</th><th className="px-4 py-2 text-right">Allocated</th></tr></thead><tbody className="divide-y divide-outline-variant">{PUBLIC_POOLS.map((pool) => { const row = state.data?.allocations.find((item) => item.pool === pool); return <tr key={pool}><th scope="row" className="px-4 py-2 font-medium">{pool}</th><td className="px-4 py-2 text-right tabular-nums">{cardValue(state.loading, state.error, row?.amount)}</td></tr>; })}<tr className="bg-surface-container-low"><th scope="row" className="px-4 py-2">Total allocated</th><td className="px-4 py-2 text-right font-semibold tabular-nums">{cardValue(state.loading, state.error, state.data?.allocatedAmount)}</td></tr></tbody></table></div>
+      {(state.error || impact.error) && <p role="alert" className="text-body-sm text-error">{state.error && <button type="button" onClick={() => void load()} className="underline">Retry financial totals</button>}{state.error && impact.error ? ' · ' : ''}{impact.error && <button type="button" onClick={() => void loadImpact()} className="underline">Retry verified activity totals</button>}</p>}
+      {state.data && Math.abs(allocationSum - Number(state.data.allocatedAmount)) > 0.005 && <p role="alert" className="text-body-sm text-error">Pool allocation details do not match the allocated total.</p>}
+      <aside className="rounded-md border border-outline-variant bg-surface-container-low p-gutter-md text-body-sm text-on-surface-variant"><p><strong>Demonstrated:</strong> simulated contribution totals, allocations across five named pools, simulated processed disbursements, and approval-based meal verification after ledger commitment. Isolated tests also demonstrate correction and erasure while preserving ledger integrity.</p><p className="mt-2"><strong>Not demonstrated:</strong> real donations or financial transactions, real beneficiaries or independently verified real-world impact, or a production-grade financial or regulatory audit. The prototype reports test data and ledger commitments only.</p></aside>
+    </section>
+  );
+}
 
 export function PublicDashboardPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -66,12 +114,8 @@ export function PublicDashboardPage() {
   const programmes = programmesResponse?.data ?? [];
   const activities = activitiesResponse?.data ?? [];
 
-  const orgCount = stats.organisations ?? 0;
   const programmeCount = stats.programmes ?? 0;
   const activityCount = stats.activities ?? 0;
-
-  const verifiedActivities = activities.filter((a) => (a.impactState || '').toUpperCase() === 'COMPLETED').length;
-  const pendingActivities = activities.filter((a) => (a.impactState || '').toUpperCase() !== 'COMPLETED').length;
 
   const filteredActivities = activities.filter((a) => {
     const q = searchQuery.trim().toLowerCase();
@@ -196,7 +240,7 @@ export function PublicDashboardPage() {
                   Public Impact &amp; Fund Transparency Dashboard
                 </h1>
                 <p className="font-body text-body-md sm:text-body-lg text-on-surface-variant text-pretty">
-                  Explore charitable fund inflows, purpose-pool allocations, active NGO programmes, and independently reviewed field activities across the LoveAll Transparency Ledger.
+                  Explore simulated fund inflows and allocations, active NGO programmes, and approved meal records committed to the prototype ledger.
                 </p>
               </div>
 
@@ -212,131 +256,9 @@ export function PublicDashboardPage() {
               </div>
             </div>
 
-            <div aria-label="Public transparency summary" className="xl:col-span-5 grid grid-cols-2 gap-gutter-md items-stretch">
-              {/* Total Contributions — no public financial endpoint */}
-              <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-label-md text-on-surface-variant">Total Contributions</span>
-                  <div className="w-8 h-8 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">{iconBadge('savings')}</div>
-                </div>
-                <div>
-                  <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
-                </div>
-              </article>
-
-              {/* Disbursed to Programmes — no public financial endpoint */}
-              <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-label-md text-on-surface-variant">Disbursed to Programmes</span>
-                  <div className="w-8 h-8 rounded bg-umber-container text-on-umber-container flex items-center justify-center shrink-0">{iconBadge('payments')}</div>
-                </div>
-                <div>
-                  <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
-                </div>
-              </article>
-
-              {/* Verified Partner NGOs ← backend stats */}
-              <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-label-md text-on-surface-variant">Verified Partner NGOs</span>
-                  <div className="w-8 h-8 rounded bg-success-container text-on-success-container flex items-center justify-center shrink-0">{iconBadge('verified')}</div>
-                </div>
-                <div>
-                  {orgCount === 0 ? (
-                    <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
-                  ) : (
-                    <>
-                      <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">{orgCount}</p>
-                      <p className="font-body text-body-sm text-on-surface-variant">Organisations registered in the public ledger</p>
-                    </>
-                  )}
-                </div>
-              </article>
-
-              {/* Verified Field Activities ← backend activities */}
-              <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm h-full">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-label-md text-on-surface-variant">Verified Field Activities</span>
-                  <div className="w-8 h-8 rounded bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">{iconBadge('fact_check')}</div>
-                </div>
-                <div>
-                  {activityCount === 0 ? (
-                    <p className="font-body text-body-sm text-on-surface-variant text-center">{EMPTY_MESSAGE}</p>
-                  ) : (
-                    <>
-                      <p className="font-headline text-title-lg sm:text-headline-md text-umber tabular-nums">{verifiedActivities}</p>
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        {pendingActivities} awaiting review
-                      </p>
-                    </>
-                  )}
-                </div>
-              </article>
-            </div>
           </section>
 
-          {/* Two-Column Analytics & Purpose Pool Allocation */}
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-            {/* Left (7 cols): Purpose-Based Fund Pools — no public pool endpoint */}
-            <div className="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md md:p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-title text-title-lg text-umber">Purpose-Based Fund Pools</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    Received funds and programme disbursements across the LoveAll purpose categories.
-                  </p>
-                </div>
-              </div>
-              <EmptyBlock minHeight="min-h-[320px]" />
-            </div>
-
-            {/* Right (5 cols): Fund Distribution & Independent Verification */}
-            <div className="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md md:p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
-              <div>
-                <h2 className="font-title text-title-lg text-umber">Pool Share &amp; Verification Health</h2>
-                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                  Fund allocation share and independent activity verification counts.
-                </p>
-              </div>
-
-              {/* Doughnut chart — no pool data */}
-              <div className="p-4 rounded bg-surface border border-outline-variant flex flex-col items-center justify-center gap-gutter-md min-h-[200px]">
-                <EmptyBlock message="No pool share data to show for now" minHeight="auto" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-gutter-sm">
-                <div className="p-3 rounded bg-success-container flex flex-col gap-1">
-                  <p className="font-label text-label-sm text-on-success-container">Verified Activities</p>
-                  {activityCount === 0 ? (
-                    <p className="font-body text-body-sm text-on-success-container text-center">{EMPTY_MESSAGE}</p>
-                  ) : (
-                    <>
-                      <p className="font-headline text-headline-md text-on-success-container tabular-nums">{verifiedActivities}</p>
-                      <p className="font-body text-body-sm text-on-success-container/80">Evidence approved</p>
-                    </>
-                  )}
-                </div>
-                <div className="p-3 rounded bg-warning-container flex flex-col gap-1">
-                  <p className="font-label text-label-sm text-on-warning-container">Pending Review</p>
-                  {activityCount === 0 ? (
-                    <p className="font-body text-body-sm text-on-warning-container text-center">{EMPTY_MESSAGE}</p>
-                  ) : (
-                    <>
-                      <p className="font-headline text-headline-md text-on-warning-container tabular-nums">{pendingActivities}</p>
-                      <p className="font-body text-body-sm text-on-warning-container/80">Supervisor / verifier queue</p>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="p-3 rounded bg-surface-container-low border border-outline-variant flex items-start gap-2">
-                <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  Financial disbursements and field activity verification are tracked separately. Every activity requires independent review.
-                </p>
-              </div>
-            </div>
-          </section>
+          <SimulatedTotals />
 
           {/* Active Programmes Directory */}
           <section aria-label="Active public programmes" className="flex flex-col gap-gutter-md">
@@ -375,11 +297,11 @@ export function PublicDashboardPage() {
           </section>
 
           {/* Recent Verified Public Ledger Entries */}
-          <section aria-label="Recent verified public ledger entries" className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm flex flex-col">
+          <section aria-label="Recent public activity records" className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm flex flex-col">
             <div className="p-gutter-md md:px-gutter-lg border-b border-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
               <div>
-                <h2 className="font-title text-title-lg text-umber">Recent Public Ledger Entries</h2>
-                <p className="font-body text-body-sm text-on-surface-variant">Filter verified contributions, programme disbursements, and audited activities.</p>
+                <h2 className="font-title text-title-lg text-umber">Recent Public Activity Records</h2>
+                <p className="font-body text-body-sm text-on-surface-variant">These general activity records are separate from the verified meal totals above, which require approval and ledger commitment.</p>
               </div>
               <div className="flex flex-wrap items-center gap-gutter-sm">
                 <div className="relative">

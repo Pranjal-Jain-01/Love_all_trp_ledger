@@ -8,6 +8,7 @@
 const { PrismaClient } = require("@prisma/client");
 const { PrismaPg } = require("@prisma/adapter-pg");
 const bcrypt = require('bcrypt');
+const { syntheticUpsertArgs, nonSimulatedUpsertArgs } = require('./seedHelpers');
 require('dotenv').config();
 
 const adapter = new PrismaPg({
@@ -410,10 +411,9 @@ async function main() {
   console.log('📊 Creating activities...');
 
   const activities = await Promise.all([
-    prisma.activityEvent.upsert({
-      where: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01' },
-      update: {},
-      create: {
+    prisma.activityEvent.upsert(syntheticUpsertArgs(
+      { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01' },
+      {
         id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01',
         organisationId: org1.id,
         programmeId: prog1.id,
@@ -428,12 +428,11 @@ async function main() {
         impactState: 'COMPLETED',
         submittedAt: new Date('2026-06-16'),
         independentReviewRequired: true,
-      },
-    }),
-    prisma.activityEvent.upsert({
-      where: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.activityEvent.upsert(syntheticUpsertArgs(
+      { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02' },
+      {
         id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa02',
         organisationId: org1.id,
         programmeId: prog1.id,
@@ -447,12 +446,11 @@ async function main() {
         submittedById: fieldWorker.id,
         impactState: 'IN_PROGRESS',
         independentReviewRequired: true,
-      },
-    }),
-    prisma.activityEvent.upsert({
-      where: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.activityEvent.upsert(syntheticUpsertArgs(
+      { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03' },
+      {
         id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03',
         organisationId: org1.id,
         programmeId: prog2.id,
@@ -466,12 +464,11 @@ async function main() {
         submittedById: fieldWorker2.id,
         impactState: 'PLANNED',
         independentReviewRequired: false,
-      },
-    }),
-    prisma.activityEvent.upsert({
-      where: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.activityEvent.upsert(syntheticUpsertArgs(
+      { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04' },
+      {
         id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04',
         organisationId: org3.id,
         programmeId: prog3.id,
@@ -486,12 +483,11 @@ async function main() {
         impactState: 'COMPLETED',
         submittedAt: new Date('2026-09-02'),
         independentReviewRequired: true,
-      },
-    }),
-    prisma.activityEvent.upsert({
-      where: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.activityEvent.upsert(syntheticUpsertArgs(
+      { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05' },
+      {
         id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa05',
         organisationId: org3.id,
         programmeId: prog4.id,
@@ -506,8 +502,8 @@ async function main() {
         impactState: 'COMPLETED',
         submittedAt: new Date('2025-11-16'),
         independentReviewRequired: true,
-      },
-    }),
+      }
+    )),
   ]);
 
   console.log(`✅ Created ${activities.length} activities`);
@@ -621,10 +617,9 @@ async function main() {
   console.log('🔄 Creating transfers...');
 
   const transfers = await Promise.all([
-    prisma.transfer.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1' },
-      update: {},
-      create: {
+    prisma.transfer.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1',
         sourceId: fs1.id,
         partnerId: partner1.id,
@@ -635,12 +630,11 @@ async function main() {
         status: 'RELEASED',
         checkedAt: new Date('2026-05-01'),
         releasedAt: new Date('2026-05-05'),
-      },
-    }),
-    prisma.transfer.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd2' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.transfer.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd2' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd2',
         sourceId: fs2.id,
         partnerId: partner2.id,
@@ -651,12 +645,11 @@ async function main() {
         status: 'RELEASED',
         checkedAt: new Date('2026-06-01'),
         releasedAt: new Date('2026-06-10'),
-      },
-    }),
-    prisma.transfer.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd3' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.transfer.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd3' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd3',
         sourceId: fs3.id,
         partnerId: partner3.id,
@@ -665,8 +658,8 @@ async function main() {
         currency: 'INR',
         isOnwardTransfer: true,
         status: 'PROPOSED',
-      },
-    }),
+      }
+    )),
   ]);
 
   const [transfer1, transfer2, transfer3] = transfers;
@@ -678,10 +671,9 @@ async function main() {
   console.log('📅 Creating disbursement schedules...');
 
   await Promise.all([
-    prisma.disbursementSchedule.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1' },
-      update: {},
-      create: {
+    prisma.disbursementSchedule.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd1',
         transferId: transfer1.id,
         scheduledDate: new Date('2026-05-15'),
@@ -689,24 +681,22 @@ async function main() {
         status: 'PROCESSED',
         processedAt: new Date('2026-05-15'),
         notes: 'First tranche for education programme',
-      },
-    }),
-    prisma.disbursementSchedule.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd2' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.disbursementSchedule.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd2' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd2',
         transferId: transfer1.id,
         scheduledDate: new Date('2026-08-15'),
         amount: 500000,
         status: 'SCHEDULED',
         notes: 'Second tranche for education programme',
-      },
-    }),
-    prisma.disbursementSchedule.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd3' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.disbursementSchedule.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd3' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd3',
         transferId: transfer2.id,
         scheduledDate: new Date('2026-06-20'),
@@ -714,20 +704,19 @@ async function main() {
         status: 'PROCESSED',
         processedAt: new Date('2026-06-20'),
         notes: 'Healthcare programme funding',
-      },
-    }),
-    prisma.disbursementSchedule.upsert({
-      where: { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd4' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.disbursementSchedule.upsert(syntheticUpsertArgs(
+      { id: 'dddddddd-dddd-dddd-dddd-ddddddddddd4' },
+      {
         id: 'dddddddd-dddd-dddd-dddd-ddddddddddd4',
         transferId: transfer2.id,
         scheduledDate: new Date('2026-09-20'),
         amount: 1000000,
         status: 'PENDING',
         notes: 'Second tranche for healthcare',
-      },
-    }),
+      }
+    )),
   ]);
 
   console.log('✅ Created disbursement schedules');
@@ -1152,10 +1141,9 @@ async function main() {
   const [eduFund, healthFund, opsFund] = fundPools;
 
   await Promise.all([
-    prisma.contribution.upsert({
-      where: { id: 'cccccccc-cccc-cccc-cccc-ccccccccccc1' },
-      update: {},
-      create: {
+    prisma.contribution.upsert(nonSimulatedUpsertArgs(
+      { id: 'cccccccc-cccc-cccc-cccc-ccccccccccc1' },
+      {
         id: 'cccccccc-cccc-cccc-cccc-ccccccccccc1',
         referenceCode: 'CONT-2026-001',
         source: 'Individual Donor',
@@ -1168,12 +1156,11 @@ async function main() {
             { fundPoolId: opsFund.id, amount: 30000 },
           ],
         },
-      },
-    }),
-    prisma.contribution.upsert({
-      where: { id: 'cccccccc-cccc-cccc-cccc-ccccccccccc2' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.contribution.upsert(nonSimulatedUpsertArgs(
+      { id: 'cccccccc-cccc-cccc-cccc-ccccccccccc2' },
+      {
         id: 'cccccccc-cccc-cccc-cccc-ccccccccccc2',
         referenceCode: 'CONT-2026-002',
         source: 'Corporate CSR',
@@ -1186,12 +1173,11 @@ async function main() {
             { fundPoolId: opsFund.id, amount: 50000 },
           ],
         },
-      },
-    }),
-    prisma.contribution.upsert({
-      where: { id: 'cccccccc-cccc-cccc-cccc-ccccccccccc3' },
-      update: {},
-      create: {
+      }
+    )),
+    prisma.contribution.upsert(syntheticUpsertArgs(
+      { id: 'cccccccc-cccc-cccc-cccc-ccccccccccc3' },
+      {
         id: 'cccccccc-cccc-cccc-cccc-ccccccccccc3',
         referenceCode: 'CONT-2026-003',
         source: 'Foundation Grant',
@@ -1203,8 +1189,8 @@ async function main() {
             { fundPoolId: eduFund.id, amount: 200000 },
           ],
         },
-      },
-    }),
+      }
+    )),
   ]);
 
   console.log('✅ Created contributions and fund pools');

@@ -30,10 +30,17 @@ const express = require("express");
 const request = require("supertest");
 const { uploadToImageKit } = require("../../src/storage/storage.service");
 const { getDatabase } = require("../../src/ledger-prototype/database");
-const { initializeMealRecordsTable, clearAllMealRecords } = require("../../src/ledger-prototype/seedMealRecords");
-const { getEventById, eventExists } = require("../../src/ledger-prototype/eventRepository");
+const {
+  initializeMealRecordsTable,
+  clearAllMealRecords,
+  correctPersonalDetails,
+  erasePersonalDetails,
+  getMealRecord,
+} = require("../../src/ledger-prototype/seedMealRecords");
+const { getEventById, eventExists, getEventVerificationData } = require("../../src/ledger-prototype/eventRepository");
 const blockService = require("../../src/ledger-prototype/block.service");
 const mealRecordLedger = require("../../src/ledger-prototype/mealRecordLedger.service");
+const { verifyEventHash } = require("../../src/ledger-prototype/eventHash.service");
 const prototypeLedgerRoutes = require("../../src/routes/prototype-ledger.routes");
 const { createIsolatedDatabases } = require("../ledger-prototype/isolatedDatabases");
 
@@ -563,5 +570,142 @@ describe("prototype meal-record authorization", () => {
     expect(response.body).not.toHaveProperty("records");
     expect(JSON.stringify(response.body)).not.toContain("legacy private value");
     expect(JSON.stringify(response.body)).not.toContain("MEAL-TOTAL-APPROVED");
+    const eventId = mealRecordLedger.getMealLedgerEventId("MEAL-TOTAL-APPROVED");
+    expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM events WHERE event_id = ?").get(eventId).count).toBe(1);
+    expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
+  });
+
+  test("excludes an approved committed record when reviewer attribution is missing", async () => {
+    const recordId = "MEAL-TOTAL-MISSING-REVIEWER";
+    await postMeal(mealRecord(recordId, { mealCount: 41 }));
+    attachServerEvidence(recordId);
+    expect((await decide(recordId, "approve")).status).toBe(200);
+    getDatabase().prepare(
+      "UPDATE meal_record_authorizations SET reviewed_by_id = NULL WHERE record_id = ?"
+    ).run(recordId);
+
+    const response = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(response.body).toMatchObject({ count: 0, totalMealsVerified: 0 });
+    expect(getDatabase().prepare(
+      "SELECT commitment_state FROM meal_record_ledger_commitments WHERE record_id = ?"
+    ).get(recordId).commitment_state).toBe("committed");
+  });
+
+  test("excludes an approved record with no reviewer attribution row", async () => {
+    insertLegacyMeal("MEAL-TOTAL-NO-AUTHORIZATION", "approved", 43);
+
+    const response = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(response.body).toMatchObject({ count: 0, totalMealsVerified: 0 });
+  });
+
+  test("excludes an approved committed record whose recorded decision is not approved", async () => {
+    const recordId = "MEAL-TOTAL-DECISION-MISMATCH";
+    await postMeal(mealRecord(recordId, { mealCount: 47 }));
+    attachServerEvidence(recordId);
+    expect((await decide(recordId, "approve")).status).toBe(200);
+    getDatabase().prepare(
+      "UPDATE meal_record_authorizations SET decision = 'rejected' WHERE record_id = ?"
+    ).run(recordId);
+
+    const response = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(response.body).toMatchObject({ count: 0, totalMealsVerified: 0 });
+    expect(getDatabase().prepare(
+      "SELECT commitment_state FROM meal_record_ledger_commitments WHERE record_id = ?"
+    ).get(recordId).commitment_state).toBe("committed");
+  });
+
+  test("counts multiple valid records once each across repeated approved decisions", async () => {
+    const records = [
+      { id: "MEAL-TOTAL-MULTI-1", meals: 12 },
+      { id: "MEAL-TOTAL-MULTI-2", meals: 28 },
+    ];
+    for (const item of records) {
+      await postMeal(mealRecord(item.id, { mealCount: item.meals }));
+      attachServerEvidence(item.id);
+      expect((await decide(item.id, "approve")).status).toBe(200);
+    }
+    expect((await decide(records[0].id, "approve")).status).toBe(200);
+
+    const response = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(response.body).toMatchObject({ count: 2, totalMealsVerified: 40 });
+    for (const item of records) {
+      const eventId = mealRecordLedger.getMealLedgerEventId(item.id);
+      expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM events WHERE event_id = ?").get(eventId).count).toBe(1);
+      expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
+    }
+  });
+
+  test("keeps the same verified meal aggregate and ledger commitment valid through correction and erasure", async () => {
+    const recordId = "MEAL-PRIVACY-AGGREGATE-LIFECYCLE";
+    const originalDetails = {
+      contactName: "Synthetic Meal Contact Original",
+      contactEmail: "meal-original@example.invalid",
+      contactPhone: "+1-555-0191",
+      organization: "Synthetic Meal Organization Original",
+    };
+    const correctedDetails = {
+      contactName: "Synthetic Meal Contact Corrected",
+      contactEmail: "meal-corrected@example.invalid",
+      contactPhone: "+1-555-0192",
+      organization: "Synthetic Meal Organization Corrected",
+    };
+    await postMeal(mealRecord(recordId, { mealCount: 53, personalDetails: originalDetails }));
+
+    const aggregate = async () => {
+      const response = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+      expect(response.status).toBe(200);
+      expect(response.body).not.toHaveProperty("records");
+      return response.body;
+    };
+    expect(await aggregate()).toMatchObject({ count: 0, totalMealsVerified: 0 });
+
+    attachServerEvidence(recordId);
+    expect((await decide(recordId, "approve")).status).toBe(200);
+    const approvedTotals = { count: 1, totalMealsVerified: 53 };
+    expect(await aggregate()).toMatchObject(approvedTotals);
+
+    const eventId = mealRecordLedger.getMealLedgerEventId(recordId);
+    const readLedgerSnapshot = () => ({
+      event: getDatabase().prepare("SELECT * FROM events WHERE event_id = ?").get(eventId),
+      memberships: blockService.getPrivateLedgerDb().prepare(
+        "SELECT * FROM ledger_block_events WHERE event_id = ? ORDER BY block_number"
+      ).all(eventId),
+      blocks: blockService.getPrivateLedgerDb().prepare(
+        "SELECT * FROM ledger_blocks ORDER BY block_number"
+      ).all(),
+    });
+    const committedLedger = readLedgerSnapshot();
+    const verificationData = getEventVerificationData(eventId);
+    expect(committedLedger.memberships).toHaveLength(1);
+    expect(committedLedger.memberships[0].event_hash).toBe(verificationData.hash);
+    expect(verifyEventHash(verificationData.canonicalEvent, verificationData.salt, verificationData.hash)).toBe(true);
+    expect(blockService.verifyBlockChain()).toMatchObject({ valid: true, overall: "PASS" });
+
+    expect(correctPersonalDetails(recordId, correctedDetails)).toBe(true);
+    expect(getMealRecord(recordId).personal_details).toEqual(correctedDetails);
+    const afterCorrection = await aggregate();
+    expect(afterCorrection).toMatchObject(approvedTotals);
+    expect(JSON.stringify(afterCorrection)).not.toContain("Synthetic Meal Contact Corrected");
+    expect(JSON.stringify(afterCorrection)).not.toContain("meal-corrected@example.invalid");
+    expect(readLedgerSnapshot()).toEqual(committedLedger);
+    expect(blockService.verifyBlockChain()).toMatchObject({ valid: true, overall: "PASS" });
+
+    expect(erasePersonalDetails(recordId)).toBe(true);
+    const erasedDetails = getMealRecord(recordId).personal_details;
+    expect(erasedDetails).toMatchObject({
+      contactName: "[ERASED]",
+      contactPhone: "[ERASED]",
+      contactEmail: "[ERASED]",
+      organization: "[ERASED]",
+    });
+    const afterErasure = await aggregate();
+    expect(afterErasure).toMatchObject(approvedTotals);
+    expect(JSON.stringify(afterErasure)).not.toContain("Synthetic Meal Contact Original");
+    expect(JSON.stringify(afterErasure)).not.toContain("Synthetic Meal Contact Corrected");
+    expect(JSON.stringify(afterErasure)).not.toContain("meal-original@example.invalid");
+    expect(JSON.stringify(afterErasure)).not.toContain("meal-corrected@example.invalid");
+    expect(JSON.stringify(afterErasure)).not.toContain(recordId);
+    expect(readLedgerSnapshot()).toEqual(committedLedger);
+    expect(blockService.verifyBlockChain()).toMatchObject({ valid: true, overall: "PASS" });
   });
 });

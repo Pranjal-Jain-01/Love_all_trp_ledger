@@ -69,6 +69,7 @@ async function createDisbursement(data) {
       scheduledDate: new Date(data.scheduledDate),
       amount: data.amount,
       status: data.status || "PENDING",
+      isSimulated: false,
       notes: data.notes,
     },
     include: {

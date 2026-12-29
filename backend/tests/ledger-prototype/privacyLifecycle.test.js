@@ -187,11 +187,11 @@ describe('test-only correction and erasure lifecycle', () => {
     }
 
     initializeMealRecordsTable();
-    const mealRecords = await request(app).get('/api/prototype-ledger/meal-records');
     const verifiedImpact = await request(app).get('/api/prototype-ledger/meal-records/verified-impact');
-    expect(mealRecords.status === 200 && mealRecords.body.records.length === 0).toBe(true);
-    expect(verifiedImpact.status === 200 && verifiedImpact.body.records.length === 0).toBe(true);
-    expect(stringsAreAbsent(JSON.stringify([mealRecords.body, verifiedImpact.body]), privateValues)).toBe(true);
+    expect(verifiedImpact.status).toBe(200);
+    expect(verifiedImpact.body).toMatchObject({ simulated: true, verified: true, count: 0, totalMealsVerified: 0 });
+    expect(verifiedImpact.body).not.toHaveProperty('records');
+    expect(stringsAreAbsent(JSON.stringify(verifiedImpact.body), privateValues)).toBe(true);
   });
 
   test('lifecycle verification returns the results of the checks it executed', () => {

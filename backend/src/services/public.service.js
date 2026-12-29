@@ -185,6 +185,69 @@ async function getPublicStats() {
   return { organisations: orgCount, programmes: programmeCount, activities: activityCount };
 }
 
+const PUBLIC_FUND_POOLS = ["FOOD", "EDUCATION", "HEALTHCARE", "BIO_DIVERSITY", "OPERATIONS"];
+const FUND_POOL_NAME_TO_PUBLIC_POOL = {
+  FOOD: "FOOD",
+  "FOOD FUND": "FOOD",
+  EDUCATION: "EDUCATION",
+  "EDUCATION FUND": "EDUCATION",
+  HEALTHCARE: "HEALTHCARE",
+  "HEALTHCARE FUND": "HEALTHCARE",
+  "BIO_DIVERSITY": "BIO_DIVERSITY",
+  "BIO DIVERSITY": "BIO_DIVERSITY",
+  "BIO DIVERSITY FUND": "BIO_DIVERSITY",
+  OPERATIONS: "OPERATIONS",
+  "OPERATIONS FUND": "OPERATIONS",
+};
+
+function decimalCents(value) {
+  const text = value == null ? "0" : String(value);
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+  if (!match) throw new Error("A public financial aggregate contained an invalid amount");
+  return BigInt(match[1]) * 100n + BigInt((match[2] || "").padEnd(2, "0"));
+}
+
+function centsString(cents) {
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
+async function getPublicTransparencyTotals() {
+  const [received, allocations, disbursed] = await Promise.all([
+    prisma.contribution.aggregate({
+      where: { isSimulated: true },
+      _sum: { totalAmount: true },
+    }),
+    prisma.contributionAllocation.findMany({
+      where: { contribution: { isSimulated: true } },
+      select: { amount: true, fundPool: { select: { name: true } } },
+    }),
+    prisma.disbursementSchedule.aggregate({
+      where: {
+        isSimulated: true,
+        status: "PROCESSED",
+        transfer: { isSimulated: true, status: "RELEASED" },
+      },
+      _sum: { amount: true },
+    }),
+  ]);
+
+  const poolCents = new Map(PUBLIC_FUND_POOLS.map((pool) => [pool, 0n]));
+  for (const allocation of allocations) {
+    const pool = FUND_POOL_NAME_TO_PUBLIC_POOL[String(allocation.fundPool?.name || "").trim().toUpperCase()];
+    if (poolCents.has(pool)) poolCents.set(pool, poolCents.get(pool) + decimalCents(allocation.amount));
+  }
+  const allocatedCents = [...poolCents.values()].reduce((sum, amount) => sum + amount, 0n);
+
+  return {
+    simulated: true,
+    currency: "INR",
+    receivedAmount: String(received._sum.totalAmount ?? "0"),
+    allocatedAmount: centsString(allocatedCents),
+    disbursedAmount: String(disbursed._sum.amount ?? "0"),
+    allocations: PUBLIC_FUND_POOLS.map((pool) => ({ pool, amount: centsString(poolCents.get(pool)) })),
+  };
+}
+
 module.exports = {
   getPublicOrganisations,
   getPublicOrganisationById,
@@ -194,4 +257,5 @@ module.exports = {
   getPublicActivityById,
   searchPublic,
   getPublicStats,
+  getPublicTransparencyTotals,
 };

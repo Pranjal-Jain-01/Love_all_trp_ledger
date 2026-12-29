@@ -196,6 +196,7 @@ async function validateAndReleaseTransfer(input) {
 
               // Never accept this field from frontend
               isOnwardTransfer: true,
+              isSimulated: false,
 
               status: "REJECTED",
               rejectionReason: errors.length

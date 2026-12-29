@@ -52,7 +52,7 @@ async function createContribution(data) {
         source: data.source,
         purpose: data.purpose,
         totalAmount: data.totalAmount,
-        isSimulated: data.isSimulated ?? true,
+        isSimulated: false,
         allocations: {
           create: (data.allocations || []).map((a) => ({
             fundPoolId: a.fundPoolId,
@@ -73,8 +73,6 @@ async function updateContribution(id, data) {
     if (data.source) updateData.source = data.source;
     if (data.purpose) updateData.purpose = data.purpose;
     if (data.totalAmount) updateData.totalAmount = data.totalAmount;
-    if (data.isSimulated !== undefined) updateData.isSimulated = data.isSimulated;
-
     const contribution = await tx.contribution.update({
       where: { id },
       data: updateData,

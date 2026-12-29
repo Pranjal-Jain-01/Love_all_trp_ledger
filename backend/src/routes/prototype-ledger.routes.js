@@ -326,6 +326,8 @@ router.get("/meal-records/verified-impact", (req, res) => {
        WHERE m.approval_state = 'approved'
          AND a.submitted_by_id IS NOT NULL
          AND a.organisation_id IS NOT NULL
+         AND a.reviewed_by_id IS NOT NULL
+         AND a.decision = 'approved'
          AND c.commitment_state = 'committed'`
     ).get();
     res.json({
