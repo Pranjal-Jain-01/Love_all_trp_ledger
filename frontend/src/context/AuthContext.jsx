@@ -175,7 +175,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const updateUser = useCallback((userData) => {
-    setUser(prev => prev ? { ...prev, ...userData } : null);
+    setUser(prev => prev ? { ...prev, ...userData } : userData);
   }, []);
 
   const hasPermission = useCallback((routeName) => {
@@ -199,6 +199,7 @@ export function AuthProvider({ children }) {
     loading,
     selectedRole,
     setSelectedRole: setRole,
+    setUser,
     isAuthenticated: !!user,
     login,
     register,

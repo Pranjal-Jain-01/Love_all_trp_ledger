@@ -8,20 +8,22 @@ import { useAuth } from './AuthContext';
 const OrganisationContext = createContext(null);
 
 export function OrganisationProvider({ children }) {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const [organisations, setOrganisations] = useState([]);
   const [currentOrg, setCurrentOrg] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Load organisations when user changes
+  // Only roles with organisation-list access (e.g. NGO_ADMIN) may call this
+  // endpoint; field workers and other roles receive a 403 Forbidden from the backend.
   useEffect(() => {
-    if (user) {
+    if (user && hasPermission('admin-organisations')) {
       loadOrganisations();
     } else {
       setOrganisations([]);
       setCurrentOrg(null);
     }
-  }, [user]);
+  }, [user, hasPermission]);
 
   const loadOrganisations = useCallback(async () => {
     setLoading(true);
@@ -43,7 +45,11 @@ export function OrganisationProvider({ children }) {
         setCurrentOrg(orgs[0]);
       }
     } catch (err) {
-      console.error('Failed to load organisations:', err);
+      // 403 Forbidden is expected for roles without organisation-list access
+      // (e.g. field workers); surface only unexpected errors.
+      if (err?.status !== 403) {
+        console.error('Failed to load organisations:', err);
+      }
     } finally {
       setLoading(false);
     }

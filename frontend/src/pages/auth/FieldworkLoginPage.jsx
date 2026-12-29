@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authService } from '../../services/auth/auth.service';
+import { useAuth } from '../../context/AuthContext';
 import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function FieldworkLoginPage() {
   const navigate = useNavigate();
+  const { setUser, setSelectedRole: setRole } = useAuth();
   const [orgCode, setOrgCode] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -56,6 +58,19 @@ export function FieldworkLoginPage() {
         setIsSubmitting(false);
         return;
       }
+
+      // Populate AuthContext with real user data so the dashboard
+      // can load without re-fetching /auth/profile (avoids a 401
+      // if initAuth already ran with no token on mount).
+      setUser({
+        id: userData?.id,
+        name: userData?.username || userData?.email || 'Field Worker',
+        email: userData?.email || '',
+        role: actualUserRole,
+        organisation: 'Field Partner',
+        initials: (userData?.username || 'FW').slice(0, 2).toUpperCase(),
+      });
+      setRole(actualUserRole);
 
       setShowSuccess(true);
       setTimeout(() => {
