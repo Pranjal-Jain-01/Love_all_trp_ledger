@@ -28,6 +28,7 @@ const {
   recordMealDecision,
 } = require("../ledger-prototype/mealRecordAuthorization.service");
 const { findMealJob, resolveMealJob } = require("../ledger-prototype/mealJobRegistry");
+const mealRecordLedger = require("../ledger-prototype/mealRecordLedger.service");
 
 const mealEvidenceUpload = multer({
   storage: multer.memoryStorage(),
@@ -241,6 +242,7 @@ function serializeMealRecord(row) {
     mealCount: row.meal_count,
     photoAsset: row.photo_asset,
     approvalState: row.approval_state,
+    ledgerCommitmentState: row.ledger_commitment_state || null,
     publicTotals: row.public_totals ? JSON.parse(row.public_totals) : null,
     correctionEligible: !!row.correction_eligible,
     erasureEligible: !!row.erasure_eligible,
@@ -261,6 +263,7 @@ router.get(
   try {
     const db = getEventDb();
     ensureMealRecordAuthorizationTable(db);
+    mealRecordLedger.ensureMealRecordCommitmentTable(db);
     const { approvalState } = req.query;
     if (approvalState) {
       if (!['pending', 'approved', 'rejected'].includes(approvalState)) {
@@ -272,6 +275,10 @@ router.get(
     }
 
     const role = (req.user.organisationRole || req.user.role || "").toUpperCase();
+    if (role === "SUPERVISOR") {
+      // Recover durable commitments left pending by a prior process or failure.
+      mealRecordLedger.reconcilePendingMealRecordCommitments(db, req.user.organisationId);
+    }
     const scope = role === "FIELD_WORKER"
       ? "a.submitted_by_id = ? AND a.organisation_id = ?"
       : "a.organisation_id = ?";
@@ -284,9 +291,10 @@ router.get(
       `SELECT m.record_id, m.job_id, m.qr_code, m.time, m.location,
               m.meal_count, m.photo_asset, m.approval_state, m.public_totals,
               m.notes, m.correction_eligible, m.erasure_eligible, m.simulated,
-              m.created_at
+              m.created_at, c.commitment_state AS ledger_commitment_state
        FROM meal_records AS m
        INNER JOIN meal_record_authorizations AS a ON a.record_id = m.record_id
+       LEFT JOIN meal_record_ledger_commitments AS c ON c.record_id = m.record_id
        WHERE ${scope}${statusClause}
        ORDER BY m.time`
     ).all(...params);
@@ -308,20 +316,23 @@ router.get("/meal-records/verified-impact", (req, res) => {
   try {
     const db = getEventDb();
     ensureMealRecordAuthorizationTable(db);
+    mealRecordLedger.ensureMealRecordCommitmentTable(db);
     const totals = db.prepare(
       `SELECT COUNT(*) AS record_count,
               COALESCE(SUM(m.meal_count), 0) AS meals_verified
        FROM meal_records AS m
        INNER JOIN meal_record_authorizations AS a ON a.record_id = m.record_id
+       INNER JOIN meal_record_ledger_commitments AS c ON c.record_id = m.record_id
        WHERE m.approval_state = 'approved'
          AND a.submitted_by_id IS NOT NULL
-         AND a.organisation_id IS NOT NULL`
+         AND a.organisation_id IS NOT NULL
+         AND c.commitment_state = 'committed'`
     ).get();
     res.json({
       simulated: true,
       verified: true,
       note:
-        "Prototype aggregate. Only approved meal records with trusted submission and organisation attribution are counted.",
+        "Prototype aggregate. Only approved, attributed meal records committed to the prototype ledger are counted.",
       count: totals.record_count,
       totalMealsVerified: totals.meals_verified,
     });
@@ -438,25 +449,34 @@ router.patch("/meal-records/:recordId/approve", authenticate, requireRole("SUPER
   try {
     const db = getEventDb();
     ensureMealRecordAuthorizationTable(db);
+    mealRecordLedger.ensureMealRecordCommitmentTable(db);
     const decide = db.transaction(() => {
       const row = db.prepare(
-        "SELECT approval_state, photo_asset FROM meal_records WHERE record_id = ?"
+        "SELECT id, record_id, time, meal_count, approval_state, photo_asset FROM meal_records WHERE record_id = ?"
       ).get(req.params.recordId);
-      if (!row || row.approval_state !== "pending") return { kind: "not-pending" };
+      if (!row || !["pending", "approved"].includes(row.approval_state)) return { kind: "not-pending" };
 
       const attribution = getMealRecordAuthorization(db, req.params.recordId);
       if (!attribution) return { kind: "missing-attribution" };
       if (attribution.organisation_id !== req.user.organisationId) return { kind: "not-pending" };
-      if (attribution.submitted_by_id === req.user.id) return { kind: "self-review" };
-      if (!row.photo_asset) return { kind: "missing-evidence" };
 
-      const result = db.prepare(
-        "UPDATE meal_records SET approval_state = 'approved' WHERE record_id = ? AND approval_state = 'pending' AND photo_asset IS NOT NULL"
-      ).run(req.params.recordId);
-      if (result.changes === 0) return { kind: "not-pending" };
+      if (row.approval_state === "pending") {
+        if (attribution.submitted_by_id === req.user.id) return { kind: "self-review" };
+        if (!row.photo_asset) return { kind: "missing-evidence" };
+        const result = db.prepare(
+          "UPDATE meal_records SET approval_state = 'approved' WHERE record_id = ? AND approval_state = 'pending' AND photo_asset IS NOT NULL"
+        ).run(req.params.recordId);
+        if (result.changes === 0) return { kind: "not-pending" };
 
-      recordMealDecision(db, req.params.recordId, req.user.id, "approved");
-      return { kind: "approved" };
+        recordMealDecision(db, req.params.recordId, req.user.id, "approved");
+      } else if (attribution.decision !== "approved" || !attribution.reviewed_by_id) {
+        return { kind: "not-pending" };
+      } else if (!row.photo_asset) {
+        return { kind: "missing-evidence" };
+      }
+
+      mealRecordLedger.createPendingMealRecordCommitment(db, row, attribution.organisation_id);
+      return { kind: row.approval_state === "approved" ? "retry-approved" : "approved" };
     });
     const outcome = decide.immediate();
 
@@ -477,18 +497,30 @@ router.patch("/meal-records/:recordId/approve", authenticate, requireRole("SUPER
     }
     if (outcome.kind === "not-pending") {
       return res.status(404).json({
-        error: "Record not found or not pending",
-        message: `No pending meal record found with id ${req.params.recordId}`,
+        error: "Record not available for approval",
+        message: "No eligible approved or pending meal record was found for this organisation.",
       });
     }
 
+    mealRecordLedger.commitMealRecordLedger(db, req.params.recordId);
     res.json({
       simulated: true,
       message: "Meal record approved — now counts as verified impact.",
       recordId: req.params.recordId,
       approvalState: 'approved',
+      ledgerCommitmentState: 'committed',
     });
   } catch (error) {
+    if (error?.ledgerCommitmentPending) {
+      return res.status(503).json({
+        simulated: true,
+        error: "Ledger commitment pending",
+        message: "The meal record is approved, but its ledger commitment is not complete. Retry approval or refresh the supervisor review to resume safely.",
+        approvalState: "approved",
+        ledgerCommitmentState: "pending",
+        retryable: true,
+      });
+    }
     res.status(500).json({ error: "Failed to approve meal record", message: error.message });
   }
 });

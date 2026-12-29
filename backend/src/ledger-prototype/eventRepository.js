@@ -18,16 +18,21 @@ const { generateEventHash, saltToHex } = require('./eventHash.service');
  * @returns {Object} Result with eventId, hash, and whether it was newly created
  * @throws {Error} If event is invalid or duplicate eventId exists
  */
-function insertEvent(event) {
+function insertEvent(event, databaseHandle = db.getDatabase()) {
   // Canonicalize the event (validates and orders properties)
   const canonicalEvent = canonicalizeEvent(event);
 
   // Check for duplicate
-  const existing = db.getDatabase().prepare('SELECT event_id FROM events WHERE event_id = ?').get(event.eventId);
+  const existing = databaseHandle
+    .prepare('SELECT event_id, canonical_event, event_hash FROM events WHERE event_id = ?')
+    .get(event.eventId);
   if (existing) {
+    if (existing.canonical_event !== canonicalEvent) {
+      throw new Error(`Event ID ${event.eventId} already exists with different canonical content`);
+    }
     return {
       eventId: event.eventId,
-      hash: null,
+      hash: existing.event_hash,
       created: false,
       message: 'Event already exists (idempotent)'
     };
@@ -38,7 +43,7 @@ function insertEvent(event) {
   const saltHex = saltToHex(salt);
 
   // Insert into database using parameterized query
-  const stmt = db.getDatabase().prepare(`
+  const stmt = databaseHandle.prepare(`
     INSERT INTO events (event_id, canonical_event, salt, event_hash)
     VALUES (?, ?, ?, ?)
   `);

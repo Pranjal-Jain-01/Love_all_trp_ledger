@@ -16,7 +16,7 @@
 
 const { initializeDatabase, closeDatabase } = require('../../src/ledger-prototype/database');
 const { insertEvent, getEventVerificationData, clearAllEvents } = require('../../src/ledger-prototype/eventRepository');
-const { initializePrivateLedger, buildBlocks, getBlock, getAllBlocks, getBlockEvents, verifyBlockChain, verifyBlockHash, clearAllBlocks, closePrivateLedger, computeBlockHash, GENESIS_PREVIOUS_HASH, getPrivateLedgerPath } = require('../../src/ledger-prototype/block.service');
+const { initializePrivateLedger, buildBlocks, appendEventToLedger, getBlock, getAllBlocks, getBlockEvents, verifyBlockChain, verifyBlockHash, clearAllBlocks, closePrivateLedger, computeBlockHash, GENESIS_PREVIOUS_HASH, getPrivateLedgerPath } = require('../../src/ledger-prototype/block.service');
 const { createIsolatedDatabases } = require('./isolatedDatabases');
 let isolatedDatabases;
 const { SIMULATED_EVENTS } = require('../../src/ledger-prototype/seedEvents');
@@ -501,6 +501,45 @@ describe('Block Service', () => {
       const blocks = buildBlocks({ batchSize: 3 });
       expect(blocks.length).toBe(1);
       expect(blocks[0].eventCount).toBe(3);
+    });
+  });
+
+  describe('Incremental meal event commitment', () => {
+    test('appends after existing blocks without rebuilding and is idempotent', () => {
+      for (const event of SIMULATED_EVENTS) insertEvent(event);
+      const originalBlocks = buildBlocks({ batchSize: 2 });
+      const originalHeaders = getAllBlocks().map((block) => ({
+        blockNumber: block.block_number,
+        blockHash: block.block_hash,
+        previousBlockHash: block.previous_block_hash,
+      }));
+
+      const mealEvent = {
+        eventId: 'MEAL-EVT-BLOCK-APPEND',
+        organisationRef: 'org-test',
+        sequenceNumber: 99,
+        eventType: 'MEAL_DISTRIBUTION_VERIFIED',
+        sourceRecordReference: 'MEAL-EVT-BLOCK-APPEND',
+        occurredAt: '2026-12-20T10:00:00Z',
+        simulated: true,
+        mealCount: 42,
+      };
+      insertEvent(mealEvent);
+      const appended = appendEventToLedger(mealEvent.eventId);
+      const repeated = appendEventToLedger(mealEvent.eventId);
+
+      expect(originalBlocks.length).toBe(originalHeaders.length);
+      expect(getAllBlocks().slice(0, originalHeaders.length).map((block) => ({
+        blockNumber: block.block_number,
+        blockHash: block.block_hash,
+        previousBlockHash: block.previous_block_hash,
+      }))).toEqual(originalHeaders);
+      expect(appended).toMatchObject({ created: true, blockNumber: originalHeaders.length + 1 });
+      expect(repeated).toMatchObject({ created: false, blockNumber: appended.blockNumber, blockHash: appended.blockHash });
+      expect(getBlock(appended.blockNumber).previous_block_hash).toBe(originalHeaders.at(-1).blockHash);
+      expect(getBlockEvents(appended.blockNumber).filter((event) => event.event_id === mealEvent.eventId)).toHaveLength(1);
+      expect(verifyBlockHash(appended.blockNumber).valid).toBe(true);
+      expect(verifyBlockChain().valid).toBe(true);
     });
   });
 });
