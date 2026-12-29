@@ -40,7 +40,7 @@ export const ROLE_PERMISSIONS = {
     'public-ledger',
   ],
   [USER_ROLES.FIELD_WORKER]: [
-    'field-dashboard', 'field-submissions', 'field-submit-activity',
+    'field-dashboard', 'field-submissions', 'field-submit-activity', 'field-entry',
     'public-ledger',
   ],
   [USER_ROLES.SUPERVISOR]: [
