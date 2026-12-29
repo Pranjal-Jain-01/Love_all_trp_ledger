@@ -71,13 +71,7 @@ export function FieldEntryPage() {
   const scanningRef = useRef(false);
   const cameraAttemptRef = useRef(0);
 
-  // Ensure authenticated
-  useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) {
-      navigate(routes.auth.login);
-    }
-  }, [authLoading, isAuthenticated, navigate]);
+  // Ensure authenticated (removed for demo - open access)
 
   // Supervisor view: pending records + verified impact from the backend.
   const {

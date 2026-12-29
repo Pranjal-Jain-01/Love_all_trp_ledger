@@ -1,102 +1,190 @@
+import { useState, useEffect, useCallback } from 'react';
+import { apiClient } from '../../services/api';
 import { StaggeredList } from '../../components/animations';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { routes } from '../../routes';
 
 // Supervisor Verification Queue
-// Review submitted field worker activities, inspect supporting evidence,
-// and record verification sign-off.
+// Connected to GET /api/prototype-ledger/meal-records?approvalState=pending
+// (SUPERVISOR-allowed) and PATCH /api/prototype-ledger/meal-records/:recordId/approve.
 //
-// Queue data is simulated for the prototype. Wire the table to the backend
-// GET /api/prototype-ledger/meal-records?approvalState=pending endpoint
-// (or the activity review endpoint) to load real pending records.
+// Loads the supervisor's organisation's pending meal records and lets the
+// supervisor verify (approve) each one. Falls back gracefully when the
+// backend is unreachable.
+//
+// "Inspect" opens the standalone Activity Inspection & Sign-Off page
+// (frontend/public/supervisor-review/SupervisorReview.html) for the record.
 
-const VERIFICATION_STATS = [
-  {
-    label: 'Pending Verification (simulated)',
-    value: '3',
-    color: 'text-warning',
-    detail: 'Awaiting supervisor sign-off',
-  },
-  {
-    label: 'Verified This Quarter',
-    value: '18',
-    color: 'text-success',
-    detail: 'Eligible for ASIP audit sampling',
-  },
-  {
-    label: 'Revision Requested',
-    value: '1',
-    color: 'text-error',
-    detail: 'Returned to field worker',
-  },
-];
+const STATUS_LABEL = {
+  pending: 'Pending Review',
+  approved: 'Verified',
+  rejected: 'Revision Requested',
+};
 
-const QUEUE_ITEMS = [
-  {
-    id: 'ACT-2026-104',
-    workerName: 'Vikram Patil',
-    workerId: 'EMP-042-019',
-    programme: 'Solar Science Kit Handover — Velhe ZP School',
-    programmeRef: 'PRG-EDU-02 · 15 Dec 2026',
-    evidence: '3 Files',
-    status: 'Pending Review',
-    statusColor: 'bg-warning-container text-on-warning-container',
-    actionLabel: 'Inspect & Verify',
-    actionHref: `${routes.supervisor.queue}?record=ACT-2026-104`,
-    actionPrimary: true,
-  },
-  {
-    id: 'ACT-2026-098',
-    workerName: 'Vikram Patil',
-    workerId: 'EMP-042-019',
-    programme: 'Mid-Day Meal Grain Dispatch — Mulshi Cluster',
-    programmeRef: 'PRG-FOD-01 · 11 Dec 2026',
-    evidence: '2 Files',
-    status: 'Revision Requested',
-    statusColor: 'bg-error-container text-on-error-container',
-    actionLabel: 'View Record',
-    actionHref: `${routes.supervisor.queue}?record=ACT-2026-098`,
-    actionPrimary: false,
-  },
-  {
-    id: 'ACT-2026-092',
-    workerName: 'Vikram Patil',
-    workerId: 'EMP-042-019',
-    programme: 'Teacher STEM Orientation Workshop',
-    programmeRef: 'PRG-EDU-02 · 06 Dec 2026',
-    evidence: '4 Files',
-    status: 'Verified',
-    statusColor: 'bg-success-container text-on-success-container',
-    actionLabel: 'View Record',
-    actionHref: `${routes.supervisor.queue}?record=ACT-2026-092`,
-    actionPrimary: false,
-  },
-];
+const STATUS_COLOR = {
+  pending: 'bg-warning-container text-on-warning-container border border-warning/40',
+  approved: 'bg-success-container text-on-success-container border border-success/40',
+  rejected: 'bg-error-container text-on-error-container border border-error/40',
+};
+
+function RecordCard({ record, index, verifying, onVerify }) {
+  const recordId = record.record_id;
+  const isVerifying = verifying.has(recordId);
+  const hasPhoto = Boolean(record.photoAsset);
+  const workerName = record.workerName || record.field_worker_name || 'Field Worker';
+  const workerId = record.workerId || record.field_worker_id;
+  const programme = record.programme || record.jobId || record.job_id || '—';
+  const location = record.location || '—';
+  const meals = record.mealCount ?? record.meal_count ?? '—';
+
+  const handleInspect = () => {
+    // Prototype: open the standalone Activity Inspection & Sign-Off page for this record.
+    window.location.href = `/supervisor-review/SupervisorReview.html?record=${encodeURIComponent(recordId)}`;
+  };
+
+  return (
+    <article
+      className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg hover:bg-surface-container-low/50 hover:border-primary/40 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-gutter-md"
+      style={{ animationDelay: `${index * 40}ms`, animation: 'slideUp 0.4s ease-out forwards', opacity: '0' }}
+    >
+      <div className="flex flex-col gap-gutter-xs md:flex-row md:items-center md:gap-gutter-lg w-full min-w-0">
+        <div className="flex flex-col gap-1 min-w-0">
+          <span className="font-mono text-mono-sm text-umber font-medium tabular-nums">{recordId}</span>
+          <p className="font-body text-body-sm text-umber font-medium">{workerName}</p>
+          {workerId && (
+            <p className="font-mono text-mono-sm text-on-surface-variant">{workerId}</p>
+          )}
+        </div>
+        <div className="hidden md:block w-px bg-outline-variant mx-gutter-md my-1" aria-hidden="true" />
+        <div className="flex flex-col gap-1 min-w-0">
+          <p className="font-body text-body-sm text-on-surface-variant">{programme}</p>
+          <p className="font-mono text-mono-sm text-on-surface-variant/70">{location}</p>
+        </div>
+        <div className="hidden md:block w-px bg-outline-variant mx-gutter-md my-1" aria-hidden="true" />
+        <div className="flex flex-col gap-gutter-xs text-right min-w-0">
+          <p className="font-mono text-mono-sm text-umber tabular-nums">{meals}</p>
+          <p className="font-body text-body-sm text-on-surface-variant">Meals</p>
+        </div>
+      </div>
+
+      <div className="border-t border-outline-variant mt-gutter-md pt-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm w-full">
+        <div className="flex items-center gap-gutter-xs">
+          {hasPhoto ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm border border-success/40">
+              <span className="material-symbols-outlined text-[13px] text-success" aria-hidden="true">photo</span>
+              <span>Photo on file</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm border border-warning/40">
+              <span className="material-symbols-outlined text-[13px] text-warning" aria-hidden="true">image_not_supported</span>
+              <span>No photo</span>
+            </span>
+          )}
+        </div>
+        <span
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label text-label-sm ${STATUS_COLOR.pending}`}
+        >
+          <span className="material-symbols-outlined text-[13px] text-on-warning-container" aria-hidden="true">pending_actions</span>
+          <span>{STATUS_LABEL.pending}</span>
+        </span>
+
+        <div className="flex items-center gap-gutter-xs">
+          <button
+            type="button"
+            onClick={() => onVerify(recordId)}
+            disabled={isVerifying}
+            className={`inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-md font-label text-label-sm transition-colors shadow-sm ${
+              isVerifying
+                ? 'bg-outline-variant text-on-surface-variant/60 cursor-not-allowed'
+                : 'bg-primary text-on-primary hover:bg-primary-hover'
+            }`}
+          >
+            {isVerifying ? 'Verifying…' : 'Verify'}
+          </button>
+          <button
+            type="button"
+            onClick={handleInspect}
+            disabled={isVerifying}
+            className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-md border border-outline-variant font-label text-label-sm text-on-surface-variant hover:bg-surface-container-low transition-colors"
+          >
+            <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+            <span>Inspect</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export function SupervisorVerificationQueue() {
-  const navigationItems = [
-    { path: routes.supervisor.queue, label: 'Verification Queue', icon: 'pending_actions' },
-    { path: '/admin-dashboard', label: 'Admin Dashboard', icon: 'dashboard' },
-    { path: '/admin-programmes', label: 'Programmes', icon: 'folder_open' },
-    { path: '/admin-assignments', label: 'Assignments', icon: 'assignment_ind' },
-    { path: '/public-ledger', label: 'Ledger', icon: 'receipt_long' },
-    { path: '/admin-settings', label: 'Settings', icon: 'settings' },
-  ];
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [verifying, setVerifying] = useState(new Set());
 
-  const breadcrumbs = [
-    { label: 'Supervisor', href: routes.supervisor.queue },
-    { label: 'Verification Queue' },
-  ];
+  const fetchRecords = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await apiClient.get('/prototype-ledger/meal-records', {
+        approvalState: 'pending',
+      });
+      setRecords(Array.isArray(data.records) ? data.records : []);
+    } catch (err) {
+      setError(err.message || 'Failed to load verification queue');
+      setRecords([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords, refreshKey]);
+
+  const handleVerify = async (recordId) => {
+    setVerifying((prev) => new Set([...prev, recordId]));
+    setError(null);
+    try {
+      await apiClient.patch(
+        `/prototype-ledger/meal-records/${recordId}/approve`
+      );
+      setRefreshKey((k) => k + 1); // reload queue so the approved record drops out
+    } catch (err) {
+      setError(err.message || 'Verification failed. Please try again.');
+    } finally {
+      setVerifying((prev) => {
+        const next = new Set(prev);
+        next.delete(recordId);
+        return next;
+      });
+    }
+  };
+
+  const pendingCount = records.length;
+  const withEvidence = records.filter((r) => r.photoAsset).length;
+  const withoutEvidence = pendingCount - withEvidence;
 
   return (
     <PageLayout
-      navigationItems={navigationItems}
+      navigationItems={[
+        { path: routes.supervisor.queue, label: 'Verification Queue', icon: 'pending_actions' },
+        { path: '/admin-dashboard', label: 'Admin Dashboard', icon: 'dashboard' },
+        { path: '/admin-programmes', label: 'Programmes', icon: 'folder_open' },
+        { path: '/admin-assignments', label: 'Assignments', icon: 'assignment_ind' },
+        { path: '/public-ledger', label: 'Ledger', icon: 'receipt_long' },
+        { path: '/admin-settings', label: 'Settings', icon: 'settings' },
+      ]}
       activeRoute={routes.supervisor.queue}
       organisation={{ name: 'Sahyadri Rural Trust' }}
       sidebarTitle="Supervisor Workspace"
       sidebarLogo="verified_user"
       sidebarSubtitle="ASIP · Atria Foundation"
-      breadcrumbs={breadcrumbs}
+      breadcrumbs={[
+        { label: 'Supervisor', href: routes.supervisor.queue },
+        { label: 'Verification Queue' },
+      ]}
       user={{ name: 'Meera Joshi', role: 'Supervisor', initials: 'MJ' }}
       showSearch={false}
       profileMenuItems={[
@@ -106,88 +194,111 @@ export function SupervisorVerificationQueue() {
       ]}
     >
       <div className="flex flex-col gap-gutter-lg">
-        <div>
-          <h1 className="font-headline text-headline-lg text-umber">Supervisor Verification Queue</h1>
-          <p className="font-body text-body-md text-on-surface-variant">
-            Review submitted field worker activities, inspect supporting evidence, and record verification sign-off.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <h1 className="font-headline text-headline-lg text-umber">Supervisor Verification Queue</h1>
+            <p className="font-body text-body-md text-on-surface-variant">
+              Review submitted field worker activities, inspect supporting evidence, and record verification sign-off.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm border border-warning/40">
+            <span className="material-symbols-outlined text-[14px] text-on-warning-container" aria-hidden="true">pending_actions</span>
+            <span>{pendingCount} pending</span>
+          </span>
         </div>
 
-        {/* Summary metrics */}
+        {/* Error banner */}
+        {error && (
+          <div className="p-gutter-md rounded-md bg-error-container border border-error/25 text-on-error-container flex items-start gap-gutter-sm">
+            <span className="material-symbols-outlined text-[18px] text-error shrink-0 mt-0.5" aria-hidden="true">error</span>
+            <div className="flex-1">
+              <p className="font-body text-body-sm">{error}</p>
+              <button
+                type="button"
+                onClick={fetchRecords}
+                className="mt-gutter-sm inline-flex items-center gap-1 text-primary font-label text-label-sm underline hover:text-primary-hover"
+              >
+                <span className="material-symbols-outlined text-[14px]">refresh</span>
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Summary metrics (real counts from the backend) */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
           <StaggeredList stagger={70} className="contents">
-            {VERIFICATION_STATS.map((stat, i) => (
-              <article
-                key={i}
-                className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-1"
-              >
-                <span className="font-label text-label-md text-on-surface-variant">{stat.label}</span>
-                <p className={`font-headline text-headline-md ${stat.color} tabular-nums`}>{stat.value}</p>
-                <span className="font-body text-body-sm text-on-surface-variant">{stat.detail}</span>
-              </article>
-            ))}
+            <article
+              className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-1"
+            >
+              <span className="font-label text-label-md text-on-surface-variant">Pending Verification</span>
+              <p className={`font-headline text-headline-md text-warning tabular-nums`}>{pendingCount}</p>
+              <span className="font-body text-body-sm text-on-surface-variant">Awaiting supervisor sign-off</span>
+            </article>
+            <article
+              className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-1"
+            >
+              <span className="font-label text-label-md text-on-surface-variant">With Photo Evidence</span>
+              <p className={`font-headline text-headline-md text-success tabular-nums`}>{withEvidence}</p>
+              <span className="font-body text-body-sm text-on-surface-variant">Ready to verify</span>
+            </article>
+            <article
+              className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-1"
+            >
+              <span className="font-label text-label-md text-on-surface-variant">Awaiting Evidence</span>
+              <p className={`font-headline text-headline-md text-error tabular-nums`}>{withoutEvidence}</p>
+              <span className="font-body text-body-sm text-on-surface-variant">Cannot verify without photo</span>
+            </article>
           </StaggeredList>
         </section>
 
-        {/* Queue table */}
-        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-surface-container-low border-b border-outline-variant">
-              <tr>
-                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Activity ID</th>
-                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Field Worker</th>
-                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Programme &amp; Activity</th>
-                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Evidence</th>
-                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Status</th>
-                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant">
+        {/* Loading / empty / queue list */}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-gutter-xl">
+            <span className="material-symbols-outlined text-[32px] text-primary animate-ping-small" aria-hidden="true">refresh</span>
+            <p className="mt-gutter-md font-body text-body-md text-on-surface-variant">Loading verification queue…</p>
+          </div>
+        ) : records.length === 0 ? (
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-gutter-lg">
+            <div className="flex flex-col items-center justify-center text-center py-gutter-lg">
+              <span className="material-symbols-outlined text-[48px] text-outline-variant mb-gutter-md" aria-hidden="true">verified</span>
+              <h2 className="font-headline text-headline-md text-umber mb-gutter-sm">No pending verifications</h2>
+              <p className="font-body text-body-md text-on-surface-variant">
+                All meal records for your organisation are up to date.
+              </p>
+            </div>
+          </section>
+        ) : (
+          <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
+            <div className="border-b border-outline-variant bg-surface-container-low p-gutter-md">
+              <h2 className="font-title text-title-md text-umber">Pending Activities</h2>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                {records.length} record(s) awaiting your sign-off.
+              </p>
+            </div>
+            <div className="divide-y divide-outline-variant">
               <StaggeredList stagger={50} className="contents">
-                {QUEUE_ITEMS.map((item, i) => (
-                  <tr
-                    key={item.id}
-                    className="hover:bg-surface-container-low/50 transition-colors"
-                    style={{ animationDelay: `${i * 50}ms` }}
-                  >
-                    <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-umber tabular-nums">{item.id}</td>
-                    <td className="px-gutter-md py-3.5">
-                      <p className="font-body text-body-md text-umber font-medium">{item.workerName}</p>
-                      <p className="font-mono text-mono-sm text-on-surface-variant">{item.workerId}</p>
-                    </td>
-                    <td className="px-gutter-md py-3.5">
-                      <p className="font-body text-body-md text-umber font-medium">{item.programme}</p>
-                      <p className="font-mono text-mono-sm text-on-surface-variant">{item.programmeRef}</p>
-                    </td>
-                    <td className="px-gutter-md py-3.5 font-mono text-mono-sm text-on-surface-variant">{item.evidence}</td>
-                    <td className="px-gutter-md py-3.5">
-                      <span className={`px-2.5 py-0.5 rounded-full ${item.statusColor} font-label text-label-sm`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td className="px-gutter-md py-3.5 text-right whitespace-nowrap">
-                      <a
-                        href={item.actionHref}
-                        className={`font-label text-label-md hover:underline transition-colors ${
-                          item.actionPrimary ? 'text-primary' : 'text-on-surface-variant/70'
-                        }`}
-                      >
-                        {item.actionLabel}
-                      </a>
-                    </td>
-                  </tr>
+                {records.map((record, i) => (
+                  <RecordCard
+                    key={record.record_id}
+                    index={i}
+                    record={record}
+                    verifying={verifying}
+                    onVerify={handleVerify}
+                  />
                 ))}
               </StaggeredList>
-            </tbody>
-          </table>
-        </section>
+            </div>
+          </section>
+        )}
 
         <div className="mt-gutter-md p-gutter-md rounded-md bg-surface-container-low border border-outline-variant/50">
           <p className="font-body text-body-sm text-on-surface-variant/70">
             <span className="material-symbols-outlined text-[16px] text-on-surface-variant/50" aria-hidden="true">info</span>{' '}
-            Queue data is simulated for the prototype. Connect this page to{' '}
+            Live data from{' '}
             <code className="font-mono text-mono-sm text-umber">GET /api/prototype-ledger/meal-records?approvalState=pending</code>{' '}
-            to load real pending records from the backend.
+            (supervisor scope: your organisation's records). Verification uses{' '}
+            <code className="font-mono text-mono-sm text-umber">PATCH /api/prototype-ledger/meal-records/:recordId/approve</code>.
           </p>
         </div>
       </div>

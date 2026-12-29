@@ -66,6 +66,11 @@ export const routes = {
     log: '/activities/log',
   },
 
+  // Supervisor routes
+  supervisor: {
+    queue: '/supervisor-verification-queue',
+  },
+
   // Attestation routes
   attestation: {
     list: '/attestations',

@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activity Inspection &amp; Sign-Off — LoveAll Transparency Ledger</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#B84A27',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#963A1D',
+        'primary-container': '#FBEAE4',
+        'on-primary-container': '#5C1E0B',
+        'umber': '#2C221E',
+        'on-umber': '#FAF7F2',
+        'umber-hover': '#3E302B',
+        'umber-container': '#EFE7DC',
+        'on-umber-container': '#2C221E',
+        'secondary': '#5E5049',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#EFE7DC',
+        'on-secondary-container': '#2C221E',
+        'warning': '#9A6700',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'success': '#115E3B',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F4EE',
+        'on-success-container': '#0B3B24',
+        'error': '#991B1B',
+        'on-error': '#FFFFFF',
+        'error-container': '#FDECEC',
+        'on-error-container': '#7F1D1D',
+        'surface': '#FAF7F2',
+        'on-surface': '#2C221E',
+        'on-surface-variant': '#5E5049',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F3EDE4',
+        'surface-container': '#EAE1D5',
+        'surface-container-high': '#E6DDD0',
+        'outline': '#7A6A62',
+        'outline-variant': '#E6DDD0',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Lora"', 'sans-serif'],
+        'headline': ['"Lora"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent Deep Umber Sidebar -->
+    <aside class="hidden lg:flex lg:w-[260px] shrink-0 bg-umber text-on-umber flex-col justify-between min-h-[1024px] border-r border-umber-hover" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col">
+        <div class="h-16 px-gutter-lg flex items-center gap-gutter-sm border-b border-on-umber/10">
+          <div class="w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0" aria-hidden="true">
+            <span class="material-symbols-outlined text-[18px] text-on-primary">account_balance</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-title text-title-md text-on-umber leading-tight truncate">LoveAll Ledger</span>
+            <span class="font-label text-label-sm text-umber-container/70">ASIP · Atria Foundation</span>
+          </div>
+        </div>
+        <div class="px-gutter-md py-gutter-md">
+          <p class="px-gutter-sm pb-gutter-xs font-label text-label-sm text-umber-container/60 uppercase tracking-wider">Supervisor</p>
+          <nav aria-label="Supervisor navigation" class="flex flex-col gap-1">
+            <a href="../supervisor-dashboard/SupervisorDashboard.html" class="flex items-center justify-between gap-gutter-sm px-gutter-sm py-2.5 rounded text-umber-container/85 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors">
+              <span class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">pending_actions</span>
+                <span>Verification Queue</span>
+              </span>
+              <span class="px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">3</span>
+            </a>
+            <a href="../supervisor-review/SupervisorReview.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-md">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+              <span>Activity Inspection</span>
+            </a>
+          </nav>
+        </div>
+      </div>
+      <div class="p-gutter-md border-t border-on-umber/10 flex flex-col gap-gutter-sm">
+        <div class="px-gutter-sm py-2 rounded bg-umber-hover/70">
+          <p class="font-label text-label-sm text-umber-container/70">Active Organisation</p>
+          <p class="font-label text-label-md text-on-umber truncate">Sahyadri Rural Trust</p>
+        </div>
+        <a href="../app-login/AppLogin.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          <span>Switch Role / Sign Out</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Mobile Slide-Over Drawer -->
+    <div id="mobile-drawer" hidden class="fixed inset-0 z-40 lg:hidden">
+      <div id="mobile-backdrop" class="fixed inset-0 bg-umber/60"></div>
+      <aside class="relative w-[260px] max-w-[85vw] h-full bg-umber text-on-umber flex flex-col justify-between z-50">
+        <div class="flex flex-col">
+          <div class="h-16 px-gutter-md flex items-center justify-between border-b border-on-umber/10">
+            <span class="font-title text-title-md text-on-umber">LoveAll Ledger</span>
+            <button id="mobile-close-btn" type="button" aria-label="Close navigation menu" class="p-1.5 rounded text-umber-container hover:bg-umber-hover cursor-pointer">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+          <nav aria-label="Mobile Supervisor navigation" class="px-gutter-md py-gutter-md flex flex-col gap-1">
+            <a href="../supervisor-dashboard/SupervisorDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-umber-container/85 hover:bg-umber-hover font-label text-label-md">Verification Queue</a>
+            <a href="../supervisor-review/SupervisorReview.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-primary text-on-primary font-label text-label-md">Activity Inspection</a>
+          </nav>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 bg-surface-container-lowest border-b border-outline-variant px-gutter-md md:px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <button id="mobile-menu-btn" type="button" aria-label="Open navigation menu" class="lg:hidden p-2 -ml-2 rounded-md text-umber hover:bg-surface-container-low cursor-pointer">
+            <span class="material-symbols-outlined text-[22px]">menu</span>
+          </button>
+          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-body-sm min-w-0">
+            <a href="../supervisor-dashboard/SupervisorDashboard.html" class="text-on-surface-variant hover:text-primary hidden sm:inline">Supervisor</a>
+            <span class="material-symbols-outlined text-[16px] text-outline hidden sm:inline" aria-hidden="true">chevron_right</span>
+            <span class="font-label text-label-lg text-umber truncate">Activity Inspection · ACT-2026-104</span>
+          </nav>
+        </div>
+        <div class="flex items-center gap-gutter-md shrink-0">
+          <span class="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">SIMULATED DATA</span>
+          <div class="flex items-center gap-gutter-sm pl-gutter-sm border-l border-outline-variant">
+            <div class="w-8 h-8 rounded-full bg-umber text-on-umber flex items-center justify-center font-label text-label-md shrink-0">MJ</div>
+            <div class="hidden sm:flex flex-col">
+              <span class="font-label text-label-md text-umber leading-tight">Meera Joshi</span>
+              <span class="font-body text-body-sm text-on-surface-variant leading-tight">Supervisor</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md md:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div>
+            <span class="font-mono text-mono-sm text-primary">ACT-2026-104 · PRG-EDU-02</span>
+            <h1 class="font-headline text-headline-lg text-umber" data-design-text-token="headline-lg">Solar Science Kit Handover — Velhe ZP School</h1>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-md self-start">Pending Supervisor Review</span>
+        </div>
+
+        <div id="decision-saved" role="status" hidden class="flex items-center gap-gutter-sm p-gutter-md rounded-md bg-success-container border border-success/25 text-on-success-container">
+          <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
+          <p class="font-body text-body-sm">Verification decision recorded for ACT-2026-104 (SIMULATED).</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-lg items-start">
+          <!-- Left: Activity Details & Evidence (2 cols) -->
+          <div class="lg:col-span-2 flex flex-col gap-gutter-md">
+            <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+              <h2 class="font-title text-title-md text-umber border-b border-outline-variant pb-gutter-xs">Submitted Activity Record</h2>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-on-surface-variant">Field Worker</span>
+                  <p class="font-body text-body-md text-umber font-medium">Vikram Patil</p>
+                </div>
+                <div>
+                  <span class="font-label text-label-sm text-on-surface-variant">Location</span>
+                  <p class="font-body text-body-md text-umber">Velhe Taluka, Pune</p>
+                </div>
+                <div>
+                  <span class="font-label text-label-sm text-on-surface-variant">Beneficiaries</span>
+                  <p class="font-mono text-mono-sm text-umber tabular-nums">64 Students</p>
+                </div>
+                <div>
+                  <span class="font-label text-label-sm text-on-surface-variant">Expense (SIMULATED)</span>
+                  <p class="font-mono text-mono-sm text-umber tabular-nums">INR 18,400</p>
+                </div>
+              </div>
+              <p class="font-body text-body-md text-on-surface-variant">
+                Delivered 12 solar-backed STEM experiment kits to Velhe Zilla Parishad Secondary School and conducted a 2-hour teacher demonstration session.
+              </p>
+            </section>
+
+            <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+              <h2 class="font-title text-title-md text-umber border-b border-outline-variant pb-gutter-xs">Supporting Evidence (3 Files)</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+                <article class="p-gutter-md rounded border border-outline-variant bg-surface-container-low flex flex-col gap-1">
+                  <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">photo_camera</span>
+                  <p class="font-mono text-mono-sm text-umber truncate">velhe_kit_handover.jpg</p>
+                  <p class="font-body text-body-sm text-on-surface-variant">18.29°N, 73.63°E · Geo-verified</p>
+                </article>
+                <article class="p-gutter-md rounded border border-outline-variant bg-surface-container-low flex flex-col gap-1">
+                  <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">description</span>
+                  <p class="font-mono text-mono-sm text-umber truncate">headmaster_receipt.pdf</p>
+                  <p class="font-body text-body-sm text-on-surface-variant">Signed &amp; stamped · 15 Dec</p>
+                </article>
+                <article class="p-gutter-md rounded border border-outline-variant bg-surface-container-low flex flex-col gap-1">
+                  <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">receipt_long</span>
+                  <p class="font-mono text-mono-sm text-umber truncate">transport_voucher.pdf</p>
+                  <p class="font-body text-body-sm text-on-surface-variant">INR 18,400 · Matches claim</p>
+                </article>
+              </div>
+            </section>
+          </div>
+
+          <!-- Right: Supervisor Decision Panel (1 col) -->
+          <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+            <h2 class="font-title text-title-md text-umber border-b border-outline-variant pb-gutter-xs">Supervisor Sign-Off</h2>
+            <form id="supervisor-form" class="flex flex-col gap-gutter-md">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-on-surface">Verification Decision</span>
+                <select class="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20">
+                  <option>Approve &amp; Verify Activity</option>
+                  <option>Request Revision from Field Worker</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-on-surface">Supervisor Remarks</span>
+                <textarea rows="4" placeholder="Record evidence check outcome or revision instructions..." class="w-full px-gutter-sm py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-md text-on-surface focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"></textarea>
+              </label>
+              <button type="submit" class="w-full inline-flex items-center justify-center px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer">
+                Submit Verification Decision
+              </button>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('supervisor-form').addEventListener('submit', function(e){
+      e.preventDefault();
+      document.getElementById('decision-saved').hidden = false;
+    });
+    const drawer = document.getElementById('mobile-drawer');
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => { drawer.hidden = false; });
+    document.getElementById('mobile-close-btn').addEventListener('click', () => { drawer.hidden = true; });
+    document.getElementById('mobile-backdrop').addEventListener('click', () => { drawer.hidden = true; });
+  </script>
+
+
+</body></html>

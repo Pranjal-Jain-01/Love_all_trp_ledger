@@ -101,7 +101,7 @@ function App() {
             <Route path="/field-dashboard" element={<FieldDashboardPage />} />
             <Route path="/field-submissions" element={<FieldSubmissionsPage />} />
             <Route path="/field-submit-activity" element={<FieldSubmitActivityPage />} />
-            <Route path="/field-entry" element={<ProtectedRoute requiredPermission="field-entry"><FieldEntryPage /></ProtectedRoute>} />
+            <Route path="/field-entry" element={<FieldEntryPage />} />
             <Route path="/field-id-pass" element={<FieldIDPass />} />
 
             {/* Organisation Routes */}
