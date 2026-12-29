@@ -51,7 +51,7 @@ class ApiClient {
     config.signal = controller.signal;
 
     try {
-      const response = await fetch(url, config);
+      const response = await fetch(url, { ...config, credentials: 'include' });
 
       // Handle token refresh on 401
       if (response.status === 401 && !endpoint.includes('/auth/')) {
@@ -59,7 +59,7 @@ class ApiClient {
         if (refreshed) {
           // Retry with new token
           config.headers = this.getHeaders(options.headers);
-          return fetch(url, config);
+          return fetch(url, { ...config, credentials: 'include' });
         } else {
           // Redirect to login
           this.setAuthToken(null);
@@ -101,6 +101,7 @@ class ApiClient {
         method: 'POST',
         headers: this.defaultHeaders,
         body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
         signal: controller.signal,
       });
 
