@@ -37,7 +37,12 @@ async function createContribution(req, res) {
     const contribution = await contributionService.createContribution(req.body);
     res.status(201).json({ success: true, message: "Contribution created successfully", data: contribution });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+    res.status(statusCode).json({
+      success: false,
+      code: error.code || "CONTRIBUTION_CREATION_FAILED",
+      message: statusCode === 500 ? "Failed to create contribution" : error.message,
+    });
   }
 }
 

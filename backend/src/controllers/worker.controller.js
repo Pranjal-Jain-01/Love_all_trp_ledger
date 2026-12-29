@@ -98,27 +98,21 @@ async function viewJobDetails(req, res) {
         // 1. Get logged-in Field Worker ID
         const userId = req.user.id;
 
-        // 2. Get programme ID and job code
-        const { programmeId, jobCode } = req.params;
+        // 2. Get job code and limit lookup to active programme assignments.
+        const { jobCode } = req.params;
 
-        // 3. Check whether programme is assigned to Field Worker
-        const assignment = await prisma.programmeAssignment.findFirst({
+        const assignments = await prisma.programmeAssignment.findMany({
             where: {
                 userId,
-                programmeId,
-                isActive: true
+                isActive: true,
+                programme: { is: { status: { not: "ARCHIVED" } } }
             },
             select: {
-                id: true,
-                programme: {
-                    select: {
-                        organisationId: true
-                    }
-                }
+                programmeId: true
             }
         });
 
-        if (!assignment) {
+        if (assignments.length === 0) {
             return res.status(403).json({
                 message: "You are not assigned to this programme"
             });
@@ -128,8 +122,7 @@ async function viewJobDetails(req, res) {
         const job = await prisma.activityEvent.findFirst({
             where: {
                 jobCode,
-                programmeId,
-                organisationId: assignment.programme.organisationId
+                programmeId: { in: assignments.map((assignment) => assignment.programmeId) }
             },
             select: {
                 id: true,
@@ -148,8 +141,7 @@ async function viewJobDetails(req, res) {
                 programme: {
                     select: {
                         id: true,
-                        name: true,
-                        programmeCode: true
+                        name: true
                     }
                 }
             }

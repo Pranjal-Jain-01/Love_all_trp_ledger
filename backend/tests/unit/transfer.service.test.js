@@ -157,6 +157,21 @@ test("should block foreign contribution onward transfers", async () => {
   expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
 });
 
+test("a rejected partner transfer does not deduct source balance", async () => {
+  const tx = setupTransaction({
+    source: { availableBalance: new Prisma.Decimal("10000.00") },
+    partner: { registrationStatus: "PENDING" },
+  });
+
+  const result = await validateAndReleaseTransfer(validInput);
+
+  expect(result.status).toBe("REJECTED");
+  expect(result.errors).toContain("Partner registration is not verified");
+  expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+  const source = await tx.fundingSource.findUnique.mock.results[0].value;
+  expect(source.availableBalance.toString()).toBe("10000");
+});
+
 // 6. Unknown funding source type
 
 test("should reject an unknown funding source type", async () => {

@@ -173,6 +173,7 @@ class ActivityService {
         locationGeneralised: locationGeneralised ?? null,
         submittedById: userId,
         impactState: "NOT_SUBMITTED",
+        isSimulated: false,
       },
     });
 
@@ -201,12 +202,12 @@ class ActivityService {
       },
       include: {
         programme: {
-          select: { id: true, organisationId: true, isActive: true },
+          select: { id: true, organisationId: true, status: true },
         },
       },
     });
 
-    if (!assignment || !assignment.programme.isActive) {
+    if (!assignment || assignment.programme.status === "ARCHIVED") {
       throw new Error("You are not assigned to this programme");
     }
 
@@ -262,6 +263,7 @@ class ActivityService {
         impactState: "PENDING_REVIEW",
         submittedAt: new Date(),
         independentReviewRequired: independentReviewRequired ?? false,
+        isSimulated: false,
       },
     });
 
@@ -700,6 +702,7 @@ class ActivityService {
             locationGeneralised: activity.locationGeneralised ?? null,
             submittedById: userId,
             impactState: "NOT_SUBMITTED",
+            isSimulated: false,
           },
         });
         results.push(created);

@@ -30,7 +30,14 @@ beforeEach(() => {
 
 describe("server-owned simulation markers", () => {
   test("ordinary contribution creation is non-simulated and ignores a client marker", async () => {
-    const tx = { contribution: { create: jest.fn(async ({ data }) => data) } };
+    const poolId = "50000000-0000-4000-8000-000000000099";
+    const tx = {
+      contribution: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn(async ({ data }) => data),
+      },
+      fundPool: { findMany: jest.fn().mockResolvedValue([{ id: poolId }]) },
+    };
     prisma.$transaction.mockImplementation((callback) => callback(tx));
 
     const created = await contributionService.createContribution({
@@ -39,11 +46,11 @@ describe("server-owned simulation markers", () => {
       purpose: "FOOD",
       totalAmount: "12.00",
       isSimulated: true,
-      allocations: [{ fundPoolId: "pool-test", amount: "12.00", isSimulated: true }],
+      allocations: [{ fundPoolId: poolId, amount: "12.00", isSimulated: true }],
     });
 
     expect(created.isSimulated).toBe(false);
-    expect(created.allocations.create).toEqual([{ fundPoolId: "pool-test", amount: "12.00" }]);
+    expect(created.allocations.create).toEqual([{ fundPoolId: poolId, amount: "12.00" }]);
     expect(created.allocations.create[0]).not.toHaveProperty("isSimulated");
   });
 

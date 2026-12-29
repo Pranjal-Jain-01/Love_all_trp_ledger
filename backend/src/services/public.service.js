@@ -1,4 +1,5 @@
 const prisma = require("../database/prisma");
+const { PUBLIC_FUND_POOLS, mapFundPoolName } = require("../utils/fundPools");
 
 const UUID_REGEX = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
@@ -185,21 +186,6 @@ async function getPublicStats() {
   return { organisations: orgCount, programmes: programmeCount, activities: activityCount };
 }
 
-const PUBLIC_FUND_POOLS = ["FOOD", "EDUCATION", "HEALTHCARE", "BIO_DIVERSITY", "OPERATIONS"];
-const FUND_POOL_NAME_TO_PUBLIC_POOL = {
-  FOOD: "FOOD",
-  "FOOD FUND": "FOOD",
-  EDUCATION: "EDUCATION",
-  "EDUCATION FUND": "EDUCATION",
-  HEALTHCARE: "HEALTHCARE",
-  "HEALTHCARE FUND": "HEALTHCARE",
-  "BIO_DIVERSITY": "BIO_DIVERSITY",
-  "BIO DIVERSITY": "BIO_DIVERSITY",
-  "BIO DIVERSITY FUND": "BIO_DIVERSITY",
-  OPERATIONS: "OPERATIONS",
-  "OPERATIONS FUND": "OPERATIONS",
-};
-
 function decimalCents(value) {
   const text = value == null ? "0" : String(value);
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
@@ -233,7 +219,7 @@ async function getPublicTransparencyTotals() {
 
   const poolCents = new Map(PUBLIC_FUND_POOLS.map((pool) => [pool, 0n]));
   for (const allocation of allocations) {
-    const pool = FUND_POOL_NAME_TO_PUBLIC_POOL[String(allocation.fundPool?.name || "").trim().toUpperCase()];
+    const pool = mapFundPoolName(allocation.fundPool?.name);
     if (poolCents.has(pool)) poolCents.set(pool, poolCents.get(pool) + decimalCents(allocation.amount));
   }
   const allocatedCents = [...poolCents.values()].reduce((sum, amount) => sum + amount, 0n);

@@ -43,6 +43,7 @@ const mealRecordLedger = require("../../src/ledger-prototype/mealRecordLedger.se
 const { verifyEventHash } = require("../../src/ledger-prototype/eventHash.service");
 const prototypeLedgerRoutes = require("../../src/routes/prototype-ledger.routes");
 const { createIsolatedDatabases } = require("../ledger-prototype/isolatedDatabases");
+const demoScenario = require("../fixtures/demo-scenario.json");
 
 let isolatedDatabases;
 const app = express();
@@ -573,6 +574,83 @@ describe("prototype meal-record authorization", () => {
     const eventId = mealRecordLedger.getMealLedgerEventId("MEAL-TOTAL-APPROVED");
     expect(getDatabase().prepare("SELECT COUNT(*) AS count FROM events WHERE event_id = ?").get(eventId).count).toBe(1);
     expect(blockService.getPrivateLedgerDb().prepare("SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?").get(eventId).count).toBe(1);
+  });
+
+  test("runs the Task 5 demo events from pending through approval and verified aggregate", async () => {
+    const [pendingDemo, approvedDemo] = demoScenario.fieldEvents;
+    const existingEvents = getDatabase().prepare("SELECT * FROM events ORDER BY event_id").all();
+    const existingMemberships = blockService.getPrivateLedgerDb().prepare(
+      "SELECT * FROM ledger_block_events ORDER BY block_number, leaf_index"
+    ).all();
+    const existingBlocks = blockService.getPrivateLedgerDb().prepare(
+      "SELECT * FROM ledger_blocks ORDER BY block_number"
+    ).all();
+
+    for (const demoEvent of [pendingDemo, approvedDemo]) {
+      const response = await postMeal(demoEvent.submission);
+      expect(response.status).toBe(201);
+      expect(response.body).toMatchObject({
+        simulated: true,
+        recordId: demoEvent.recordId,
+        approvalState: "pending",
+      });
+      expect(getDatabase().prepare(
+        "SELECT simulated, approval_state FROM meal_records WHERE record_id = ?"
+      ).get(demoEvent.recordId)).toEqual({ simulated: 1, approval_state: "pending" });
+    }
+
+    const beforeApproval = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(beforeApproval.body).toMatchObject({ count: 0, totalMealsVerified: 0 });
+
+    attachServerEvidence(approvedDemo.recordId);
+    const approval = await decide(approvedDemo.recordId, "approve");
+    expect(approval.status).toBe(200);
+
+    const verified = await request(app).get("/api/prototype-ledger/meal-records/verified-impact");
+    expect(verified.body).toMatchObject({ count: 1, totalMealsVerified: 30 });
+    expect(verified.body).not.toHaveProperty("records");
+    expect(JSON.stringify(verified.body)).not.toContain(pendingDemo.recordId);
+    expect(JSON.stringify(verified.body)).not.toContain(approvedDemo.recordId);
+
+    expect(getDatabase().prepare(
+      "SELECT approval_state FROM meal_records WHERE record_id = ?"
+    ).get(pendingDemo.recordId).approval_state).toBe(pendingDemo.expectedApprovalState);
+    expect(getDatabase().prepare(
+      "SELECT approval_state, simulated FROM meal_records WHERE record_id = ?"
+    ).get(approvedDemo.recordId)).toEqual({ approval_state: approvedDemo.expectedApprovalState, simulated: 1 });
+    expect(getDatabase().prepare(
+      "SELECT reviewed_by_id, decision FROM meal_record_authorizations WHERE record_id = ?"
+    ).get(approvedDemo.recordId)).toEqual({
+      reviewed_by_id: approvedDemo.reviewerId,
+      decision: approvedDemo.decision,
+    });
+    expect(getDatabase().prepare(
+      "SELECT commitment_state FROM meal_record_ledger_commitments WHERE record_id = ?"
+    ).get(approvedDemo.recordId).commitment_state).toBe(approvedDemo.expectedCommitmentState);
+    expect(blockService.verifyBlockChain()).toMatchObject({ valid: true, overall: "PASS" });
+
+    const pendingEventId = mealRecordLedger.getMealLedgerEventId(pendingDemo.recordId);
+    const approvedEventId = mealRecordLedger.getMealLedgerEventId(approvedDemo.recordId);
+    expect(eventExists(pendingEventId)).toBe(false);
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
+    ).get(pendingEventId).count).toBe(0);
+    expect(getDatabase().prepare(
+      "SELECT COUNT(*) AS count FROM events WHERE event_id = ?"
+    ).get(approvedEventId).count).toBe(1);
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
+    ).get(approvedEventId).count).toBe(1);
+
+    expect(getDatabase().prepare(
+      "SELECT * FROM events WHERE event_id NOT IN (?, ?) ORDER BY event_id"
+    ).all(pendingEventId, approvedEventId)).toEqual(existingEvents);
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT * FROM ledger_block_events WHERE event_id NOT IN (?, ?) ORDER BY block_number, leaf_index"
+    ).all(pendingEventId, approvedEventId)).toEqual(existingMemberships);
+    expect(blockService.getPrivateLedgerDb().prepare(
+      "SELECT * FROM ledger_blocks ORDER BY block_number LIMIT ?"
+    ).all(existingBlocks.length)).toEqual(existingBlocks);
   });
 
   test("excludes an approved committed record when reviewer attribution is missing", async () => {
