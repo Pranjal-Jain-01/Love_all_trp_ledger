@@ -40,6 +40,8 @@ const {
 const { getEventById, eventExists, getEventVerificationData } = require("../../src/ledger-prototype/eventRepository");
 const blockService = require("../../src/ledger-prototype/block.service");
 const mealRecordLedger = require("../../src/ledger-prototype/mealRecordLedger.service");
+const signatureService = require("../../src/ledger-prototype/signature.service");
+const keyStore = require("../../src/ledger-prototype/generateKeys");
 const { verifyEventHash } = require("../../src/ledger-prototype/eventHash.service");
 const prototypeLedgerRoutes = require("../../src/routes/prototype-ledger.routes");
 const { createIsolatedDatabases } = require("../ledger-prototype/isolatedDatabases");
@@ -578,6 +580,7 @@ describe("prototype meal-record authorization", () => {
 
   test("runs the Task 5 demo events from pending through approval and verified aggregate", async () => {
     const [pendingDemo, approvedDemo] = demoScenario.fieldEvents;
+    signatureService.initializeSignatureTable();
     const existingEvents = getDatabase().prepare("SELECT * FROM events ORDER BY event_id").all();
     const existingMemberships = blockService.getPrivateLedgerDb().prepare(
       "SELECT * FROM ledger_block_events ORDER BY block_number, leaf_index"
@@ -641,6 +644,57 @@ describe("prototype meal-record authorization", () => {
     expect(blockService.getPrivateLedgerDb().prepare(
       "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
     ).get(approvedEventId).count).toBe(1);
+
+    const approvedMembership = blockService.getPrivateLedgerDb().prepare(
+      "SELECT block_number, event_id FROM ledger_block_events WHERE event_id = ?"
+    ).get(approvedEventId);
+    expect(approvedMembership).toMatchObject({ event_id: approvedEventId });
+
+    keyStore.generateKeyPair("FOUNDATION");
+    keyStore.generateKeyPair("INDEPENDENT_WITNESS");
+
+    const foundationSignature = signatureService.signBlockAsFoundation(approvedMembership.block_number);
+    const witnessSignature = signatureService.signBlockAsWitness(approvedMembership.block_number);
+    expect(foundationSignature.signedBlockHash).toBe(witnessSignature.signedBlockHash);
+
+    const finalisation = signatureService.finaliseBlock(approvedMembership.block_number);
+    expect(finalisation.success).toBe(true);
+    expect(blockService.getBlock(approvedMembership.block_number).status).toBe(
+      signatureService.BLOCK_STATUS.FINAL
+    );
+
+    const generatedReceipt = await request(app).get(
+      `/api/prototype-ledger/receipt/${approvedEventId}`
+    );
+    expect(generatedReceipt.status).toBe(200);
+    expect(generatedReceipt.body).toMatchObject({
+      eventId: approvedEventId,
+      verified: true,
+      verification: {
+        verified: true,
+        checks: {
+          eventCommitmentValid: true,
+          merkleInclusionValid: true,
+          blockHashValid: true,
+          chainIntegrityValid: true,
+          finalBlock: true,
+          foundationSignatureValid: true,
+          witnessSignatureValid: true,
+          differentSignerFingerprints: true,
+          receiptFieldsMatchLedger: true,
+        },
+      },
+    });
+
+    const receiptVerification = await request(app)
+      .post("/api/prototype-ledger/receipt/verify")
+      .send({ receipt: generatedReceipt.body });
+    expect(receiptVerification.status).toBe(200);
+    expect(receiptVerification.body).toMatchObject({
+      valid: true,
+      verified: true,
+      failures: [],
+    });
 
     expect(getDatabase().prepare(
       "SELECT * FROM events WHERE event_id NOT IN (?, ?) ORDER BY event_id"

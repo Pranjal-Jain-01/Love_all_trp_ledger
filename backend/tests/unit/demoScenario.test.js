@@ -5,6 +5,7 @@ const prisma = require("../../src/database/prisma.js");
 const demo = require("../fixtures/demo-scenario.json");
 const { syntheticUpsertArgs } = require("../../prisma/seedHelpers");
 const { validateAndReleaseTransfer } = require("../../src/services/transfer.service.js");
+const demoActor = { userId: "demo-admin-1", organisationId: "demo-org-1" };
 
 function cents(value) {
   const [whole, fraction = ""] = String(value).split(".");
@@ -16,10 +17,25 @@ function setupTransfer(scenario) {
   const partner = demo.partners.find((item) => item.id === scenario.input.partnerId);
   const createdTransfer = { id: scenario.id };
   const tx = {
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        id: demoActor.userId,
+        organisationId: demoActor.organisationId,
+        organisationRole: "ORG_ADMIN",
+        organisationMembershipStatus: "ACTIVE",
+      }),
+    },
+    organisationMembership: {
+      findUnique: jest.fn().mockResolvedValue({ role: "ORG_ADMIN", isActive: true }),
+    },
+    organisation: {
+      findUnique: jest.fn().mockResolvedValue({ id: demoActor.organisationId, status: "ACTIVE" }),
+    },
     fundingSource: {
       findUnique: jest.fn().mockResolvedValue({
         ...source,
         availableBalance: new Prisma.Decimal(source.availableBalance),
+        organisationId: demoActor.organisationId,
       }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -72,7 +88,7 @@ describe("Task 5 simulated demo scenario", () => {
     const scenario = demo.transferScenarios.find((item) => item.id === "TRF-DEMO-001");
     const tx = setupTransfer(scenario);
 
-    const result = await validateAndReleaseTransfer(scenario.input);
+    const result = await validateAndReleaseTransfer(scenario.input, demoActor);
 
     expect(result).toMatchObject({ accepted: true, status: scenario.expectedStatus, errors: [] });
     expect(result.transfer.id).toBe(scenario.id);
@@ -85,7 +101,7 @@ describe("Task 5 simulated demo scenario", () => {
     const scenario = demo.transferScenarios.find((item) => item.id === "TRF-DEMO-002");
     const tx = setupTransfer(scenario);
 
-    const result = await validateAndReleaseTransfer(scenario.input);
+    const result = await validateAndReleaseTransfer(scenario.input, demoActor);
 
     expect(result).toMatchObject({ accepted: false, status: scenario.expectedStatus });
     expect(result.errors).toContain("Partner registration is not verified");
@@ -97,7 +113,7 @@ describe("Task 5 simulated demo scenario", () => {
     const scenario = demo.transferScenarios.find((item) => item.id === "TRF-DEMO-003");
     const tx = setupTransfer(scenario);
 
-    const result = await validateAndReleaseTransfer(scenario.input);
+    const result = await validateAndReleaseTransfer(scenario.input, demoActor);
 
     expect(result).toMatchObject({ accepted: false, status: scenario.expectedStatus });
     expect(result.errors).toContain("Foreign-contribution onward transfers are prohibited");
