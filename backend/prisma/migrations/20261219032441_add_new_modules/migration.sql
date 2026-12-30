@@ -18,7 +18,7 @@ CREATE TYPE "AssignmentTaskStatus" AS ENUM ('PENDING', 'IN_PROGRESS', 'COMPLETED
 
 -- CreateTable
 CREATE TABLE "Document" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
     "filename" TEXT NOT NULL,
     "originalName" TEXT NOT NULL,
     "mimeType" TEXT NOT NULL,
@@ -28,10 +28,10 @@ CREATE TABLE "Document" (
     "description" TEXT,
     "version" INTEGER NOT NULL DEFAULT 1,
     "isLatest" BOOLEAN NOT NULL DEFAULT true,
-    "previousVersionId" TEXT,
+    "previousVersionId" UUID,
     "entityType" "DocumentEntityType" NOT NULL,
-    "entityId" TEXT NOT NULL,
-    "uploadedById" TEXT NOT NULL,
+    "entityId" UUID NOT NULL,
+    "uploadedById" UUID NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -40,7 +40,7 @@ CREATE TABLE "Document" (
 
 -- CreateTable
 CREATE TABLE "Compliance" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
     "requirement" TEXT NOT NULL,
     "description" TEXT,
     "status" "ComplianceStatus" NOT NULL DEFAULT 'PENDING_REVIEW',
@@ -48,7 +48,7 @@ CREATE TABLE "Compliance" (
     "completedAt" TIMESTAMP(3),
     "details" JSONB,
     "entityType" "ComplianceEntityType" NOT NULL,
-    "entityId" TEXT NOT NULL,
+    "entityId" UUID NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -57,7 +57,7 @@ CREATE TABLE "Compliance" (
 
 -- CreateTable
 CREATE TABLE "DisbursementSchedule" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
     "scheduledDate" TIMESTAMP(3) NOT NULL,
     "amount" DECIMAL(19,4) NOT NULL,
     "status" "DisbursementScheduleStatus" NOT NULL DEFAULT 'PENDING',
@@ -73,46 +73,46 @@ CREATE TABLE "DisbursementSchedule" (
 
 -- CreateTable
 CREATE TABLE "LedgerAccount" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
     "code" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "description" TEXT,
     "type" TEXT NOT NULL,
-    "parentId" TEXT,
+    "parentId" UUID,
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "currency" TEXT NOT NULL DEFAULT 'USD',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    "organisationId" TEXT NOT NULL,
+    "organisationId" UUID NOT NULL,
 
     CONSTRAINT "LedgerAccount_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "LedgerEntry" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
     "entryType" "LedgerEntryType" NOT NULL,
     "amount" DECIMAL(19,4) NOT NULL,
     "currency" TEXT NOT NULL DEFAULT 'USD',
     "description" TEXT,
     "reference" TEXT,
     "referenceType" TEXT,
-    "referenceId" TEXT,
+    "referenceId" UUID,
     "entryDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "postedAt" TIMESTAMP(3),
     "isPosted" BOOLEAN NOT NULL DEFAULT false,
     "metadata" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    "accountId" TEXT NOT NULL,
-    "organisationId" TEXT NOT NULL,
+    "accountId" UUID NOT NULL,
+    "organisationId" UUID NOT NULL,
 
     CONSTRAINT "LedgerEntry_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
 CREATE TABLE "AssignmentTask" (
-    "id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
     "title" TEXT NOT NULL,
     "description" TEXT,
     "status" "AssignmentTaskStatus" NOT NULL DEFAULT 'PENDING',
@@ -122,8 +122,8 @@ CREATE TABLE "AssignmentTask" (
     "metadata" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
-    "assignmentId" TEXT NOT NULL,
-    "assigneeId" TEXT,
+    "assignmentId" UUID NOT NULL,
+    "assigneeId" UUID,
 
     CONSTRAINT "AssignmentTask_pkey" PRIMARY KEY ("id")
 );
