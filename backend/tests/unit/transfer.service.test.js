@@ -13,6 +13,14 @@ const validInput = {
   purpose: "EDUCATION",
   amount: 2500
 };
+const validActor = {
+  userId: "USER-ORG-ADMIN-1",
+  organisationId: "ORG-1",
+};
+
+function callTransfer(input = validInput, actor = validActor) {
+  return validateAndReleaseTransfer(input, actor);
+}
 
 function setupTransaction({
   source = {},
@@ -26,6 +34,7 @@ function setupTransaction({
     allowedPurposes: ["EDUCATION"],
     availableBalance: new Prisma.Decimal("10000"),
     currency: "INR",
+    organisationId: validActor.organisationId,
     ...source
   };
 
@@ -37,10 +46,25 @@ function setupTransaction({
     csr1Status: "VERIFIED",
     twelveABStatus: "VERIFIED",
     eightyGStatus: "VERIFIED",
+    organisationId: null,
     ...partner
   };
 
   const tx = {
+    user: {
+      findUnique: jest.fn().mockResolvedValue({
+        id: validActor.userId,
+        organisationId: validActor.organisationId,
+        organisationRole: "ORG_ADMIN",
+        organisationMembershipStatus: "ACTIVE",
+      }),
+    },
+    organisationMembership: {
+      findUnique: jest.fn().mockResolvedValue({ role: "ORG_ADMIN", isActive: true }),
+    },
+    organisation: {
+      findUnique: jest.fn().mockResolvedValue({ id: validActor.organisationId, status: "ACTIVE" }),
+    },
     fundingSource: {
       findUnique: jest.fn().mockResolvedValue(validSource),
       updateMany: jest.fn().mockResolvedValue({
@@ -83,15 +107,73 @@ describe("Transfer Service Unit Tests", () => {
   test("should approve and release a valid transfer", async () => {
     const tx = setupTransaction();
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(true);
     expect(result.status).toBe("RELEASED");
     expect(result.errors).toEqual([]);
 
     expect(tx.transfer.create).toHaveBeenCalled();
+    expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(false);
     expect(tx.fundingSource.updateMany).toHaveBeenCalled();
     expect(tx.transfer.update).toHaveBeenCalled();
+  });
+
+  test.each([
+    ["missing actor", undefined],
+    ["actor without an organisation", { userId: validActor.userId }],
+  ])("rejects an unauthorised %s before opening a transaction", async (_label, actor) => {
+    await expect(validateAndReleaseTransfer(validInput, actor)).rejects.toMatchObject({ statusCode: 403 });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["pending membership", { role: "ORG_ADMIN", isActive: false }],
+    ["inactive organisation membership", { role: "ORG_ADMIN", isActive: false }],
+    ["wrong membership role", { role: "FIELD_WORKER", isActive: true }],
+  ])("rejects an admin with %s", async (_label, membership) => {
+    const tx = setupTransaction();
+    tx.organisationMembership.findUnique.mockResolvedValue(membership);
+
+    await expect(callTransfer()).rejects.toMatchObject({ statusCode: 403, code: "TRANSFER_FORBIDDEN" });
+    expect(tx.transfer.create).not.toHaveBeenCalled();
+    expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("rejects a funding source owned by another organisation without exposing or changing it", async () => {
+    const tx = setupTransaction({ source: { organisationId: "ORG-2" } });
+
+    const result = await callTransfer();
+
+    expect(result.accepted).toBe(false);
+    expect(result.errors).toContain("Funding source not found or not accessible");
+    expect(tx.transfer.create).not.toHaveBeenCalled();
+    expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("rejects a partner owned by another organisation while allowing shared directory partners", async () => {
+    const tx = setupTransaction({ partner: { organisationId: "ORG-2" } });
+
+    const result = await callTransfer();
+
+    expect(result.accepted).toBe(false);
+    expect(result.errors).toContain("Destination partner not found or not accessible");
+    expect(tx.transfer.create).not.toHaveBeenCalled();
+    expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
+  });
+
+  test("retries a serialization conflict and preserves serializable transaction options", async () => {
+    const tx = setupTransaction();
+    prisma.$transaction.mockRejectedValueOnce(Object.assign(new Error("serialization conflict"), { code: "P2034" }));
+
+    const result = await callTransfer();
+
+    expect(result.accepted).toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    expect(prisma.$transaction.mock.calls[1][1]).toMatchObject({
+      isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+    });
+    expect(tx.fundingSource.updateMany).toHaveBeenCalledTimes(1);
   });
 
   // 2. Missing funding source
@@ -101,11 +183,11 @@ describe("Transfer Service Unit Tests", () => {
 
     tx.fundingSource.findUnique.mockResolvedValue(null);
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.status).toBe("REJECTED");
-    expect(result.errors).toContain("Funding source not found");
+    expect(result.errors).toContain("Funding source not found or not accessible");
 
     expect(tx.partner.findUnique).not.toHaveBeenCalled();
   });
@@ -117,10 +199,10 @@ describe("Transfer Service Unit Tests", () => {
 
     tx.partner.findUnique.mockResolvedValue(null);
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
-    expect(result.errors).toContain("Destination partner not found");
+    expect(result.errors).toContain("Destination partner not found or not accessible");
   });
 
   // 4. Inactive funding source
@@ -130,7 +212,7 @@ describe("Transfer Service Unit Tests", () => {
       source: { isActive: false }
     });
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.errors).toContain("Funding source is inactive");
@@ -145,7 +227,7 @@ test("should block foreign contribution onward transfers", async () => {
     }
   });
 
-  const result = await validateAndReleaseTransfer(validInput);
+  const result = await callTransfer();
 
   expect(result.accepted).toBe(false);
   expect(result.status).toBe("REJECTED");
@@ -163,13 +245,20 @@ test("a rejected partner transfer does not deduct source balance", async () => {
     partner: { registrationStatus: "PENDING" },
   });
 
-  const result = await validateAndReleaseTransfer(validInput);
+  const result = await callTransfer();
 
   expect(result.status).toBe("REJECTED");
   expect(result.errors).toContain("Partner registration is not verified");
   expect(tx.fundingSource.updateMany).not.toHaveBeenCalled();
   const source = await tx.fundingSource.findUnique.mock.results[0].value;
   expect(source.availableBalance.toString()).toBe("10000");
+    expect(tx.transfer.create.mock.calls[0][0].data).toMatchObject({
+      status: "REJECTED",
+      rejectionReason: "Partner registration is not verified",
+      validationErrors: ["Partner registration is not verified"],
+      isSimulated: false,
+    });
+    expect(tx.transfer.create.mock.calls[0][0].data.checkedAt).toBeInstanceOf(Date);
 });
 
 // 6. Unknown funding source type
@@ -181,7 +270,7 @@ test("should reject an unknown funding source type", async () => {
     }
   });
 
-  const result = await validateAndReleaseTransfer(validInput);
+  const result = await callTransfer();
 
   expect(result.accepted).toBe(false);
   expect(result.status).toBe("REJECTED");
@@ -198,7 +287,7 @@ test("should reject an unknown funding source type", async () => {
   test("should reject an unauthorized funding purpose", async () => {
     setupTransaction();
 
-    const result = await validateAndReleaseTransfer({
+    const result = await callTransfer({
       ...validInput,
       purpose: "HEALTHCARE"
     });
@@ -216,7 +305,7 @@ test("should reject an unknown funding source type", async () => {
       partner: { isActive: false }
     });
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.errors).toContain("Partner is inactive");
@@ -238,7 +327,7 @@ test("should reject an unknown funding source type", async () => {
       }
     });
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.status).toBe("REJECTED");
@@ -258,7 +347,7 @@ test("should reject an unknown funding source type", async () => {
       partner: { eligiblePurposes: ["HEALTHCARE"] }
     });
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.errors).toContain(
@@ -280,7 +369,7 @@ test("should reject an unknown funding source type", async () => {
         partner: { [field]: "EXPIRED" }
       });
 
-      const result = await validateAndReleaseTransfer(validInput);
+      const result = await callTransfer();
 
       expect(result.accepted).toBe(false);
       expect(result.errors).toContain(expectedError);
@@ -296,7 +385,7 @@ test("should reject an unknown funding source type", async () => {
       }
     });
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.errors).toContain(
@@ -311,7 +400,7 @@ test("should reject an unknown funding source type", async () => {
       balanceUpdateCount: 0
     });
 
-    const result = await validateAndReleaseTransfer(validInput);
+    const result = await callTransfer();
 
     expect(result.accepted).toBe(false);
     expect(result.status).toBe("REJECTED");
@@ -365,7 +454,7 @@ test("should reject an unknown funding source type", async () => {
     "should reject invalid input",
     async (input, expectedError) => {
       await expect(
-        validateAndReleaseTransfer(input)
+        callTransfer(input)
       ).rejects.toThrow(expectedError);
 
       expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -377,7 +466,7 @@ test("should reject an unknown funding source type", async () => {
   test("should accept a valid numeric amount supplied as a string", async () => {
     setupTransaction();
 
-    const result = await validateAndReleaseTransfer({
+    const result = await callTransfer({
       ...validInput,
       amount: "2500.50"
     });

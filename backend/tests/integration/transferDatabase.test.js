@@ -6,33 +6,46 @@ if (!task5DatabaseUrl) {
 } else {
   // Set this before loading Prisma so the suite cannot inherit the normal app target.
   process.env.DATABASE_URL = task5DatabaseUrl;
+  const { randomUUID } = require("crypto");
+  const testId = randomUUID();
+  const organisationIds = {
+    owner: randomUUID(),
+    other: randomUUID(),
+  };
+  const adminId = randomUUID();
   jest.doMock("../../src/middleware/auth.middleware", () => ({
     authenticate: (req, _res, next) => {
-      req.user = { id: "task5-disposable-test-admin", role: "ORG_ADMIN" };
+      req.user = {
+        id: adminId,
+        role: "USER",
+        organisationRole: "ORG_ADMIN",
+        organisationId: organisationIds.owner,
+        organisationMembershipStatus: "ACTIVE",
+      };
       next();
     },
   }));
 
-  const { randomUUID } = require("crypto");
   const request = require("supertest");
   const app = require("../../src/app.js");
   const prisma = require("../../src/database/prisma.js");
 
   jest.setTimeout(30000);
 
-const testId = randomUUID();
-
 const sourceIds = {
   domestic: `test-domestic-${testId}`,
   csr: `test-csr-${testId}`,
-  foreign: `test-foreign-${testId}`
+  foreign: `test-foreign-${testId}`,
+  otherOrganisation: `test-other-org-${testId}`,
+  concurrent: `test-concurrent-${testId}`,
 };
 
 const partnerIds = {
   education: `test-education-${testId}`,
   csr: `test-csr-partner-${testId}`,
   incompleteCsr: `test-incomplete-csr-${testId}`,
-  unverified: `test-unverified-${testId}`
+  unverified: `test-unverified-${testId}`,
+  otherOrganisation: `test-other-org-partner-${testId}`,
 };
 
 // ---------------------------------------
@@ -40,6 +53,50 @@ const partnerIds = {
 // ---------------------------------------
 
 beforeAll(async () => {
+
+  await prisma.organisation.createMany({
+    data: [
+      {
+        id: organisationIds.owner,
+        legalName: "Fictional Task 2 Test Organisation One",
+        organisationType: "NONPROFIT",
+        legalForm: "TRUST",
+        registrationNumber: `TEST-ORG-ONE-${testId}`,
+        officialEmail: `org-one-${testId}@example.test`,
+        status: "ACTIVE",
+      },
+      {
+        id: organisationIds.other,
+        legalName: "Fictional Task 2 Test Organisation Two",
+        organisationType: "NONPROFIT",
+        legalForm: "TRUST",
+        registrationNumber: `TEST-ORG-TWO-${testId}`,
+        officialEmail: `org-two-${testId}@example.test`,
+        status: "ACTIVE",
+      },
+    ],
+  });
+
+  await prisma.user.create({
+    data: {
+      id: adminId,
+      username: `task2-admin-${testId}`,
+      email: `task2-admin-${testId}@example.test`,
+      passwordHash: "fictional-test-hash",
+      role: "USER",
+      organisationId: organisationIds.owner,
+      organisationRole: "ORG_ADMIN",
+      organisationMembershipStatus: "ACTIVE",
+    },
+  });
+  await prisma.organisationMembership.create({
+    data: {
+      userId: adminId,
+      organisationId: organisationIds.owner,
+      role: "ORG_ADMIN",
+      isActive: true,
+    },
+  });
 
   await prisma.fundingSource.createMany({
     data: [
@@ -50,7 +107,8 @@ beforeAll(async () => {
         allowedPurposes: ["EDUCATION"],
         availableBalance: "10000.00",
         currency: "INR",
-        isActive: true
+        isActive: true,
+        organisationId: organisationIds.owner,
       },
       {
         id: sourceIds.csr,
@@ -59,7 +117,8 @@ beforeAll(async () => {
         allowedPurposes: ["EDUCATION"],
         availableBalance: "10000.00",
         currency: "INR",
-        isActive: true
+        isActive: true,
+        organisationId: organisationIds.owner,
       },
       {
         id: sourceIds.foreign,
@@ -68,7 +127,28 @@ beforeAll(async () => {
         allowedPurposes: ["EDUCATION"],
         availableBalance: "10000.00",
         currency: "INR",
-        isActive: true
+        isActive: true,
+        organisationId: organisationIds.owner,
+      },
+      {
+        id: sourceIds.otherOrganisation,
+        name: "Fictional Other Organisation Fund",
+        sourceType: "DOMESTIC_DONATION",
+        allowedPurposes: ["EDUCATION"],
+        availableBalance: "10000.00",
+        currency: "INR",
+        isActive: true,
+        organisationId: organisationIds.other,
+      },
+      {
+        id: sourceIds.concurrent,
+        name: "Fictional Limited Balance Fund",
+        sourceType: "DOMESTIC_DONATION",
+        allowedPurposes: ["EDUCATION"],
+        availableBalance: "1000.00",
+        currency: "INR",
+        isActive: true,
+        organisationId: organisationIds.owner,
       }
     ]
   });
@@ -80,7 +160,9 @@ beforeAll(async () => {
         name: "Test Education Partner",
         registrationStatus: "VERIFIED",
         isActive: true,
-        eligiblePurposes: ["EDUCATION"]
+        eligiblePurposes: ["EDUCATION"],
+        // Null denotes the shared verified partner directory used by existing seed data.
+        organisationId: null,
       },
       {
         id: partnerIds.csr,
@@ -90,7 +172,8 @@ beforeAll(async () => {
         eligiblePurposes: ["EDUCATION"],
         csr1Status: "VERIFIED",
         twelveABStatus: "VERIFIED",
-        eightyGStatus: "VERIFIED"
+        eightyGStatus: "VERIFIED",
+        organisationId: organisationIds.owner,
       },
       {
         id: partnerIds.incompleteCsr,
@@ -100,13 +183,23 @@ beforeAll(async () => {
         eligiblePurposes: ["EDUCATION"],
         csr1Status: "VERIFIED",
         twelveABStatus: "VERIFIED",
-        eightyGStatus: "PENDING"
+        eightyGStatus: "PENDING",
+        organisationId: organisationIds.owner,
       },
-            {
+      {
         id: partnerIds.unverified,
         name: "Test Partner Missing Registration",
         isActive: true,
-        eligiblePurposes: ["EDUCATION"]
+        eligiblePurposes: ["EDUCATION"],
+        organisationId: organisationIds.owner,
+      },
+      {
+        id: partnerIds.otherOrganisation,
+        name: "Fictional Partner Owned by Another Organisation",
+        registrationStatus: "VERIFIED",
+        isActive: true,
+        eligiblePurposes: ["EDUCATION"],
+        organisationId: organisationIds.other,
       }
 
     ]
@@ -143,6 +236,9 @@ afterAll(async () => {
         }
       }
     });
+    await prisma.organisationMembership.deleteMany({ where: { userId: adminId } });
+    await prisma.user.deleteMany({ where: { id: adminId } });
+    await prisma.organisation.deleteMany({ where: { id: { in: Object.values(organisationIds) } } });
   } finally {
     await prisma.$disconnect();
   }
@@ -168,6 +264,28 @@ const createTransfer = (sourceId, partnerId, amount) => {
 // ---------------------------------------
 
 describe("Real Database Transfer Tests", () => {
+
+  test("rejects an admin attempting to use another organisation's funding source", async () => {
+    const before = await prisma.fundingSource.findUnique({ where: { id: sourceIds.otherOrganisation } });
+
+    const response = await createTransfer(sourceIds.otherOrganisation, partnerIds.education, "500.00");
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(false);
+    expect(response.body.errors).toContain("Funding source not found or not accessible");
+    const after = await prisma.fundingSource.findUnique({ where: { id: sourceIds.otherOrganisation } });
+    expect(after.availableBalance.toString()).toBe(before.availableBalance.toString());
+    expect(await prisma.transfer.count({ where: { sourceId: sourceIds.otherOrganisation } })).toBe(0);
+  });
+
+  test("rejects a partner record owned by another organisation", async () => {
+    const response = await createTransfer(sourceIds.domestic, partnerIds.otherOrganisation, "500.00");
+
+    expect(response.status).toBe(200);
+    expect(response.body.success).toBe(false);
+    expect(response.body.errors).toContain("Destination partner not found or not accessible");
+    expect(await prisma.transfer.count({ where: { partnerId: partnerIds.otherOrganisation } })).toBe(0);
+  });
 
   test("should reject partner with missing registration information", async () => {
 
@@ -323,6 +441,25 @@ describe("Real Database Transfer Tests", () => {
 
     expect(source.availableBalance.toNumber()).toBe(9000);
 
+  });
+
+  test("serializes concurrent releases so a limited balance cannot be overspent", async () => {
+    const responses = await Promise.all([
+      createTransfer(sourceIds.concurrent, partnerIds.education, "700.00"),
+      createTransfer(sourceIds.concurrent, partnerIds.education, "700.00"),
+    ]);
+    const source = await prisma.fundingSource.findUnique({ where: { id: sourceIds.concurrent } });
+    const transfers = await prisma.transfer.findMany({ where: { sourceId: sourceIds.concurrent } });
+
+    expect(responses.every((response) => response.status === 200)).toBe(true);
+    expect(responses.filter((response) => response.body.success)).toHaveLength(1);
+    expect(responses.filter((response) => !response.body.success)).toHaveLength(1);
+    expect(source.availableBalance.toNumber()).toBe(300);
+    expect(transfers).toHaveLength(2);
+    expect(transfers.filter((transfer) => transfer.status === "RELEASED")).toHaveLength(1);
+    expect(transfers.filter((transfer) => transfer.status === "REJECTED")).toHaveLength(1);
+    expect(transfers.every((transfer) => transfer.isSimulated === false)).toBe(true);
+    expect(transfers.find((transfer) => transfer.status === "REJECTED").rejectionReason).toContain("Insufficient");
   });
 
 });
