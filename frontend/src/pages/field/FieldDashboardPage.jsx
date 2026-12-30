@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useOrganisationContext } from '../../context/OrganisationContext';
@@ -225,10 +225,10 @@ export function FieldDashboardPage() {
                 Welcome back. Here is your field activity overview. - {worker.organisation}
               </p>
             </div>
-            <a href="/field-entry" className="inline-flex items-center justify-center gap-2 px-gutter-lg py-3 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors shadow-sm self-start">
+            <Link to="/field-entry" className="inline-flex items-center justify-center gap-2 px-gutter-lg py-3 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-lg transition-colors shadow-sm self-start">
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">add_circle</span>
               <span> Record New Activity</span>
-            </a>
+            </Link>
           </section>
 
           {/* Daily Overview Cards */}

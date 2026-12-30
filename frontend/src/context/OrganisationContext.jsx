@@ -8,7 +8,7 @@ import { useAuth } from './AuthContext';
 const OrganisationContext = createContext(null);
 
 export function OrganisationProvider({ children }) {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const [organisations, setOrganisations] = useState([]);
   const [currentOrg, setCurrentOrg] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -43,7 +43,11 @@ export function OrganisationProvider({ children }) {
         setCurrentOrg(orgs[0]);
       }
     } catch (err) {
-      console.error('Failed to load organisations:', err);
+      // 403 Forbidden is expected for roles without organisation-list access
+      // (e.g. field workers); surface only unexpected errors.
+      if (err?.status !== 403) {
+        console.error('Failed to load organisations:', err);
+      }
     } finally {
       setLoading(false);
     }

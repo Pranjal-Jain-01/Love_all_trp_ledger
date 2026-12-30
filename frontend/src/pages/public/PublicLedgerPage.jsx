@@ -220,7 +220,7 @@ export function PublicLedgerPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-gutter-md pt-gutter-xs">
-            <StaggeredList stagger={60}>
+        
               {pools.map((pool, i) => (
                 <div key={i} className="bg-surface-container-low rounded-md p-gutter-md flex flex-col justify-between gap-gutter-sm">
                   <div className="flex items-center justify-between gap-gutter-xs">
@@ -236,7 +236,7 @@ export function PublicLedgerPage() {
                   </div>
                 </div>
               ))}
-            </StaggeredList>
+      
           </div>
         </section>
 

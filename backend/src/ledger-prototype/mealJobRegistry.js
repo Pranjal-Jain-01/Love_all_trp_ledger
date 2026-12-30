@@ -24,11 +24,41 @@ const jobs = [
   },
 ];
 
-function findMealJob(identifier) {
+function extractIdentifier(identifier) {
   if (typeof identifier !== "string") return null;
-  const normalized = identifier.trim().toUpperCase();
+  const trimmed = identifier.trim();
+  if (!trimmed || trimmed.length > 200) return null;
+
+  // A QR code may encode a JSON payload, e.g.
+  //   {"JOBID":"MEAL001","QRCODE":"QR-MEAL001","ACTIVITY":"..."}
+  // Try parsing it as JSON first; fall back to the raw string.
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    parsed = null;
+  }
+
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    return (
+      parsed.JOBID ||
+      parsed.JobId ||
+      parsed.jobId ||
+      parsed.QRCODE ||
+      parsed.QrCode ||
+      parsed.qrCode ||
+      null
+    );
+  }
+
+  return trimmed;
+}
+
+function findMealJob(identifier) {
+  const normalized = extractIdentifier(identifier);
   if (!normalized || normalized.length > 80) return null;
-  const job = jobs.find((item) => item.jobId === normalized || item.qrCode === normalized);
+  const upper = normalized.toUpperCase();
+  const job = jobs.find((item) => item.jobId === upper || item.qrCode === upper);
   if (!job || !job.active) return null;
   return {
     jobId: job.jobId,

@@ -6,7 +6,14 @@ import { useAuth } from '../../context/AuthContext';
 // - If not authenticated -> redirects to /login
 // - If authenticated but not authorized -> redirects to user's default role route
 export function ProtectedRoute({ children, requiredPermission }) {
-  const { isAuthenticated, hasPermission, selectedRole, ROLE_DEFAULT_ROUTES } = useAuth();
+  const { isAuthenticated, loading, hasPermission, selectedRole, ROLE_DEFAULT_ROUTES } = useAuth();
+
+  // While the session is being restored from cookies/storage on reload,
+  // hold off redirecting so we don't kick an authenticated user to login
+  // before initAuth finishes.
+  if (loading) {
+    return null;
+  }
 
   // Not logged in at all
   if (!isAuthenticated) {

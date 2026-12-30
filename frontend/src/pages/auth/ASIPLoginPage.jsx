@@ -92,7 +92,7 @@ export function ASIPLoginPage() {
         'ngo_admin': '/admin-dashboard',
         'finance_officer': '/finance-dashboard',
         'programme_manager': '/admin-programmes',
-        'supervisor': '/admin-dashboard',
+        'supervisor': '/supervisor-verification-queue',
         'field_worker': '/field-dashboard',
       };
 

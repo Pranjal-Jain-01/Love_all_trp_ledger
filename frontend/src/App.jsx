@@ -41,6 +41,7 @@ import { OrganisationMembersPage } from './pages/organisation/OrganisationMember
 import { OrganisationSettingsPage } from './pages/organisation/OrganisationSettingsPage';
 import { VerifierCentrePage } from './pages/verifier/VerifierCentrePage';
 import { VerifierDashboardPage } from './pages/verifier/VerifierDashboardPage';
+import { SupervisorVerificationQueue } from './pages/supervisor/SupervisorVerificationQueue';
 import { PublicDashboardPage } from './pages/public/PublicDashboardPage';
 import { PublicLedgerPage } from './pages/public/PublicLedgerPage';
 import { PublicTraceabilityPage } from './pages/public/PublicTraceabilityPage';
@@ -79,6 +80,14 @@ function App() {
             <Route path="/ledger-receipt/:eventId" element={<ProtectedRoute requiredPermission="admin-documents"><LedgerReceiptPage /></ProtectedRoute>} />
             <Route path="/verifier-dashboard" element={<VerifierDashboardPage />} />
             <Route path="/verifier-centre" element={<VerifierCentrePage />} />
+            <Route
+              path="/supervisor-verification-queue"
+              element={
+                <ProtectedRoute requiredPermission="supervisor-verification-queue">
+                  <SupervisorVerificationQueue />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/admin-analytics" element={<ProtectedRoute requiredPermission="admin-analytics"><AdminAnalyticsPage /></ProtectedRoute>} />
             <Route path="/admin-settings" element={<ProtectedRoute requiredPermission="admin-settings"><AdminSettingsPage /></ProtectedRoute>} />
 
