@@ -1,7 +1,15 @@
 const prisma = require("../database/prisma");
 
-const VALID_FUNDING_SOURCES = new Set(["DOMESTIC_DONATION", "CORPORATE_CSR", "FOREIGN_CONTRIBUTION"]);
-const VALID_FUNDING_PURPOSES = new Set(["FOOD", "EDUCATION", "HEALTHCARE", "BIO_DIVERSITY", "OPERATIONS"]);
+const CONTRIBUTION_SOURCE_CANONICAL = new Map([
+  ["DOMESTIC_DONATION", "DOMESTIC_DONATION"],
+  ["DOMESTIC_INDIVIDUAL", "DOMESTIC_DONATION"],
+  ["CORPORATE_CSR", "CORPORATE_CSR"],
+  ["FOREIGN_CONTRIBUTION", "FOREIGN_CONTRIBUTION"],
+]);
+const FUND_POOL_NAMES = new Set(["FOOD", "EDUCATION", "HEALTHCARE", "BIO_DIVERSITY", "OPERATIONS"]);
+// GENERAL and CORPUS are used by the existing donation flow. The remaining
+// values come from FundingPurpose in the Prisma schema.
+const VALID_CONTRIBUTION_PURPOSES = new Set(["GENERAL", "CORPUS", ...FUND_POOL_NAMES]);
 const FUND_POOL_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 class ContributionRequestError extends Error {
@@ -92,14 +100,15 @@ async function getContributionById(id) {
   });
 }
 
-async function createContribution(data) {
+function normalizeContributionInput(data) {
   const referenceCode = typeof data?.referenceCode === "string" ? data.referenceCode.trim() : "";
   if (!referenceCode) throw new ContributionRequestError("Reference code is required");
-  if (typeof data?.source !== "string" || !data.source.trim()) {
-    throw new ContributionRequestError("Contribution source is required");
-  }
-  if (typeof data?.purpose !== "string" || !data.purpose.trim()) {
-    throw new ContributionRequestError("Contribution purpose is required");
+  const sourceInput = typeof data?.source === "string" ? data.source.trim().toUpperCase() : "";
+  const source = CONTRIBUTION_SOURCE_CANONICAL.get(sourceInput);
+  if (!source) throw new ContributionRequestError("Contribution source is not supported", 400, "INVALID_CONTRIBUTION_SOURCE");
+  const purpose = typeof data?.purpose === "string" ? data.purpose.trim().toUpperCase() : "";
+  if (!VALID_CONTRIBUTION_PURPOSES.has(purpose)) {
+    throw new ContributionRequestError("Contribution purpose is not supported", 400, "INVALID_CONTRIBUTION_PURPOSE");
   }
 
   const totalCents = amountToCents(data.totalAmount, "Contribution amount");
@@ -112,7 +121,7 @@ async function createContribution(data) {
     if (!allocation || typeof allocation.fundPoolId !== "string" || !allocation.fundPoolId.trim()) {
       throw new ContributionRequestError(`Allocation ${index + 1} must include a fund pool`);
     }
-    const fundPoolId = allocation.fundPoolId.trim();
+    const fundPoolId = allocation.fundPoolId.trim().toLowerCase();
     if (!FUND_POOL_ID_PATTERN.test(fundPoolId)) {
       throw new ContributionRequestError(`Allocation ${index + 1} must reference a valid fund pool`);
     }
@@ -129,6 +138,11 @@ async function createContribution(data) {
     throw new ContributionRequestError("Allocation total must exactly match the contribution amount");
   }
 
+  return { referenceCode, source, purpose, totalCents, allocations, allocationIds };
+}
+
+async function persistContribution(data, isSimulated) {
+  const { referenceCode, source, purpose, totalCents, allocations, allocationIds } = normalizeContributionInput(data);
   try {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.contribution.findUnique({ where: { referenceCode } });
@@ -136,24 +150,27 @@ async function createContribution(data) {
 
       const pools = await tx.fundPool.findMany({
         where: { id: { in: [...allocationIds] } },
-        select: { id: true },
+        select: { id: true, name: true },
       });
-      const existingPoolIds = new Set(pools.map((pool) => pool.id));
+      const existingPoolIds = new Set(pools.map((pool) => pool.id.toLowerCase()));
       const unknownPool = [...allocationIds].find((id) => !existingPoolIds.has(id));
       if (unknownPool) {
         throw new ContributionRequestError(`Unknown fund pool: ${unknownPool}`, 400, "UNKNOWN_FUND_POOL");
+      }
+      const unsupportedPool = pools.find((pool) => !FUND_POOL_NAMES.has(String(pool.name || "").trim().toUpperCase()));
+      if (unsupportedPool) {
+        throw new ContributionRequestError("Allocation references an unsupported fund pool", 400, "UNSUPPORTED_FUND_POOL");
       }
 
       return tx.contribution.create({
         data: {
           referenceCode,
-          source: data.source.trim(),
-          purpose: data.purpose.trim(),
+          source,
+          purpose,
           totalAmount: centsToAmount(totalCents),
           // This demo ledger's contribution and public totals are denominated in INR.
           currency: "INR",
-          // Ordinary API requests are never permitted to classify records as simulated.
-          isSimulated: false,
+          isSimulated,
           allocations: {
             create: allocations.map(({ fundPoolId, amountCents }) => ({
               fundPoolId,
@@ -171,32 +188,79 @@ async function createContribution(data) {
   }
 }
 
-async function updateContribution(id, data) {
-  return prisma.$transaction(async (tx) => {
-    const updateData = {};
-    if (data.referenceCode) updateData.referenceCode = data.referenceCode;
-    if (data.source) updateData.source = data.source;
-    if (data.purpose) updateData.purpose = data.purpose;
-    if (data.totalAmount) updateData.totalAmount = data.totalAmount;
-    const contribution = await tx.contribution.update({
-      where: { id },
-      data: updateData,
-      include: { allocations: { include: { fundPool: true } } },
-    });
+async function createContribution(data) {
+  // The public controller calls this ordinary path. Client-provided markers are ignored.
+  return persistContribution(data, false);
+}
 
-    if (data.allocations) {
-      await tx.contributionAllocation.deleteMany({ where: { contributionId: id } });
-      await tx.contributionAllocation.createMany({
-        data: data.allocations.map((a) => ({
-          contributionId: id,
-          fundPoolId: a.fundPoolId,
-          amount: a.amount,
+async function createSimulatedContribution(data) {
+  // This internal demo/test path is not exposed by the HTTP controller.
+  if (process.env.NODE_ENV !== "test" && process.env.LOVEALL_DEMO_MODE !== "true") {
+    throw new ContributionRequestError("Simulated contributions are available only in demo or test mode", 403, "SIMULATED_CONTRIBUTION_DISABLED");
+  }
+  return persistContribution(data, true);
+}
+
+async function updateContribution(id, data) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const current = await tx.contribution.findUnique({
+        where: { id },
+        include: { allocations: true },
+      });
+      if (!current) throw new ContributionRequestError("Contribution not found", 404, "CONTRIBUTION_NOT_FOUND");
+
+      const normalized = normalizeContributionInput({
+        referenceCode: data.referenceCode ?? current.referenceCode,
+        source: data.source ?? current.source,
+        purpose: data.purpose ?? current.purpose,
+        totalAmount: data.totalAmount ?? current.totalAmount.toString(),
+        allocations: data.allocations ?? current.allocations.map((allocation) => ({
+          fundPoolId: allocation.fundPoolId,
+          amount: allocation.amount.toString(),
         })),
       });
-    }
+      const pools = await tx.fundPool.findMany({
+        where: { id: { in: [...normalized.allocationIds] } },
+        select: { id: true, name: true },
+      });
+      const poolsById = new Map(pools.map((pool) => [pool.id.toLowerCase(), pool]));
+      for (const allocation of normalized.allocations) {
+        const pool = poolsById.get(allocation.fundPoolId);
+        if (!pool) throw new ContributionRequestError(`Unknown fund pool: ${allocation.fundPoolId}`, 400, "UNKNOWN_FUND_POOL");
+        if (!FUND_POOL_NAMES.has(String(pool.name || "").trim().toUpperCase())) {
+          throw new ContributionRequestError("Allocation references an unsupported fund pool", 400, "UNSUPPORTED_FUND_POOL");
+        }
+      }
 
-    return contribution;
-  });
+      await tx.contribution.update({
+        where: { id },
+        data: {
+          referenceCode: normalized.referenceCode,
+          source: normalized.source,
+          purpose: normalized.purpose,
+          totalAmount: centsToAmount(normalized.totalCents),
+        },
+      });
+      await tx.contributionAllocation.deleteMany({ where: { contributionId: id } });
+      return tx.contribution.update({
+        where: { id },
+        data: {
+          allocations: {
+            create: normalized.allocations.map(({ fundPoolId, amountCents }) => ({
+              fundPoolId,
+              amount: centsToAmount(amountCents),
+            })),
+          },
+        },
+        include: { allocations: { include: { fundPool: true } } },
+      });
+    });
+  } catch (error) {
+    if (error instanceof ContributionRequestError) throw error;
+    if (isReferenceCodeUniqueViolation(error)) throw duplicateReferenceError();
+    throw error;
+  }
 }
 
 async function deleteContribution(id) {
@@ -258,6 +322,7 @@ module.exports = {
   listContributions,
   getContributionById,
   createContribution,
+  createSimulatedContribution,
   updateContribution,
   deleteContribution,
   listFundPools,
