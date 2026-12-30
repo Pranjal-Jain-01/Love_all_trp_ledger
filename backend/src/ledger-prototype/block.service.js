@@ -583,17 +583,25 @@ function verifyBlockHash(blockNumber) {
     pairingRule: block.pairing_rule
   };
 
-  const computedHash = computeBlockHash(header);
-  const match = crypto.timingSafeEqual(
-    Buffer.from(computedHash, HASH_ENCODING),
-    Buffer.from(block.block_hash, HASH_ENCODING)
-  );
+  let computedHash;
+  let match = false;
+  try {
+    computedHash = computeBlockHash(header);
+    if (typeof block.block_hash === 'string' && /^[0-9a-f]{64}$/.test(block.block_hash)) {
+      const computedBytes = Buffer.from(computedHash, HASH_ENCODING);
+      const storedBytes = Buffer.from(block.block_hash, HASH_ENCODING);
+      if (computedBytes.length === 32 && storedBytes.length === 32) {
+        match = crypto.timingSafeEqual(computedBytes, storedBytes);
+      }
+    }
+  } catch (error) {
+    return { valid: false, reason: 'Block hash or header is malformed' };
+  }
 
   return {
     valid: match,
-    reason: match ? 'Block hash valid' : 'Block hash mismatch',
-    computedHash,
-    storedHash: block.block_hash
+    reason: match ? 'Block hash valid' : 'Block hash mismatch or malformed encoding',
+    ...(computedHash ? { computedHash } : {})
   };
 }
 

@@ -9,10 +9,9 @@
  *  5. Tamper the event record                          -> proof verification fails
  *  6. Tamper the block hash                            -> two-signature finality check fails
  *
- * NOTE: There is no receipt service yet (listed as a future task in the
- * README). The receipt below is assembled from available block / signature /
- * proof data for demonstration purposes only. That gap is recorded in the
- * limitations note alongside this test.
+ * This lifecycle test keeps a local receipt helper for its tampering walkthrough.
+ * The actual receipt API generation and verification endpoints are exercised in
+ * receiptVerification.api.test.js.
  *
  * Run with: npx jest --runInBand tests/ledger-prototype/endtoend.receipt.test.js
  */
@@ -73,8 +72,7 @@ let originalBlockHash = null;
 // ---------------------------------------------------------------------------
 
 /**
- * Assembles a receipt from the data available after finalisation.
- * No real receipt service exists yet; this is a demonstration shape.
+ * Assembles a receipt for this test's lifecycle assertions.
  */
 function buildReceipt(eventId, block, proof, signatures) {
   return {
