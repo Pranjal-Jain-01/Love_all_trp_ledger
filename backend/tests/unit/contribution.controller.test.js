@@ -2,11 +2,16 @@ jest.mock("../../src/services/contribution.service", () => ({
   createContribution: jest.fn(),
   updateContribution: jest.fn(),
 }));
+jest.mock("../../src/services/fundingSource.service", () => ({
+  createFundingSourceFromAllocation: jest.fn(),
+}));
 
 const contributionService = require("../../src/services/contribution.service");
+const fundingSourceService = require("../../src/services/fundingSource.service");
 const {
   createContribution,
   updateContribution,
+  createFundingSourceFromAllocation,
 } = require("../../src/controllers/contribution.controller");
 
 function response() {
@@ -105,5 +110,50 @@ describe("contribution update HTTP errors", () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
       code: "DUPLICATE_CONTRIBUTION_REFERENCE",
     }));
+  });
+});
+
+describe("allocation funding source HTTP creation", () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test("uses only the route allocation ID and authenticated user ID", async () => {
+    fundingSourceService.createFundingSourceFromAllocation.mockResolvedValue({
+      id: "funding-source-1",
+      isSimulated: true,
+    });
+    const res = response();
+
+    await createFundingSourceFromAllocation({
+      params: { allocationId: "allocation-1" },
+      user: { id: "authenticated-admin-1" },
+      body: { userId: "attacker-user", organisationId: "attacker-org", isSimulated: false },
+    }, res);
+
+    expect(fundingSourceService.createFundingSourceFromAllocation).toHaveBeenCalledWith({
+      allocationId: "allocation-1",
+      userId: "authenticated-admin-1",
+    });
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      success: true,
+      data: { id: "funding-source-1", isSimulated: true },
+    }));
+  });
+
+  test.each([
+    [400, "INVALID_FUNDING_SOURCE"],
+    [403, "FUNDING_SOURCE_FORBIDDEN"],
+    [404, "ALLOCATION_NOT_FOUND"],
+    [409, "ALLOCATION_ALREADY_FUNDED"],
+  ])("returns service status %i for funding source error", async (statusCode, code) => {
+    fundingSourceService.createFundingSourceFromAllocation.mockRejectedValue(
+      Object.assign(new Error("Funding source request rejected"), { statusCode, code })
+    );
+    const res = response();
+
+    await createFundingSourceFromAllocation({ params: { allocationId: "allocation-1" }, user: { id: "admin-1" } }, res);
+
+    expect(res.status).toHaveBeenCalledWith(statusCode);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false, code }));
   });
 });

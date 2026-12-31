@@ -163,6 +163,10 @@ describe("server-owned simulation markers", () => {
         create: jest.fn(async ({ data }) => ({ id: "transfer-test", ...data })),
         update: jest.fn(async ({ data }) => ({ id: "transfer-test", ...data })),
       },
+      disbursementSchedule: {
+        create: jest.fn(async ({ data }) => ({ id: "disbursement-test", ...data })),
+        update: jest.fn(async ({ data }) => ({ id: "disbursement-test", transferId: "transfer-test", ...data })),
+      },
     };
     prisma.$transaction.mockImplementation((callback) => callback(tx));
 
@@ -178,19 +182,27 @@ describe("server-owned simulation markers", () => {
     expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(false);
   });
 
-  test("ordinary disbursement creation is non-simulated and ignores a client marker", async () => {
-    prisma.disbursementSchedule.create.mockImplementation(async ({ data }) => data);
+  test.each([false, true])("disbursement creation derives its marker from the linked transfer (%s)", async (isSimulated) => {
+    const tx = {
+      transfer: {
+        findUnique: jest.fn().mockResolvedValue({ id: "transfer-test", isSimulated }),
+      },
+      disbursementSchedule: {
+        create: jest.fn(async ({ data }) => data),
+      },
+    };
+    prisma.$transaction.mockImplementation((callback) => callback(tx));
 
     const created = await disbursementService.createDisbursement({
       transferId: "transfer-test",
       scheduledDate: "2026-12-28T00:00:00.000Z",
       amount: "8.00",
       status: "PENDING",
-      isSimulated: true,
+      isSimulated: !isSimulated,
     });
 
-    expect(created.isSimulated).toBe(false);
-    expect(prisma.disbursementSchedule.create.mock.calls[0][0].data.isSimulated).toBe(false);
+    expect(created.isSimulated).toBe(isSimulated);
+    expect(tx.disbursementSchedule.create.mock.calls[0][0].data.isSimulated).toBe(isSimulated);
   });
 
   test("trusted synthetic seed upserts mark only create data and preserve existing rows on rerun", () => {

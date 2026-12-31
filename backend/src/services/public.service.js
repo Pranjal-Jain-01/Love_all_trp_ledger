@@ -211,7 +211,11 @@ async function getPublicTransparencyTotals() {
       where: {
         isSimulated: true,
         status: "PROCESSED",
-        transfer: { isSimulated: true, status: "RELEASED" },
+        processedAt: { not: null },
+        transfer: {
+          isSimulated: true,
+          status: "RELEASED",
+        },
       },
       _sum: { amount: true },
     }),

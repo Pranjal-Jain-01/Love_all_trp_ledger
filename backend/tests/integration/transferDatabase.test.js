@@ -342,12 +342,18 @@ describe("Real Database Transfer Tests", () => {
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.status).toBe("RELEASED");
+    expect(response.body.transfer.status).toBe("RELEASED");
 
     const source = await prisma.fundingSource.findUnique({
       where: { id: sourceIds.domestic }
     });
 
     expect(source.availableBalance.toNumber()).toBe(9000);
+    const schedule = await prisma.disbursementSchedule.findFirst({
+      where: { transferId: response.body.transfer.id },
+    });
+    expect(schedule).toMatchObject({ status: "PROCESSED", isSimulated: false });
+    expect(schedule.processedAt).toBeInstanceOf(Date);
 
   });
 

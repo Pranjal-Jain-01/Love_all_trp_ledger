@@ -16,6 +16,8 @@ function setupTransfer(scenario) {
   const source = demo.fundingSources.find((item) => item.id === scenario.input.sourceId);
   const partner = demo.partners.find((item) => item.id === scenario.input.partnerId);
   const createdTransfer = { id: scenario.id };
+  let transferRecord;
+  let disbursementRecord;
   const tx = {
     user: {
       findUnique: jest.fn().mockResolvedValue({
@@ -36,13 +38,30 @@ function setupTransfer(scenario) {
         ...source,
         availableBalance: new Prisma.Decimal(source.availableBalance),
         organisationId: demoActor.organisationId,
+        isSimulated: scenario.simulated,
       }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     partner: { findUnique: jest.fn().mockResolvedValue(partner) },
     transfer: {
-      create: jest.fn(async ({ data }) => ({ ...createdTransfer, ...data })),
-      update: jest.fn(async ({ data }) => ({ ...createdTransfer, ...data })),
+      create: jest.fn(async ({ data }) => {
+        transferRecord = { ...createdTransfer, ...data };
+        return transferRecord;
+      }),
+      update: jest.fn(async ({ data }) => {
+        transferRecord = { ...transferRecord, ...data };
+        return transferRecord;
+      }),
+    },
+    disbursementSchedule: {
+      create: jest.fn(async ({ data }) => {
+        disbursementRecord = { id: `disbursement-${scenario.id}`, ...data };
+        return disbursementRecord;
+      }),
+      update: jest.fn(async ({ data }) => {
+        disbursementRecord = { ...disbursementRecord, ...data };
+        return disbursementRecord;
+      }),
     },
   };
   prisma.$transaction.mockImplementation(async (callback) => callback(tx));
@@ -93,8 +112,9 @@ describe("Task 5 simulated demo scenario", () => {
     expect(result).toMatchObject({ accepted: true, status: scenario.expectedStatus, errors: [] });
     expect(result.transfer.id).toBe(scenario.id);
     expect(tx.fundingSource.updateMany).toHaveBeenCalledTimes(1);
-    // The user-facing transfer service intentionally does not accept synthetic markers.
-    expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(false);
+    // The transfer marker follows its server-derived funding source marker.
+    expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(true);
+    expect(result.disbursement).toMatchObject({ status: "PROCESSED", isSimulated: true });
   });
 
   test("rejects a pending-registration partner without deducting the demo source balance", async () => {

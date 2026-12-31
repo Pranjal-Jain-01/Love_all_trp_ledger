@@ -49,6 +49,8 @@ function setupTransaction({
     organisationId: null,
     ...partner
   };
+  let transferRecord;
+  let disbursementRecord;
 
   const tx = {
     user: {
@@ -77,15 +79,24 @@ function setupTransaction({
     },
 
     transfer: {
-      create: jest.fn().mockImplementation(async ({ data }) => ({
-        id: "TRANSFER-1",
-        ...data
-      })),
-
-      update: jest.fn().mockImplementation(async ({ data }) => ({
-        id: "TRANSFER-1",
-        ...data
-      }))
+      create: jest.fn().mockImplementation(async ({ data }) => {
+        transferRecord = { id: "TRANSFER-1", ...data };
+        return transferRecord;
+      }),
+      update: jest.fn().mockImplementation(async ({ data }) => {
+        transferRecord = { ...transferRecord, ...data };
+        return transferRecord;
+      }),
+    },
+    disbursementSchedule: {
+      create: jest.fn().mockImplementation(async ({ data }) => {
+        disbursementRecord = { id: "DISBURSEMENT-1", ...data };
+        return disbursementRecord;
+      }),
+      update: jest.fn().mockImplementation(async ({ data }) => {
+        disbursementRecord = { ...disbursementRecord, ...data };
+        return disbursementRecord;
+      }),
     }
   };
 
@@ -116,7 +127,51 @@ describe("Transfer Service Unit Tests", () => {
     expect(tx.transfer.create).toHaveBeenCalled();
     expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(false);
     expect(tx.fundingSource.updateMany).toHaveBeenCalled();
-    expect(tx.transfer.update).toHaveBeenCalled();
+    expect(tx.disbursementSchedule.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        transferId: "TRANSFER-1",
+        amount: expect.any(Prisma.Decimal),
+        status: "SCHEDULED",
+        isSimulated: false,
+      }),
+    });
+    expect(tx.disbursementSchedule.update).toHaveBeenCalledWith({
+      where: { id: "DISBURSEMENT-1" },
+      data: expect.objectContaining({ status: "PROCESSED", processedAt: expect.any(Date) }),
+    });
+    expect(tx.transfer.update).toHaveBeenCalledTimes(1);
+    expect(tx.transfer.update).toHaveBeenLastCalledWith({
+      where: { id: "TRANSFER-1" },
+      data: expect.objectContaining({ status: "RELEASED", releasedAt: expect.any(Date) }),
+    });
+    expect(result.transfer.status).toBe("RELEASED");
+    expect(result.transfer).not.toHaveProperty("processedAt");
+  });
+
+  test("propagates disbursement failure so the release transaction cannot commit", async () => {
+    const tx = setupTransaction();
+    const error = new Error("schedule processing failed");
+    tx.disbursementSchedule.create.mockRejectedValueOnce(error);
+
+    await expect(callTransfer()).rejects.toBe(error);
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.fundingSource.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.transfer.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: "RELEASED" }),
+    }));
+  });
+
+  test("marks a transfer and processed disbursement simulated only when its funding source is simulated", async () => {
+    const tx = setupTransaction({ source: { isSimulated: true } });
+    const result = await callTransfer({ ...validInput, isSimulated: false });
+
+    expect(result.accepted).toBe(true);
+    expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(true);
+    expect(tx.disbursementSchedule.create.mock.calls[0][0].data.isSimulated).toBe(true);
+    expect(result.disbursement.status).toBe("PROCESSED");
+    expect(result.disbursement.isSimulated).toBe(true);
+    expect(result.transfer.isSimulated).toBe(true);
   });
 
   test.each([

@@ -663,6 +663,16 @@ describe("prototype meal-record authorization", () => {
       signatureService.BLOCK_STATUS.FINAL
     );
 
+    const publishedBlock = await request(app).get("/api/prototype-ledger/daily-block-hash");
+    expect(publishedBlock.status).toBe(200);
+    expect(publishedBlock.body).toMatchObject({
+      blockNumber: approvedMembership.block_number,
+      blockHash: blockService.getBlock(approvedMembership.block_number).block_hash,
+      merkleRoot: blockService.getBlock(approvedMembership.block_number).merkle_root,
+      simulated: true,
+      blockHashValid: true,
+    });
+
     const generatedReceipt = await request(app).get(
       `/api/prototype-ledger/receipt/${approvedEventId}`
     );
@@ -670,6 +680,11 @@ describe("prototype meal-record authorization", () => {
     expect(generatedReceipt.body).toMatchObject({
       eventId: approvedEventId,
       verified: true,
+      block: {
+        blockNumber: publishedBlock.body.blockNumber,
+        blockHash: publishedBlock.body.blockHash,
+        merkleRoot: publishedBlock.body.merkleRoot,
+      },
       verification: {
         verified: true,
         checks: {

@@ -7,6 +7,11 @@ const signatures = require('../../src/ledger-prototype/signature.service');
 const keyStore = require('../../src/ledger-prototype/generateKeys');
 const { insertEvent } = require('../../src/ledger-prototype/eventRepository');
 const receiptService = require('../../src/ledger-prototype/receipt.service');
+const { initializeMealRecordsTable } = require('../../src/ledger-prototype/seedMealRecords');
+const mealRecordLedger = require('../../src/ledger-prototype/mealRecordLedger.service');
+const mealRecordAuthorization = require('../../src/ledger-prototype/mealRecordAuthorization.service');
+const fundingProvenanceStore = require('../../src/ledger-prototype/mealRecordFundingProvenance.service');
+const { hashSnapshot } = require('../../src/ledger-prototype/fundingProvenanceHash');
 
 let isolated;
 let app;
@@ -192,5 +197,98 @@ describe('receipt verification API', () => {
     const response = await postReceipt(altered);
     expect(response.body.verified).toBe(false);
     expect(JSON.stringify(response.body)).not.toContain('attacker-key');
+  });
+
+  test('independently validates a linked meal receipt provenance snapshot', async () => {
+    initializeMealRecordsTable();
+    const db = database.getDatabase();
+    mealRecordAuthorization.ensureMealRecordAuthorizationTable(db);
+    mealRecordLedger.ensureMealRecordCommitmentTable(db);
+    fundingProvenanceStore.ensureMealRecordFundingProvenanceTable(db);
+    const recordId = 'MEAL-PROVENANCE-RECEIPT-001';
+    db.prepare(`
+      INSERT INTO meal_records (
+        record_id, job_id, qr_code, time, location, meal_count, photo_asset,
+        approval_state, personal_details, public_totals, notes, simulated
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, 1)
+    `).run(recordId, 'MEAL001', 'QR-MEAL001', '2026-12-20T12:00:00.000Z', 'Synthetic Test Site',
+      30, 'https://evidence.test/synthetic.jpg', '{}', '{"mealsServed":30}', 'synthetic test event');
+    mealRecordAuthorization.recordMealSubmission(db, recordId, 'synthetic-worker', 'synthetic-org');
+
+    const snapshot = {
+      version: 1,
+      organisationId: 'synthetic-org',
+      contributionId: 'synthetic-contribution',
+      paymentReferenceCode: 'PAY-SYNTHETIC-RECEIPT-001',
+      contributionSource: 'DOMESTIC_DONATION',
+      contributionPurpose: 'GENERAL',
+      contributionAmount: '10000.00',
+      allocationId: 'synthetic-allocation',
+      fundPoolId: 'synthetic-food-pool',
+      fundPoolName: 'FOOD',
+      allocationAmount: '4000.00',
+      fundingSourceId: 'synthetic-funding-source',
+      transferId: 'synthetic-transfer',
+      transferAmount: '4000.00',
+      disbursementScheduleId: 'synthetic-disbursement-schedule',
+      disbursementAmount: '4000.00',
+      currency: 'INR',
+      processedAt: '2026-12-20T11:50:00.000Z',
+      validatedAt: '2026-12-20T11:55:00.000Z',
+    };
+    const provenance = {
+      provenanceReference: '00000000-0000-4000-8000-000000000123',
+      snapshot,
+      provenanceHash: hashSnapshot(snapshot),
+    };
+    fundingProvenanceStore.attachFundingProvenance(db, {
+      recordId,
+      actorUserId: 'synthetic-worker',
+      organisationId: 'synthetic-org',
+      provenance,
+    });
+    db.prepare("UPDATE meal_records SET approval_state = 'approved' WHERE record_id = ?").run(recordId);
+    mealRecordAuthorization.recordMealDecision(db, recordId, 'synthetic-supervisor', 'approved');
+
+    const meal = db.prepare(
+      'SELECT id, record_id, time, meal_count FROM meal_records WHERE record_id = ?'
+    ).get(recordId);
+    mealRecordLedger.createPendingMealRecordCommitment(db, meal, 'synthetic-org');
+    const commitment = mealRecordLedger.commitMealRecordLedger(db, recordId);
+    const blockNumber = commitment.blockNumber;
+    signatures.signBlockAsFoundation(blockNumber);
+    signatures.signBlockAsWitness(blockNumber);
+    expect(signatures.finaliseBlock(blockNumber).success).toBe(true);
+
+    const generated = await request(app).get(`/api/prototype-ledger/receipt/${commitment.eventId}`);
+    expect(generated.status).toBe(200);
+    expect(generated.body.verification.checks.fundingProvenanceValid).toBe(true);
+    expect(JSON.stringify(generated.body)).not.toContain(snapshot.paymentReferenceCode);
+
+    const valid = await postReceipt(generated.body);
+    expect(valid.body).toMatchObject({ verified: true, checks: { fundingProvenanceValid: true } });
+
+    const altered = structuredClone(generated.body);
+    altered.event.fundingProvenanceHash = 'f'.repeat(64);
+    const alteredResult = await postReceipt(altered);
+    expect(alteredResult.body).toMatchObject({
+      verified: false,
+      checks: { fundingProvenanceValid: false },
+    });
+
+    db.prepare('UPDATE meal_record_funding_provenance SET snapshot_json = ? WHERE record_id = ?')
+      .run(JSON.stringify({ ...snapshot, paymentReferenceCode: 'PAY-TAMPERED' }), recordId);
+    const tamperedSnapshotResult = await postReceipt(generated.body);
+    expect(tamperedSnapshotResult.body).toMatchObject({
+      verified: false,
+      checks: { fundingProvenanceValid: false },
+    });
+
+    db.prepare('DELETE FROM meal_record_funding_provenance WHERE record_id = ?').run(recordId);
+    const missingSnapshotResult = await postReceipt(generated.body);
+    expect(missingSnapshotResult.body).toMatchObject({
+      verified: false,
+      checks: { fundingProvenanceValid: false },
+    });
   });
 });
