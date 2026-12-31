@@ -1,4 +1,5 @@
 const contributionService = require("../services/contribution.service");
+const fundingSourceService = require("../services/fundingSource.service");
 
 function isReferenceCodeUniqueViolation(error) {
   if (error?.code !== "P2002") return false;
@@ -117,6 +118,27 @@ async function deleteFundPool(req, res) {
   }
 }
 
+async function createFundingSourceFromAllocation(req, res) {
+  try {
+    const fundingSource = await fundingSourceService.createFundingSourceFromAllocation({
+      allocationId: req.params.allocationId,
+      userId: req.user.id,
+    });
+    return res.status(201).json({
+      success: true,
+      message: "Funding source created from contribution allocation",
+      data: fundingSource,
+    });
+  } catch (error) {
+    const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+    return res.status(statusCode).json({
+      success: false,
+      code: error.code || "FUNDING_SOURCE_CREATION_FAILED",
+      message: statusCode === 500 ? "Failed to create funding source" : error.message,
+    });
+  }
+}
+
 async function getFundPoolAllocations(req, res) {
   try {
     const allocations = await contributionService.getFundPoolAllocations(req.params.id);
@@ -137,4 +159,5 @@ module.exports = {
   updateFundPool,
   deleteFundPool,
   getFundPoolAllocations,
+  createFundingSourceFromAllocation,
 };

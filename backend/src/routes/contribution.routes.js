@@ -17,6 +17,11 @@ router.post("/fund-pools", requireOrgAdmin, contributionController.createFundPoo
 router.get("/fund-pools/:id", requireOrgAdmin, contributionController.getFundPoolAllocations);
 router.put("/fund-pools/:id", requireOrgAdmin, contributionController.updateFundPool);
 router.delete("/fund-pools/:id", requireOrgAdmin, contributionController.deleteFundPool);
+router.post(
+  "/allocations/:allocationId/funding-source",
+  requireOrgAdmin,
+  contributionController.createFundingSourceFromAllocation
+);
 
 // Contribution ID routes (must come after specific routes)
 router.get("/:id", requireOrgAdmin, contributionController.getContributionById);

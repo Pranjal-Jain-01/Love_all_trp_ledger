@@ -1,6 +1,7 @@
 
 const prisma = require("../database/prisma");
 const { Prisma } = require("@prisma/client");
+const disbursementService = require("./disbursement.service");
 
 
 const VALID_PURPOSES = new Set([
@@ -247,9 +248,9 @@ async function validateAndReleaseTransfer(input, actor) {
               amount,
               currency: source.currency,
 
-              // Never accept this field from frontend
+              // Derive the marker from the persisted funding source, never the request.
               isOnwardTransfer: true,
-              isSimulated: false,
+              isSimulated: source.isSimulated === true,
 
               status: "REJECTED",
               rejectionReason: errors.length
@@ -337,10 +338,19 @@ async function validateAndReleaseTransfer(input, actor) {
             }
           });
 
+          // Create and process the matching schedule within this serializable
+          // transaction. A schedule failure therefore rolls back the release
+          // and balance deduction as well.
+          const disbursementResult = await disbursementService.createAndProcessReleasedTransferInTransaction(
+            tx,
+            transfer
+          );
+
           return {
             accepted: true,
             status: "RELEASED",
-            transfer,
+            transfer: disbursementResult.transfer,
+            disbursement: disbursementResult.disbursement,
             errors: []
           };
         },

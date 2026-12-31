@@ -6,6 +6,8 @@
 
 const { getPrivateLedgerDb, getBlock, getBlockEvents, verifyBlockHash, verifyBlockChain } = require('./block.service');
 const { getEventById, getEventVerificationData } = require('./eventRepository');
+const { getDatabase } = require('./database');
+const fundingProvenanceStore = require('./mealRecordFundingProvenance.service');
 const { verifyEventHash } = require('./eventHash.service');
 const { generateProofFromBlock, verifyMerkleProofAgainstRoot } = require('./merkleProof.service');
 const signatures = require('./signature.service');
@@ -44,6 +46,32 @@ function blockView(block, blockHashValid) {
     pairingRule: block.pairing_rule,
     blockHashValid
   };
+}
+
+function verifyFundingProvenance(eventId, canonicalEvent, receiptEvent) {
+  const hasReference = Object.prototype.hasOwnProperty.call(canonicalEvent || {}, 'fundingProvenanceReference');
+  const hasHash = Object.prototype.hasOwnProperty.call(canonicalEvent || {}, 'fundingProvenanceHash');
+  if (!hasReference && !hasHash) {
+    return !Object.prototype.hasOwnProperty.call(receiptEvent || {}, 'fundingProvenanceReference') &&
+      !Object.prototype.hasOwnProperty.call(receiptEvent || {}, 'fundingProvenanceHash');
+  }
+  if (!hasReference || !hasHash ||
+      receiptEvent?.fundingProvenanceReference !== canonicalEvent.fundingProvenanceReference ||
+      receiptEvent?.fundingProvenanceHash !== canonicalEvent.fundingProvenanceHash) {
+    return false;
+  }
+
+  const eventDb = getDatabase();
+  const stored = fundingProvenanceStore.getFundingProvenanceByReference(
+    eventDb,
+    canonicalEvent.fundingProvenanceReference
+  );
+  if (!stored || !stored.hashValid || stored.provenanceHash !== canonicalEvent.fundingProvenanceHash) return false;
+
+  const commitment = eventDb.prepare(
+    'SELECT event_id, commitment_state FROM meal_record_ledger_commitments WHERE record_id = ?'
+  ).get(stored.recordId);
+  return commitment?.event_id === eventId && commitment.commitment_state === 'committed';
 }
 
 function receiptData(eventId) {
@@ -92,6 +120,7 @@ function verifyReceiptCore(receipt) {
     foundationSignatureValid: false,
     witnessSignatureValid: false,
     differentSignerFingerprints: false,
+    fundingProvenanceValid: false,
     receiptFieldsMatchLedger: false
   };
 
@@ -114,6 +143,7 @@ function verifyReceiptCore(receipt) {
       verifyEventHash(eventData.canonicalEvent, eventData.salt, eventData.hash) &&
       authoritative.proof.eventHash === eventData.hash
     );
+    checks.fundingProvenanceValid = verifyFundingProvenance(receipt.eventId, parsedEvent, receipt.event);
 
     const block = getBlock(receipt.block.blockNumber);
     const membership = getBlockEvents(receipt.block.blockNumber).find(row => row.event_id === receipt.eventId);

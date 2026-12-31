@@ -22,6 +22,7 @@ const {
 } = require("../ledger-prototype/mealRecordAuthorization.service");
 const { findMealJob, resolveMealJob } = require("../ledger-prototype/mealJobRegistry");
 const mealRecordLedger = require("../ledger-prototype/mealRecordLedger.service");
+const mealRecordFundingProvenance = require("../ledger-prototype/mealRecordFundingProvenance.service");
 
 const mealEvidenceUpload = multer({
   storage: multer.memoryStorage(),
@@ -364,6 +365,62 @@ router.post("/meal-records", authenticate, requireRole("FIELD_WORKER"), requireA
     res.status(500).json({ error: "Failed to create meal record", message: error.message });
   }
 });
+
+// POST /api/prototype-ledger/meal-records/:recordId/funding-provenance
+// The schedule ID is only a selector. Financial lineage and eligibility are
+// loaded and checked server-side against the authenticated organisation.
+router.post(
+  "/meal-records/:recordId/funding-provenance",
+  authenticate,
+  requireRole("FIELD_WORKER"),
+  requireActiveMembership,
+  async (req, res) => {
+    try {
+      const db = getEventDb();
+      ensureMealRecordAuthorizationTable(db);
+      mealRecordFundingProvenance.ensureMealRecordFundingProvenanceTable(db);
+
+      const record = db.prepare(
+        "SELECT approval_state FROM meal_records WHERE record_id = ?"
+      ).get(req.params.recordId);
+      const attribution = getMealRecordAuthorization(db, req.params.recordId);
+      if (!record || record.approval_state !== "pending" || !attribution ||
+          attribution.submitted_by_id !== req.user.id || attribution.organisation_id !== req.user.organisationId) {
+        return res.status(409).json({
+          success: false,
+          code: "FIELD_EVENT_PROVENANCE_NOT_ELIGIBLE",
+          message: "Only the submitting field worker can link provenance to their pending organisation event",
+        });
+      }
+
+      const { resolveProcessedSimulatedDisbursement } = require("../services/fieldEventProvenance.service");
+      const provenance = await resolveProcessedSimulatedDisbursement({
+        disbursementScheduleId: req.body?.disbursementScheduleId,
+        organisationId: req.user.organisationId,
+      });
+      const linked = mealRecordFundingProvenance.attachFundingProvenance(db, {
+        recordId: req.params.recordId,
+        actorUserId: req.user.id,
+        organisationId: req.user.organisationId,
+        provenance,
+      });
+
+      return res.status(201).json({
+        success: true,
+        recordId: linked.recordId,
+        provenanceReference: linked.provenanceReference,
+        provenanceHash: linked.provenanceHash,
+        simulated: true,
+      });
+    } catch (error) {
+      return res.status(error.statusCode || 500).json({
+        success: false,
+        code: error.code || "FIELD_EVENT_PROVENANCE_FAILED",
+        message: error.statusCode ? error.message : "Field-event funding provenance could not be linked",
+      });
+    }
+  }
+);
 
 // POST /api/prototype-ledger/meal-records/:recordId/evidence
 // Field worker uploads a photo evidence file for a meal record.

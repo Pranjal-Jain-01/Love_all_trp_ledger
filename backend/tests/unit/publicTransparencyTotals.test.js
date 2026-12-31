@@ -44,7 +44,15 @@ describe("public simulated transparency totals", () => {
       where: { contribution: { isSimulated: true } },
     }));
     expect(prisma.disbursementSchedule.aggregate).toHaveBeenCalledWith({
-      where: { isSimulated: true, status: "PROCESSED", transfer: { isSimulated: true, status: "RELEASED" } },
+      where: {
+        isSimulated: true,
+        status: "PROCESSED",
+        processedAt: { not: null },
+        transfer: {
+          isSimulated: true,
+          status: "RELEASED",
+        },
+      },
       _sum: { amount: true },
     });
   });

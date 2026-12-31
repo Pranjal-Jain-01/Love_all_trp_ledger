@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const { insertEvent } = require('./eventRepository');
 const blockService = require('./block.service');
+const fundingProvenance = require('./mealRecordFundingProvenance.service');
 
 const COMMITMENT_TABLE = 'meal_record_ledger_commitments';
 
@@ -33,6 +34,10 @@ function createPendingMealRecordCommitment(db, meal, organisationId) {
   }
   const eventId = getMealLedgerEventId(meal.record_id);
   const now = new Date().toISOString();
+  const provenance = fundingProvenance.getFundingProvenanceByRecordId(db, meal.record_id);
+  if (provenance && !provenance.hashValid) {
+    throw new Error('Meal record funding provenance snapshot is invalid');
+  }
 
   db.prepare(`
     INSERT INTO ${COMMITMENT_TABLE} (record_id, event_id, commitment_state, created_at)
@@ -55,7 +60,11 @@ function createPendingMealRecordCommitment(db, meal, organisationId) {
     sourceRecordReference: eventId,
     occurredAt: meal.time,
     simulated: true,
-    mealCount: meal.meal_count
+    mealCount: meal.meal_count,
+    ...(provenance ? {
+      fundingProvenanceReference: provenance.provenanceReference,
+      fundingProvenanceHash: provenance.provenanceHash,
+    } : {}),
   };
   insertEvent(event, db);
   return commitment;
