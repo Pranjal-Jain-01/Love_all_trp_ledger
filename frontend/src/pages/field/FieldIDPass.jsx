@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { useAuth } from '../../context/AuthContext';
+import { useOrganisationContext } from '../../context/OrganisationContext';
 import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
 import DataError from '../../components/common/DataError';
@@ -12,7 +13,8 @@ import DataError from '../../components/common/DataError';
 // from the backend (GET /api/workers/assigned-programmes).
 export function FieldIDPass() {
   const [printing, setPrinting] = useState(false);
-  const { user, loading: authLoading, isAuthenticated, isField, logout } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const { currentOrganisation } = useOrganisationContext();
 
   const {
     data: programmesData,
@@ -28,15 +30,11 @@ export function FieldIDPass() {
   const programme = assignedProgrammes[0]?.programme?.name || '—';
 
   const fieldWorker = {
-    id: (user && user.id) || 'EMP-042-019',
-    name: (user && user.name) || 'Vikram Patil',
+    id: (user && user.id) || '—',
+    name: (user && user.name) || 'Field Worker',
     role: (user && user.role) || 'Field Worker',
-    organisation: (user && user.organisation) || 'Sahyadri Rural Trust',
+    organisation: currentOrganisation?.name || (user && user.organisation) || '—',
     programme,
-    issuedAt: '12 Dec 2026',
-    validUntil: '11 Dec 2027',
-    bloodGroup: 'B+',
-    emergencyContact: '+91 98765 43210',
     avatar: (user && user.initials) || 'VP',
   };
 
@@ -65,7 +63,7 @@ export function FieldIDPass() {
   }
 
   if (error) {
-    return <DataError onRetry={refetchAssigned} />;
+    return <DataError onRetry={refetchAssigned} message={programmesError?.message} />;
   }
 
   return (
@@ -158,10 +156,6 @@ export function FieldIDPass() {
               {[
                 { label: 'Employee ID', value: fieldWorker.id, key: 'id' },
                 { label: 'Role', value: fieldWorker.role, key: 'role' },
-                { label: 'Blood Group', value: fieldWorker.bloodGroup, key: 'blood' },
-                { label: 'Emergency Contact', value: fieldWorker.emergencyContact, key: 'emergency' },
-                { label: 'Issued On', value: fieldWorker.issuedAt, key: 'issued' },
-                { label: 'Valid Until', value: fieldWorker.validUntil, key: 'valid' },
               ].map((item) => (
                 <div key={item.key} className="col-span-2 md:col-span-1 flex flex-col gap-0.5">
                   <dt className="font-mono text-mono-xs text-primary/60 uppercase tracking-wider">
@@ -177,7 +171,7 @@ export function FieldIDPass() {
             <div className="mt-4 flex justify-between items-end gap-3">
               <div className="flex flex-col gap-0.5">
                 <span className="font-mono text-mono-xs text-primary/60 uppercase tracking-wider">
-                  QR Verification
+                  QR verification unavailable
                 </span>
                 <div className="w-16 h-16 border border-outline-variant rounded flex items-center justify-center bg-surface-container-low">
                   <span className="material-symbols-outlined text-[24px] text-outline">

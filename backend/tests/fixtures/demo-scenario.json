@@ -1,0 +1,129 @@
+{
+  "label": "SIMULATED TASK 5 DEMO",
+  "contribution": {
+    "id": "40000000-0000-4000-8000-000000000001",
+    "referenceCode": "PAY-DEMO-001",
+    "source": "DOMESTIC_INDIVIDUAL",
+    "purpose": "GENERAL",
+    "totalAmount": "10000.00",
+    "isSimulated": true
+  },
+  "allocations": [
+    { "id": "60000000-0000-4000-8000-000000000001", "contributionId": "40000000-0000-4000-8000-000000000001", "fundPoolId": "50000000-0000-4000-8000-000000000001", "amount": "4000.00" },
+    { "id": "60000000-0000-4000-8000-000000000002", "contributionId": "40000000-0000-4000-8000-000000000001", "fundPoolId": "50000000-0000-4000-8000-000000000002", "amount": "3000.00" },
+    { "id": "60000000-0000-4000-8000-000000000003", "contributionId": "40000000-0000-4000-8000-000000000001", "fundPoolId": "50000000-0000-4000-8000-000000000003", "amount": "2000.00" },
+    { "id": "60000000-0000-4000-8000-000000000004", "contributionId": "40000000-0000-4000-8000-000000000001", "fundPoolId": "50000000-0000-4000-8000-000000000004", "amount": "1000.00" },
+    { "id": "60000000-0000-4000-8000-000000000005", "contributionId": "40000000-0000-4000-8000-000000000001", "fundPoolId": "50000000-0000-4000-8000-000000000005", "amount": "0.00" }
+  ],
+  "fundPools": [
+    { "id": "50000000-0000-4000-8000-000000000001", "name": "FOOD" },
+    { "id": "50000000-0000-4000-8000-000000000002", "name": "EDUCATION" },
+    { "id": "50000000-0000-4000-8000-000000000003", "name": "HEALTHCARE" },
+    { "id": "50000000-0000-4000-8000-000000000004", "name": "BIO_DIVERSITY" },
+    { "id": "50000000-0000-4000-8000-000000000005", "name": "OPERATIONS" }
+  ],
+  "fundingSources": [
+    {
+      "id": "FUND-DEMO-DOM-001",
+      "name": "Fictional Domestic Demo Fund",
+      "sourceType": "DOMESTIC_DONATION",
+      "allowedPurposes": ["FOOD"],
+      "availableBalance": "10000.00",
+      "currency": "INR",
+      "isActive": true
+    },
+    {
+      "id": "FUND-DEMO-FOR-001",
+      "name": "Fictional Foreign Demo Fund",
+      "sourceType": "FOREIGN_CONTRIBUTION",
+      "allowedPurposes": ["FOOD"],
+      "availableBalance": "10000.00",
+      "currency": "INR",
+      "isActive": true
+    }
+  ],
+  "partners": [
+    {
+      "id": "PARTNER-DEMO-001",
+      "name": "Fictional Demo Partner One",
+      "registrationStatus": "VERIFIED",
+      "isActive": true,
+      "eligiblePurposes": ["FOOD"]
+    },
+    {
+      "id": "PARTNER-DEMO-002",
+      "name": "Fictional Demo Partner Two",
+      "registrationStatus": "PENDING",
+      "isActive": true,
+      "eligiblePurposes": ["FOOD"]
+    }
+  ],
+  "transferScenarios": [
+    {
+      "id": "TRF-DEMO-001",
+      "simulated": true,
+      "input": {
+        "sourceId": "FUND-DEMO-DOM-001",
+        "partnerId": "PARTNER-DEMO-001",
+        "purpose": "FOOD",
+        "amount": "4000.00"
+      },
+      "expectedStatus": "RELEASED"
+    },
+    {
+      "id": "TRF-DEMO-002",
+      "simulated": true,
+      "input": {
+        "sourceId": "FUND-DEMO-DOM-001",
+        "partnerId": "PARTNER-DEMO-002",
+        "purpose": "FOOD",
+        "amount": "2000.00"
+      },
+      "expectedStatus": "REJECTED"
+    },
+    {
+      "id": "TRF-DEMO-003",
+      "simulated": true,
+      "input": {
+        "sourceId": "FUND-DEMO-FOR-001",
+        "partnerId": "PARTNER-DEMO-001",
+        "purpose": "FOOD",
+        "amount": "1000.00"
+      },
+      "expectedStatus": "REJECTED"
+    }
+  ],
+  "fieldEvents": [
+    {
+      "recordId": "EVT-DEMO-001",
+      "simulated": true,
+      "submission": {
+        "recordId": "EVT-DEMO-001",
+        "jobId": "MEAL001",
+        "qrCode": "QR-MEAL001",
+        "time": "2026-12-20T10:00:00.000Z",
+        "location": "Synthetic Demo Site One",
+        "mealCount": 50,
+        "notes": "Simulated pending demo event"
+      },
+      "expectedApprovalState": "pending"
+    },
+    {
+      "recordId": "EVT-DEMO-002",
+      "simulated": true,
+      "submission": {
+        "recordId": "EVT-DEMO-002",
+        "jobId": "MEAL001",
+        "qrCode": "QR-MEAL001",
+        "time": "2026-12-20T11:00:00.000Z",
+        "location": "Synthetic Demo Site Two",
+        "mealCount": 30,
+        "notes": "Simulated event to approve in the isolated demo test"
+      },
+      "expectedApprovalState": "approved",
+      "reviewerId": "supervisor-1",
+      "decision": "approved",
+      "expectedCommitmentState": "committed"
+    }
+  ]
+}

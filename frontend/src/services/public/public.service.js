@@ -39,6 +39,10 @@ export const publicService = {
     return apiClient.get('/public/stats');
   },
 
+  async getTransparencyTotals() {
+    return apiClient.get('/public/transparency-totals');
+  },
+
   // Get public activities (ledger entries)
   async getActivities(params = {}) {
     return apiClient.get('/public/activities', params);

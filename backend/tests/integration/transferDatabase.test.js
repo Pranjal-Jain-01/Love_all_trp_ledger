@@ -1,10 +1,24 @@
-const { randomUUID } = require("crypto");
-const request = require("supertest");
+const { resolveTask5DisposableDatabaseUrl } = require("../helpers/task5DisposableDatabase");
+const task5DatabaseUrl = resolveTask5DisposableDatabaseUrl();
 
-const app = require("../../src/app.js");
-const prisma = require("../../src/database/prisma.js");
+if (!task5DatabaseUrl) {
+  test.skip("requires an explicitly configured local loveall_task5_test PostgreSQL database", () => {});
+} else {
+  // Set this before loading Prisma so the suite cannot inherit the normal app target.
+  process.env.DATABASE_URL = task5DatabaseUrl;
+  jest.doMock("../../src/middleware/auth.middleware", () => ({
+    authenticate: (req, _res, next) => {
+      req.user = { id: "task5-disposable-test-admin", role: "ORG_ADMIN" };
+      next();
+    },
+  }));
 
-jest.setTimeout(30000);
+  const { randomUUID } = require("crypto");
+  const request = require("supertest");
+  const app = require("../../src/app.js");
+  const prisma = require("../../src/database/prisma.js");
+
+  jest.setTimeout(30000);
 
 const testId = randomUUID();
 
@@ -312,3 +326,5 @@ describe("Real Database Transfer Tests", () => {
   });
 
 });
+
+}

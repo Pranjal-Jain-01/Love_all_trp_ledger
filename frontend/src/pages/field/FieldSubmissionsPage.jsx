@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
+import { useOrganisationContext } from '../../context/OrganisationContext';
 import DataError from '../../components/common/DataError';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
-import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
+import { SlideUp, StaggeredList } from '../../components/animations';
 
 const APPROVAL_STATE_LABELS = {
   pending: 'Pending Review',
@@ -20,11 +21,7 @@ const APPROVAL_STATE_CLASSES = {
 
 export function FieldSubmissionsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [showingEmpty, setShowingEmpty] = useState(false);
-
-  const handleToggleEmpty = () => {
-    setShowingEmpty((prev) => !prev);
-  };
+  const { currentOrganisation } = useOrganisationContext();
 
   // Backend data: activity submissions from meal records.
   const {
@@ -35,22 +32,17 @@ export function FieldSubmissionsPage() {
   } = useApi(() => apiClient.get('/prototype-ledger/meal-records'), []);
 
   const submissions = (mealsData?.records ?? []).map((meal, i) => ({
-    id: meal.id || `MEAL-${i + 1}`,
-    programme: (meal.programme && meal.programme.name) || meal.programme || '—',
-    title: meal.title || `Meal Record ${meal.id || i + 1}`,
-    evidence:
-      meal.evidenceCount != null
-        ? `${meal.evidenceCount} file(s)`
-        : meal.evidence && meal.evidence.length
-          ? `${meal.evidence.length} file(s)`
-          : '—',
-    date: meal.mealDate ? formatDate(meal.mealDate) : '—',
+    id: meal.recordId || `MEAL-${i + 1}`,
+    jobId: meal.jobId || '—',
+    title: `Meal distribution · ${meal.mealCount} meals`,
+    evidence: meal.photoAsset ? 'Attached' : 'Not attached',
+    date: meal.time ? formatDate(meal.time) : '—',
     status: APPROVAL_STATE_LABELS[meal.approvalState] || meal.approvalState || 'Pending Review',
     statusClass: APPROVAL_STATE_CLASSES[meal.approvalState] || 'bg-outline-variant text-on-outline-variant',
   }));
 
   if (error) {
-    return <DataError onRetry={refetch} />;
+    return <DataError onRetry={refetch} message={error?.message} />;
   }
 
   if (loading) {
@@ -165,7 +157,7 @@ export function FieldSubmissionsPage() {
               Active Organisation
             </p>
             <p className="font-label text-label-md text-on-umber truncate">
-              Sahyadri Rural Trust
+              {currentOrganisation?.name || 'Current organisation'}
             </p>
           </div>
           <a
@@ -315,14 +307,6 @@ export function FieldSubmissionsPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
-              <button
-                id="toggle-empty-btn"
-                type="button"
-                className="px-gutter-md py-2.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber hover:bg-surface-container-low font-label text-label-md transition-colors cursor-pointer"
-                onClick={handleToggleEmpty}
-              >
-                Preview Empty State
-              </button>
               <a
                 href={routes.field.submitActivity}
                 className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors shadow-sm"
@@ -337,40 +321,6 @@ export function FieldSubmissionsPage() {
 
             {/* Populated Submissions View */}
             <div id="submissions-content" className="flex flex-col gap-gutter-lg">
-              {/* Revision Feedback Callout Card */}
-              <ScaleIn duration={400} delay={50}>
-              <section
-                aria-labelledby="revision-heading"
-                className="bg-surface-container-lowest border border-error/30 rounded-md p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
-              >
-                <div className="flex items-start gap-gutter-sm">
-                  <span className="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5" aria-hidden="true">
-                    feedback
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 id="revision-heading" className="font-title text-title-md text-umber">
-                        Revision Requested · ACT-2026-088
-                      </h2>
-                      <span className="font-body text-body-sm text-on-surface-variant">
-                        Supervisor: <strong className="text-umber">Meera Joshi</strong>
-                      </span>
-                    </div>
-                    <blockquote className="font-body text-body-sm text-on-surface-variant italic">
-                      "Please attach a clearer attendance roster photo showing the session date and
-                      learning centre stamp before we can verify this submission."
-                    </blockquote>
-                  </div>
-                </div>
-                <a
-                  href={routes.field.submitActivity}
-                  className="font-label text-label-md text-primary-hover hover:underline shrink-0 whitespace-nowrap"
-                >
-                  Re-submit Evidence →
-                </a>
-              </section>
-              </ScaleIn>
-
               {/* Desktop Submissions Table */}
               <section
                 aria-label="Activity submissions table"
@@ -383,7 +333,7 @@ export function FieldSubmissionsPage() {
                         Activity ID
                       </th>
                       <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
-                        Programme
+                        Job ID
                       </th>
                       <th scope="col" className="px-gutter-md py-3 font-label text-label-sm text-on-surface-variant uppercase tracking-wider">
                         Activity Title
@@ -400,7 +350,9 @@ export function FieldSubmissionsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant">
-                    {submissions.map((s, i) => (
+                    {submissions.length === 0 ? (
+                      <tr><td colSpan="6" className="px-gutter-md py-6 text-center font-body text-body-sm text-on-surface-variant">No meal submissions have been recorded.</td></tr>
+                    ) : submissions.map((s, i) => (
                       <tr
                         key={i}
                         className="animate-slide-up hover:bg-surface-container-low/50 whitespace-nowrap"
@@ -409,7 +361,7 @@ export function FieldSubmissionsPage() {
                           {s.id}
                         </td>
                         <td className="px-gutter-md py-3.5 font-body text-body-sm text-on-surface-variant">
-                          {s.programme}
+                          {s.jobId}
                         </td>
                         <td className="px-gutter-md py-3.5 font-title text-title-md text-umber">
                           {s.title}
@@ -436,7 +388,9 @@ export function FieldSubmissionsPage() {
               {/* Mobile Stacked Submission Cards */}
               <section aria-label="Activity submissions list">
                 <StaggeredList stagger={70} className="md:hidden flex flex-col gap-gutter-sm">
-                  {submissions.map((s, i) => (
+                  {submissions.length === 0 ? (
+                    <p className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md font-body text-body-sm text-on-surface-variant">No meal submissions have been recorded.</p>
+                  ) : submissions.map((s, i) => (
                   <article
                     key={i}
                     className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md flex flex-col gap-2"
@@ -454,7 +408,7 @@ export function FieldSubmissionsPage() {
                     <p className="font-title text-title-md text-umber">{s.title}</p>
                     <div className="flex items-center justify-between text-body-sm text-on-surface-variant">
                       <span>
-                        {s.programme} · <span className="font-mono tabular-nums">{s.evidence}</span>
+                        {s.jobId} · <span className="font-mono tabular-nums">{s.evidence}</span>
                       </span>
                       <span className="font-mono text-mono-sm tabular-nums">{s.date}</span>
                     </div>
@@ -464,37 +418,6 @@ export function FieldSubmissionsPage() {
               </section>
             </div>
 
-          {/* Empty State Option */}
-          <section
-            id="empty-state"
-            hidden={!showingEmpty}
-            aria-label="Empty submissions state"
-            className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md"
-          >
-            <div className="w-14 h-14 rounded-full bg-surface-container-low text-primary flex items-center justify-center">
-              <span className="material-symbols-outlined text-[28px]" aria-hidden="true">
-                assignment_add
-              </span>
-            </div>
-            <div className="flex flex-col gap-1 max-w-md">
-              <h2 className="font-headline text-headline-md text-umber">
-                No submissions yet
-              </h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                Once you record a field activity and attach supporting evidence, your submission and
-                supervisor verification status will appear here.
-              </p>
-            </div>
-            <a
-              href={routes.field.submitActivity}
-              className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary hover:bg-primary-hover font-label text-label-md transition-colors"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                add_circle
-              </span>
-              <span>New Activity Record</span>
-            </a>
-          </section>
         </main>
       </div>
     </div>
