@@ -63,15 +63,28 @@ async function getDisbursementById(id) {
 }
 
 async function createDisbursement(data) {
+  if (data.status !== undefined && data.status !== "PENDING") {
+    const error = new Error("Disbursement status is managed by the validated processing flow");
+    error.statusCode = 400;
+    error.code = "DISBURSEMENT_STATUS_MANAGED";
+    throw error;
+  }
+
   return prisma.$transaction(async (tx) => {
     const transfer = await tx.transfer.findUnique({
       where: { id: data.transferId },
-      select: { id: true, isSimulated: true },
+      select: { id: true, status: true, isSimulated: true },
     });
     if (!transfer) {
       const error = new Error("Transfer not found");
       error.statusCode = 404;
       error.code = "TRANSFER_NOT_FOUND";
+      throw error;
+    }
+    if (transfer.status !== "RELEASED") {
+      const error = new Error("Only a released transfer can have a disbursement created");
+      error.statusCode = 409;
+      error.code = "TRANSFER_NOT_RELEASED";
       throw error;
     }
 
@@ -80,7 +93,7 @@ async function createDisbursement(data) {
         transferId: data.transferId,
         scheduledDate: new Date(data.scheduledDate),
         amount: data.amount,
-        status: data.status || "PENDING",
+        status: "PENDING",
         isSimulated: transfer.isSimulated === true,
         notes: data.notes,
       },
@@ -92,12 +105,17 @@ async function createDisbursement(data) {
 }
 
 async function updateDisbursement(id, data) {
+  if (data.status !== undefined || data.processedAt !== undefined) {
+    const error = new Error("Disbursement status and processedAt are managed by the validated processing flow");
+    error.statusCode = 400;
+    error.code = "DISBURSEMENT_STATUS_MANAGED";
+    throw error;
+  }
+
   const updateData = {};
   if (data.scheduledDate) updateData.scheduledDate = new Date(data.scheduledDate);
   if (data.amount) updateData.amount = data.amount;
-  if (data.status) updateData.status = data.status;
   if (data.notes !== undefined) updateData.notes = data.notes;
-  if (data.processedAt !== undefined) updateData.processedAt = data.processedAt ? new Date(data.processedAt) : null;
   if (data.failureReason !== undefined) updateData.failureReason = data.failureReason;
 
   return prisma.disbursementSchedule.update({
@@ -112,6 +130,23 @@ async function deleteDisbursement(id) {
 }
 
 async function processDisbursementInTransaction(tx, id) {
+  const existing = await tx.disbursementSchedule.findUnique({
+    where: { id },
+    select: { id: true, transfer: { select: { status: true } } },
+  });
+  if (!existing) {
+    const error = new Error("Disbursement not found");
+    error.statusCode = 404;
+    error.code = "DISBURSEMENT_NOT_FOUND";
+    throw error;
+  }
+  if (existing.transfer?.status !== "RELEASED") {
+    const error = new Error("Only a disbursement linked to a released transfer can be processed");
+    error.statusCode = 409;
+    error.code = "TRANSFER_NOT_RELEASED";
+    throw error;
+  }
+
   const processedAt = new Date();
   const disbursement = await tx.disbursementSchedule.update({
     where: { id },

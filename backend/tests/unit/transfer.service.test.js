@@ -93,6 +93,10 @@ function setupTransaction({
         disbursementRecord = { id: "DISBURSEMENT-1", ...data };
         return disbursementRecord;
       }),
+      findUnique: jest.fn().mockImplementation(async () => ({
+        id: disbursementRecord?.id,
+        transfer: { status: transferRecord?.status },
+      })),
       update: jest.fn().mockImplementation(async ({ data }) => {
         disbursementRecord = { ...disbursementRecord, ...data };
         return disbursementRecord;
@@ -314,6 +318,7 @@ test("a rejected partner transfer does not deduct source balance", async () => {
       isSimulated: false,
     });
     expect(tx.transfer.create.mock.calls[0][0].data.checkedAt).toBeInstanceOf(Date);
+    expect(tx.disbursementSchedule.create).not.toHaveBeenCalled();
 });
 
 // 6. Unknown funding source type

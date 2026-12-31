@@ -139,6 +139,48 @@ describe('receipt verification API', () => {
     expect(response.body.verified).toBe(false);
     expect(response.body.checks[role === signatures.SIGNER_ROLES.FOUNDATION
       ? 'foundationSignatureValid' : 'witnessSignatureValid']).toBe(false);
+
+    const generated = await request(app).get(`/api/prototype-ledger/receipt/${events[1].eventId}`);
+    expect(generated.status).toBe(200);
+    expect(generated.body.verified).toBe(false);
+    expect(generated.body.verification.checks[role === signatures.SIGNER_ROLES.FOUNDATION
+      ? 'foundationSignatureValid' : 'witnessSignatureValid']).toBe(false);
+
+    ledgerDb().prepare('DELETE FROM block_signatures WHERE block_number = ? AND signer_role = ?')
+      .run(secondBlock, role);
+    const published = await request(app).get('/api/prototype-ledger/daily-block-hash');
+    expect(published.status).toBe(404);
+    expect(published.body.message).toContain('No final, integrity-verified block');
+  });
+
+  test('rejects tampering with a committed ledger membership through receipt verification', async () => {
+    const membership = ledgerDb().prepare(
+      'SELECT event_hash FROM ledger_block_events WHERE event_id = ? AND block_number = ?'
+    ).get(events[1].eventId, firstBlock);
+    const originalEventHash = membership.event_hash;
+    ledgerDb().prepare(
+      'UPDATE ledger_block_events SET event_hash = ? WHERE event_id = ? AND block_number = ?'
+    ).run('f'.repeat(64), events[1].eventId, firstBlock);
+
+    try {
+      const response = await postReceipt(receipt);
+      expect(response.status).toBe(200);
+      expect(response.body.verified).toBe(false);
+      expect(response.body.checks).toMatchObject({
+        eventCommitmentValid: false,
+        merkleInclusionValid: false,
+        chainIntegrityValid: false,
+      });
+      expect(response.body.failures).toEqual(expect.arrayContaining([
+        'eventCommitmentValid',
+        'merkleInclusionValid',
+        'chainIntegrityValid',
+      ]));
+    } finally {
+      ledgerDb().prepare(
+        'UPDATE ledger_block_events SET event_hash = ? WHERE event_id = ? AND block_number = ?'
+      ).run(originalEventHash, events[1].eventId, firstBlock);
+    }
   });
 
   test('rejects invalid signatures and matching signer fingerprints', async () => {
