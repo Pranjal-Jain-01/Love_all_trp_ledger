@@ -3,6 +3,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/auth/auth.service';
+import { apiClient } from '../services/api.js';
 import { routes } from '../routes';
 
 // Define available roles and their permissions
@@ -141,8 +142,13 @@ export function AuthProvider({ children }) {
         const response = await authService.getProfile();
         setUser(response.user || response);
       } catch {
-        authService.logout();
+        // Session could not be restored (expired/invalid token or backend unreachable).
+        // Clear the invalid session without a hard navigation so the router manages
+        // the redirect and can send the user back to the page they were on.
+        apiClient.setAuthToken(null);
+        localStorage.removeItem('refreshToken');
         setUser(null);
+        setSelectedRole(null);
       } finally {
         setLoading(false);
       }

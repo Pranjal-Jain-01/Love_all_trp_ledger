@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function ASIPLoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
   const [selectedRole, setSelectedRoleState] = useState('');
   const [email, setEmail] = useState('orgadmin@test.org');
@@ -96,7 +97,10 @@ export function ASIPLoginPage() {
         'field_worker': '/field-dashboard',
       };
 
-      navigate(roleRoutes[actualUserRole] || '/admin-dashboard');
+      // If the user was sent here from a protected page (e.g. a reload), return them
+      // to that page; otherwise go to their default role route.
+      const returnTo = location.state?.from;
+      navigate(returnTo || roleRoutes[actualUserRole] || '/admin-dashboard');
     } catch (err) {
       setShowError(true);
       setErrorMessage(err.message || 'Login failed. Please check your credentials.');
