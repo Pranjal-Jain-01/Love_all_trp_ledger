@@ -15,8 +15,10 @@ async function createTransfer(req, res) {
             partnerId,
             purpose,
             amount
+        }, {
+            userId: req.user.id,
+            organisationId: req.user.organisationId,
         });
-        console.log(result);
 
         return res.status(200).json({
             
@@ -30,6 +32,14 @@ async function createTransfer(req, res) {
         });
 
     } catch (error) {
+
+    if (error.statusCode === 403) {
+        return res.status(403).json({
+            success: false,
+            code: error.code || "TRANSFER_FORBIDDEN",
+            message: error.message
+        });
+    }
 
     const inputErrors = [
         "Source ID and Partner ID are required",

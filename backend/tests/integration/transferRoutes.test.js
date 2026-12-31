@@ -31,6 +31,10 @@ const validPayload = {
   purpose: "EDUCATION",
   amount: 2500
 };
+const validActor = {
+  userId: "test-org_admin",
+  organisationId: "10000000-0000-4000-8000-000000000001",
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -45,8 +49,10 @@ function authenticatedRequest(role = "ORG_ADMIN") {
   const token = jwt.sign({ id: `test-${role.toLowerCase()}` }, testJwtSecret);
   prisma.user.findUnique.mockResolvedValue({
     id: `test-${role.toLowerCase()}`,
-    role,
-    organisationMembershipStatus: "ACTIVE"
+    role: "USER",
+    organisationRole: role,
+    organisationId: role === "ORG_ADMIN" ? validActor.organisationId : null,
+    organisationMembershipStatus: role === "ORG_ADMIN" ? "ACTIVE" : "NOT_LINKED",
   });
   return request(app)
     .post("/api/transfers/create-transfer")
@@ -74,6 +80,28 @@ describe("Transfer API Integration Tests", () => {
     expect(validateAndReleaseTransfer).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ["without organisation membership", { organisationId: null, organisationMembershipStatus: "NOT_LINKED" }],
+    ["with pending membership", { organisationId: validActor.organisationId, organisationMembershipStatus: "PENDING" }],
+    ["with inactive membership", { organisationId: validActor.organisationId, organisationMembershipStatus: "INACTIVE" }],
+  ])("rejects an ORG_ADMIN %s", async (_label, overrides) => {
+    const token = jwt.sign({ id: "test-scoped-admin" }, testJwtSecret);
+    prisma.user.findUnique.mockResolvedValue({
+      id: "test-scoped-admin",
+      role: "USER",
+      organisationRole: "ORG_ADMIN",
+      ...overrides,
+    });
+
+    const response = await request(app)
+      .post("/api/transfers/create-transfer")
+      .set("Authorization", `Bearer ${token}`)
+      .send(validPayload);
+
+    expect(response.status).toBe(403);
+    expect(validateAndReleaseTransfer).not.toHaveBeenCalled();
+  });
+
   test("should create and release a valid transfer", async () => {
     validateAndReleaseTransfer.mockResolvedValue({
       accepted: true,
@@ -89,7 +117,12 @@ describe("Transfer API Integration Tests", () => {
       errors: []
     });
 
-    const response = await authenticatedRequest().send(validPayload);
+    const response = await authenticatedRequest().send({
+      ...validPayload,
+      isSimulated: true,
+      isOnwardTransfer: false,
+      organisationId: "attacker-controlled-org",
+    });
 
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
@@ -98,7 +131,8 @@ describe("Transfer API Integration Tests", () => {
     expect(response.body.transfer.id).toBe("TRANSFER-1");
 
     expect(validateAndReleaseTransfer).toHaveBeenCalledWith(
-      validPayload
+      validPayload,
+      validActor
     );
   });
 

@@ -36,13 +36,13 @@ describe("server-owned simulation markers", () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn(async ({ data }) => data),
       },
-      fundPool: { findMany: jest.fn().mockResolvedValue([{ id: poolId }]) },
+      fundPool: { findMany: jest.fn().mockResolvedValue([{ id: poolId, name: "FOOD" }]) },
     };
     prisma.$transaction.mockImplementation((callback) => callback(tx));
 
     const created = await contributionService.createContribution({
       referenceCode: "TEST-CONTRIBUTION",
-      source: "synthetic test source",
+      source: "DOMESTIC_INDIVIDUAL",
       purpose: "FOOD",
       totalAmount: "12.00",
       isSimulated: true,
@@ -55,19 +55,33 @@ describe("server-owned simulation markers", () => {
   });
 
   test("contribution updates cannot change simulation status from a request body", async () => {
+    const poolId = "50000000-0000-4000-8000-000000000099";
     const tx = {
-      contribution: { update: jest.fn(async ({ data }) => data) },
+      contribution: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "contribution-test",
+          referenceCode: "TEST-CONTRIBUTION",
+          source: "DOMESTIC_DONATION",
+          purpose: "FOOD",
+          totalAmount: { toString: () => "12.00" },
+          allocations: [{ fundPoolId: poolId, amount: { toString: () => "12.00" } }],
+        }),
+        update: jest.fn(async ({ data }) => data),
+      },
+      fundPool: { findMany: jest.fn().mockResolvedValue([{ id: poolId, name: "FOOD" }]) },
       contributionAllocation: { deleteMany: jest.fn(), createMany: jest.fn() },
     };
     prisma.$transaction.mockImplementation((callback) => callback(tx));
 
     const updateData = await contributionService.updateContribution("contribution-test", {
       isSimulated: true,
-      totalAmount: "14.00",
+      totalAmount: "12.00",
     });
 
-    expect(updateData).toEqual({ totalAmount: "14.00" });
     expect(updateData).not.toHaveProperty("isSimulated");
+    expect(tx.contribution.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ totalAmount: "12.00" }),
+    }));
   });
 
   test("ordinary activity creation paths force false and ignore client markers", async () => {
@@ -113,10 +127,22 @@ describe("server-owned simulation markers", () => {
   });
 
   test("ordinary transfer creation is non-simulated and ignores a client marker", async () => {
+    const actor = { userId: USER_ID, organisationId: ORG_ID };
     const tx = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: actor.userId,
+          organisationId: actor.organisationId,
+          organisationRole: "ORG_ADMIN",
+          organisationMembershipStatus: "ACTIVE",
+        }),
+      },
+      organisationMembership: { findUnique: jest.fn().mockResolvedValue({ role: "ORG_ADMIN", isActive: true }) },
+      organisation: { findUnique: jest.fn().mockResolvedValue({ id: ORG_ID, status: "ACTIVE" }) },
       fundingSource: {
         findUnique: jest.fn().mockResolvedValue({
           id: "source-test",
+          organisationId: ORG_ID,
           isActive: true,
           sourceType: "DOMESTIC_DONATION",
           allowedPurposes: ["FOOD"],
@@ -146,7 +172,7 @@ describe("server-owned simulation markers", () => {
       purpose: "FOOD",
       amount: "10.00",
       isSimulated: true,
-    });
+    }, actor);
 
     expect(result.accepted).toBe(true);
     expect(tx.transfer.create.mock.calls[0][0].data.isSimulated).toBe(false);

@@ -3,30 +3,27 @@ jest.mock("../../src/database/prisma.js", () => ({
 }));
 
 const prisma = require("../../src/database/prisma.js");
-const { createContribution } = require("../../src/services/contribution.service.js");
+const demo = require("../fixtures/demo-scenario.json");
+const {
+  createContribution,
+  createSimulatedContribution,
+  updateContribution,
+} = require("../../src/services/contribution.service.js");
 
-const POOL_IDS = {
-  food: "50000000-0000-4000-8000-000000000001",
-  education: "50000000-0000-4000-8000-000000000002",
-  operations: "50000000-0000-4000-8000-000000000005",
-  unknown: "50000000-0000-4000-8000-000000000099",
-};
-
+const POOL_IDS = Object.fromEntries(demo.fundPools.map((pool) => [pool.name, pool.id]));
 const validInput = {
   referenceCode: " TASK5-CONTRIBUTION-001 ",
-  source: "SYNTHETIC_DEMO",
-  purpose: "GENERAL",
-  totalAmount: "100.00",
-  currency: "USD",
+  source: demo.contribution.source,
+  purpose: demo.contribution.purpose,
+  totalAmount: demo.contribution.totalAmount,
   isSimulated: true,
-  allocations: [
-    { fundPoolId: POOL_IDS.food, amount: "70.00" },
-    { fundPoolId: POOL_IDS.education, amount: "30.00" },
-    { fundPoolId: POOL_IDS.operations, amount: "0.00" },
-  ],
+  allocations: demo.allocations.map((allocation) => ({
+    fundPoolId: allocation.fundPoolId,
+    amount: allocation.amount,
+  })),
 };
 
-function setupTransaction({ existingContribution = null, existingPoolIds = null } = {}) {
+function setupTransaction({ existingContribution = null, existingPoolIds = null, unsupportedPoolId } = {}) {
   const poolIds = existingPoolIds || validInput.allocations.map((allocation) => allocation.fundPoolId);
   const tx = {
     contribution: {
@@ -34,7 +31,10 @@ function setupTransaction({ existingContribution = null, existingPoolIds = null 
       create: jest.fn(async ({ data }) => ({ id: "contribution-1", ...data })),
     },
     fundPool: {
-      findMany: jest.fn().mockResolvedValue(poolIds.map((id) => ({ id }))),
+      findMany: jest.fn().mockResolvedValue(poolIds.map((id) => ({
+        id,
+        name: id === unsupportedPoolId ? "UNSUPPORTED" : demo.fundPools.find((pool) => pool.id === id)?.name,
+      }))),
     },
   };
   prisma.$transaction.mockImplementation(async (callback) => callback(tx));
@@ -43,87 +43,144 @@ function setupTransaction({ existingContribution = null, existingPoolIds = null 
 
 beforeEach(() => jest.clearAllMocks());
 
-describe("createContribution validation", () => {
-  test("creates a contribution and reconciled allocations atomically as non-simulated", async () => {
+describe("createContribution validation and persistence", () => {
+  test("persists the fictional demo fixture across all five pools, including zero Operations, as simulated", async () => {
     const tx = setupTransaction();
 
-    const created = await createContribution(validInput);
+    const created = await createSimulatedContribution(validInput);
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.contribution.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         referenceCode: "TASK5-CONTRIBUTION-001",
-        totalAmount: "100.00",
+        source: "DOMESTIC_DONATION",
+        purpose: "GENERAL",
+        totalAmount: "10000.00",
         currency: "INR",
-        isSimulated: false,
+        isSimulated: true,
         allocations: {
-          create: [
-            { fundPoolId: POOL_IDS.food, amount: "70.00" },
-            { fundPoolId: POOL_IDS.education, amount: "30.00" },
-            { fundPoolId: POOL_IDS.operations, amount: "0.00" },
-          ],
+          create: demo.allocations.map((allocation) => ({
+            fundPoolId: allocation.fundPoolId,
+            amount: allocation.amount,
+          })),
         },
       }),
     }));
+    expect(created.isSimulated).toBe(true);
+  });
+
+  test("ordinary creation defaults to non-simulated even when the client supplies a true marker", async () => {
+    const tx = setupTransaction();
+
+    const created = await createContribution(validInput);
+
+    expect(tx.contribution.create.mock.calls[0][0].data.isSimulated).toBe(false);
     expect(created.isSimulated).toBe(false);
   });
 
+  test("disables the simulated service path outside test or explicit server demo mode", async () => {
+    const originalNodeEnv = process.env.NODE_ENV;
+    const originalDemoMode = process.env.LOVEALL_DEMO_MODE;
+    process.env.NODE_ENV = "production";
+    delete process.env.LOVEALL_DEMO_MODE;
+    try {
+      await expect(createSimulatedContribution(validInput)).rejects.toMatchObject({
+        statusCode: 403,
+        code: "SIMULATED_CONTRIBUTION_DISABLED",
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    } finally {
+      if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = originalNodeEnv;
+      if (originalDemoMode === undefined) delete process.env.LOVEALL_DEMO_MODE;
+      else process.env.LOVEALL_DEMO_MODE = originalDemoMode;
+    }
+  });
+
   test.each([
-    ["greater", "100.01"],
-    ["less", "99.99"],
-  ])("rejects an allocation total %s than the contribution amount", async (_label, foodAmount) => {
-    setupTransaction();
-    await expect(createContribution({
-      ...validInput,
-      allocations: [
-        { fundPoolId: POOL_IDS.food, amount: foodAmount },
-        { fundPoolId: POOL_IDS.education, amount: "0.00" },
-        { fundPoolId: POOL_IDS.operations, amount: "0.00" },
-      ],
-    })).rejects.toMatchObject({ statusCode: 400, message: "Allocation total must exactly match the contribution amount" });
+    ["invalid source", { source: "SYNTHETIC_DEMO" }, "INVALID_CONTRIBUTION_SOURCE"],
+    ["invalid purpose", { purpose: "UNSUPPORTED_PURPOSE" }, "INVALID_CONTRIBUTION_PURPOSE"],
+  ])("rejects %s", async (_label, override, code) => {
+    await expect(createContribution({ ...validInput, ...override })).rejects.toMatchObject({ statusCode: 400, code });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  test.each(["0", "0.00", "-1.00", "-0.01"]) (
-    "rejects non-positive contribution amount %s",
+  test("accepts the mapped DOMESTIC_DONATION spelling and a schema funding purpose", async () => {
+    const tx = setupTransaction();
+    await createContribution({ ...validInput, source: " domestic_donation ", purpose: "FOOD" });
+    expect(tx.contribution.create.mock.calls[0][0].data).toMatchObject({ source: "DOMESTIC_DONATION", purpose: "FOOD" });
+  });
+
+  test.each([
+    ["greater", "10000.01"],
+    ["less", "9999.99"],
+  ])("rejects an allocation total %s than the contribution amount", async (_label, foodAmount) => {
+    const allocations = validInput.allocations.map((allocation) => ({ ...allocation }));
+    allocations[0].amount = foodAmount;
+    await expect(createContribution({ ...validInput, allocations })).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Allocation total must exactly match the contribution amount",
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  test.each(["0", "0.00", "-1.00", "-0.01", "12.345", "not-money"])(
+    "rejects invalid contribution amount %s",
     async (totalAmount) => {
       await expect(createContribution({ ...validInput, totalAmount })).rejects.toMatchObject({ statusCode: 400 });
       expect(prisma.$transaction).not.toHaveBeenCalled();
     }
   );
 
-  test("rejects a negative allocation amount", async () => {
+  test.each(["-0.01", "1.001", "invalid"])("rejects invalid allocation amount %s", async (amount) => {
+    const allocations = validInput.allocations.map((allocation) => ({ ...allocation }));
+    allocations[0].amount = amount;
+    await expect(createContribution({ ...validInput, allocations })).rejects.toMatchObject({ statusCode: 400 });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("allows a subset of supported pools when the supplied allocations reconcile", async () => {
+    const tx = setupTransaction({ existingPoolIds: [POOL_IDS.FOOD] });
+    const created = await createContribution({
+      ...validInput,
+      allocations: [{ fundPoolId: POOL_IDS.FOOD, amount: "10000.00" }],
+    });
+    expect(tx.contribution.create).toHaveBeenCalledTimes(1);
+    expect(created.allocations.create).toEqual([{ fundPoolId: POOL_IDS.FOOD, amount: "10000.00" }]);
+  });
+
+  test("rejects an allocation referencing an unsupported named pool", async () => {
+    const tx = setupTransaction({ unsupportedPoolId: POOL_IDS.FOOD });
+    await expect(createContribution(validInput)).rejects.toMatchObject({
+      statusCode: 400,
+      code: "UNSUPPORTED_FUND_POOL",
+    });
+    expect(tx.contribution.create).not.toHaveBeenCalled();
+  });
+
+  test("rejects an unknown fund pool without creating a contribution", async () => {
+    const tx = setupTransaction({ existingPoolIds: validInput.allocations.slice(1).map((allocation) => allocation.fundPoolId) });
+    await expect(createContribution(validInput)).rejects.toMatchObject({ statusCode: 400, code: "UNKNOWN_FUND_POOL" });
+    expect(tx.contribution.create).not.toHaveBeenCalled();
+  });
+
+  test("rejects malformed and duplicate pool identifiers before querying Prisma", async () => {
+    await expect(createContribution({
+      ...validInput,
+      allocations: [{ fundPoolId: "not-a-uuid", amount: "10000.00" }],
+    })).rejects.toMatchObject({ statusCode: 400 });
     await expect(createContribution({
       ...validInput,
       allocations: [
-        { fundPoolId: POOL_IDS.food, amount: "100.01" },
-        { fundPoolId: POOL_IDS.education, amount: "-0.01" },
+        { fundPoolId: POOL_IDS.FOOD, amount: "5000.00" },
+        { fundPoolId: POOL_IDS.FOOD, amount: "5000.00" },
       ],
     })).rejects.toMatchObject({ statusCode: 400 });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  test("rejects allocations that reference an unknown fund pool", async () => {
-    const tx = setupTransaction({ existingPoolIds: [POOL_IDS.food, POOL_IDS.education] });
-
-    await expect(createContribution(validInput)).rejects.toMatchObject({
-      statusCode: 400,
-      code: "UNKNOWN_FUND_POOL",
-    });
-    expect(tx.contribution.create).not.toHaveBeenCalled();
-  });
-
-  test("rejects a malformed fund pool identifier before querying Prisma", async () => {
-    await expect(createContribution({
-      ...validInput,
-      allocations: [{ fundPoolId: "not-a-uuid", amount: "100.00" }],
-    })).rejects.toMatchObject({ statusCode: 400 });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  test("returns a clear conflict for a duplicate contribution reference", async () => {
+  test("returns a clear conflict for an existing duplicate payment/reference ID", async () => {
     const tx = setupTransaction({ existingContribution: { id: "existing-contribution" } });
-
     await expect(createContribution(validInput)).rejects.toMatchObject({
       statusCode: 409,
       code: "DUPLICATE_CONTRIBUTION_REFERENCE",
@@ -137,8 +194,16 @@ describe("createContribution validation", () => {
       code: "P2002",
       meta: { target: ["reference_code"] },
     }));
+    await expect(createContribution(validInput)).rejects.toMatchObject({ statusCode: 409, code: "DUPLICATE_CONTRIBUTION_REFERENCE" });
+  });
 
-    await expect(createContribution(validInput)).rejects.toMatchObject({
+  test("translates a concurrent reference-code update P2002 to the same conflict", async () => {
+    prisma.$transaction.mockRejectedValueOnce(Object.assign(new Error("unique conflict"), {
+      code: "P2002",
+      meta: { target: ["reference_code"] },
+    }));
+
+    await expect(updateContribution("contribution-1", { referenceCode: "TAKEN-REFERENCE" })).rejects.toMatchObject({
       statusCode: 409,
       code: "DUPLICATE_CONTRIBUTION_REFERENCE",
     });

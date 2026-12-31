@@ -1,5 +1,22 @@
 const contributionService = require("../services/contribution.service");
 
+function isReferenceCodeUniqueViolation(error) {
+  if (error?.code !== "P2002") return false;
+  const target = error.meta?.target;
+  const fields = Array.isArray(target) ? target : [target];
+  return fields.some((field) => String(field || "").toLowerCase().includes("reference"));
+}
+
+function sendContributionError(res, error, defaultCode, defaultMessage) {
+  const duplicateReference = isReferenceCodeUniqueViolation(error);
+  const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : duplicateReference ? 409 : 500;
+  return res.status(statusCode).json({
+    success: false,
+    code: duplicateReference ? "DUPLICATE_CONTRIBUTION_REFERENCE" : error.code || defaultCode,
+    message: statusCode === 500 ? defaultMessage : error.message,
+  });
+}
+
 async function listContributions(req, res) {
   try {
     const filters = {
@@ -34,15 +51,13 @@ async function getContributionById(req, res) {
 
 async function createContribution(req, res) {
   try {
-    const contribution = await contributionService.createContribution(req.body);
+    // Simulation status is a server-side decision; ordinary clients cannot set it.
+    const contributionData = { ...(req.body || {}) };
+    delete contributionData.isSimulated;
+    const contribution = await contributionService.createContribution(contributionData);
     res.status(201).json({ success: true, message: "Contribution created successfully", data: contribution });
   } catch (error) {
-    const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
-    res.status(statusCode).json({
-      success: false,
-      code: error.code || "CONTRIBUTION_CREATION_FAILED",
-      message: statusCode === 500 ? "Failed to create contribution" : error.message,
-    });
+    sendContributionError(res, error, "CONTRIBUTION_CREATION_FAILED", "Failed to create contribution");
   }
 }
 
@@ -51,7 +66,7 @@ async function updateContribution(req, res) {
     const contribution = await contributionService.updateContribution(req.params.id, req.body);
     res.json({ success: true, message: "Contribution updated successfully", data: contribution });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendContributionError(res, error, "CONTRIBUTION_UPDATE_FAILED", "Failed to update contribution");
   }
 }
 

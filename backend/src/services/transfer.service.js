@@ -17,6 +17,22 @@ const VALID_SOURCE_TYPES = new Set([
   "FOREIGN_CONTRIBUTION"
 ]);
 
+class TransferAuthorizationError extends Error {
+  constructor(message = "An active organisation administrator is required") {
+    super(message);
+    this.name = "TransferAuthorizationError";
+    this.statusCode = 403;
+    this.code = "TRANSFER_FORBIDDEN";
+  }
+}
+
+function validateActor(actor) {
+  if (typeof actor?.userId !== "string" || !actor.userId ||
+      typeof actor?.organisationId !== "string" || !actor.organisationId) {
+    throw new TransferAuthorizationError();
+  }
+}
+
 
 function validateInput(input) {
   const { sourceId, partnerId, purpose, amount } = input;
@@ -69,7 +85,9 @@ function validateInput(input) {
 // Main transfer validation service
 // --------------------------------------
 
-async function validateAndReleaseTransfer(input) {
+async function validateAndReleaseTransfer(input, actor) {
+
+  validateActor(actor);
 
   const {
     sourceId,
@@ -88,17 +106,49 @@ async function validateAndReleaseTransfer(input) {
 
           const errors = [];
 
+          // Recheck the authenticated organisation admin against current database membership.
+          const user = await tx.user.findUnique({
+            where: { id: actor.userId },
+            select: {
+              id: true,
+              organisationId: true,
+              organisationRole: true,
+              organisationMembershipStatus: true,
+            },
+          });
+          const membership = await tx.organisationMembership.findUnique({
+            where: {
+              userId_organisationId: {
+                userId: actor.userId,
+                organisationId: actor.organisationId,
+              },
+            },
+            select: { role: true, isActive: true },
+          });
+          const organisation = await tx.organisation.findUnique({
+            where: { id: actor.organisationId },
+            select: { id: true, status: true },
+          });
+          if (!user || user.organisationId !== actor.organisationId ||
+              user.organisationRole !== "ORG_ADMIN" || user.organisationMembershipStatus !== "ACTIVE" ||
+              !membership || membership.role !== "ORG_ADMIN" || !membership.isActive ||
+              !organisation || organisation.status !== "ACTIVE") {
+            throw new TransferAuthorizationError();
+          }
+
           // 1. Fetch funding source
           const source = await tx.fundingSource.findUnique({
             where: { id: sourceId }
           });
 
-          if (!source) {
+          if (!source || source.organisationId !== actor.organisationId) {
             return {
               accepted: false,
               status: "REJECTED",
               transfer: null,
-              errors: ["Funding source not found"]
+              // The Transfer model requires source and partner foreign keys, so an
+              // inaccessible/missing source cannot be stored as a rejected transfer.
+              errors: ["Funding source not found or not accessible"]
             };
           }
 
@@ -107,12 +157,15 @@ async function validateAndReleaseTransfer(input) {
             where: { id: partnerId }
           });
 
-          if (!partner) {
+          // Null organisationId represents the shared, verified partner directory
+          // used by existing seed data. Tenant-owned partner records are private.
+          if (!partner || (partner.organisationId && partner.organisationId !== actor.organisationId)) {
             return {
               accepted: false,
               status: "REJECTED",
               transfer: null,
-              errors: ["Destination partner not found"]
+              // A nonexistent or other-organisation partner cannot be FK-audited here.
+              errors: ["Destination partner not found or not accessible"]
             };
           }
 

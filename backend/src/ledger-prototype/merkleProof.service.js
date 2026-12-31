@@ -68,23 +68,26 @@ function generateMerkleProof(eventId, events, blockNumber) {
  * @returns {Object} Verification result { valid: boolean, reason: string }
  */
 function verifyMerkleProofAgainstRoot(proof, expectedMerkleRoot) {
-  // Validate the proof structure and compare against expected root
-  if (!proof || typeof proof !== 'object') {
-    return { valid: false, reason: 'Invalid proof: not an object' };
-  }
+  try {
+    if (!proof || typeof proof !== 'object' || Array.isArray(proof)) {
+      return { valid: false, reason: 'Invalid proof: not an object' };
+    }
+    if (typeof expectedMerkleRoot !== 'string' || !/^[0-9a-f]{64}$/.test(expectedMerkleRoot)) {
+      return { valid: false, reason: 'Expected Merkle root has invalid encoding' };
+    }
+    if (proof.merkleRoot !== expectedMerkleRoot) {
+      return { valid: false, reason: 'Proof Merkle root does not match expected root' };
+    }
 
-  if (proof.merkleRoot !== expectedMerkleRoot) {
-    return { valid: false, reason: 'Proof Merkle root does not match expected root' };
+    // Preserve the existing domain-separated SHA-256 leaf construction.
+    const expectedLeafHash = computeLeafHash(proof.eventHash);
+    if (expectedLeafHash !== proof.leafHash) {
+      return { valid: false, reason: 'Event hash in proof does not match leaf hash' };
+    }
+    return verifyMerkleProof(proof);
+  } catch (error) {
+    return { valid: false, reason: 'Merkle proof contains malformed cryptographic input' };
   }
-
-  // Verify that eventHash produces the leafHash (domain separation: 0x00 prefix)
-  const { computeLeafHash } = require('./merkleTree.service');
-  const expectedLeafHash = computeLeafHash(proof.eventHash);
-  if (expectedLeafHash !== proof.leafHash) {
-    return { valid: false, reason: 'Event hash in proof does not match leaf hash' };
-  }
-
-  return verifyMerkleProof(proof);
 }
 
 /**
@@ -248,10 +251,15 @@ function verifyBlockHash(blockNumber, privateLedgerDb) {
     pairingRule: block.pairing_rule
   });
 
-  const match = require('crypto').timingSafeEqual(
-    Buffer.from(computedHash, 'hex'),
-    Buffer.from(block.block_hash, 'hex')
-  );
+  if (typeof block.block_hash !== 'string' || !/^[0-9a-f]{64}$/.test(block.block_hash)) {
+    return { valid: false, reason: 'Stored block hash has invalid encoding or length' };
+  }
+  const computedBytes = Buffer.from(computedHash, 'hex');
+  const storedBytes = Buffer.from(block.block_hash, 'hex');
+  if (computedBytes.length !== 32 || storedBytes.length !== 32) {
+    return { valid: false, reason: 'Block hash has invalid byte length' };
+  }
+  const match = require('crypto').timingSafeEqual(computedBytes, storedBytes);
 
   return {
     valid: match,
