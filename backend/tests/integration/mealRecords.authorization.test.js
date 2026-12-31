@@ -638,6 +638,9 @@ describe("prototype meal-record authorization", () => {
     expect(blockService.getPrivateLedgerDb().prepare(
       "SELECT COUNT(*) AS count FROM ledger_block_events WHERE event_id = ?"
     ).get(pendingEventId).count).toBe(0);
+    const pendingReceipt = await request(app).get(`/api/prototype-ledger/receipt/${pendingEventId}`);
+    expect(pendingReceipt.status).toBe(404);
+    expect(pendingReceipt.body).not.toHaveProperty("verified", true);
     expect(getDatabase().prepare(
       "SELECT COUNT(*) AS count FROM events WHERE event_id = ?"
     ).get(approvedEventId).count).toBe(1);

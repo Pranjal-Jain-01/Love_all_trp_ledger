@@ -58,6 +58,7 @@ function setupTransfer(scenario) {
         disbursementRecord = { id: `disbursement-${scenario.id}`, ...data };
         return disbursementRecord;
       }),
+      findUnique: jest.fn(async () => ({ id: disbursementRecord?.id, transfer: { status: transferRecord?.status } })),
       update: jest.fn(async ({ data }) => {
         disbursementRecord = { ...disbursementRecord, ...data };
         return disbursementRecord;

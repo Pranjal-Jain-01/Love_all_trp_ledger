@@ -1,5 +1,14 @@
 const disbursementService = require("../services/disbursement.service");
 
+function sendDisbursementError(res, error, fallbackMessage) {
+  const statusCode = Number.isInteger(error.statusCode) ? error.statusCode : 500;
+  return res.status(statusCode).json({
+    success: false,
+    ...(error.code ? { code: error.code } : {}),
+    message: statusCode === 500 ? fallbackMessage : error.message,
+  });
+}
+
 async function listDisbursements(req, res) {
   try {
     const filters = {
@@ -37,7 +46,7 @@ async function createDisbursement(req, res) {
     const disbursement = await disbursementService.createDisbursement(req.body);
     res.status(201).json({ success: true, message: "Disbursement created successfully", data: disbursement });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendDisbursementError(res, error, "Failed to create disbursement");
   }
 }
 
@@ -46,7 +55,7 @@ async function updateDisbursement(req, res) {
     const disbursement = await disbursementService.updateDisbursement(req.params.id, req.body);
     res.json({ success: true, message: "Disbursement updated successfully", data: disbursement });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendDisbursementError(res, error, "Failed to update disbursement");
   }
 }
 
@@ -64,7 +73,7 @@ async function processDisbursement(req, res) {
     const disbursement = await disbursementService.processDisbursement(req.params.id, req.user.id);
     res.json({ success: true, message: "Disbursement processed successfully", data: disbursement });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    sendDisbursementError(res, error, "Failed to process disbursement");
   }
 }
 
