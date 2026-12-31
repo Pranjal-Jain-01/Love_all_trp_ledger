@@ -158,11 +158,16 @@ function verifyBlockHashIntegrity(block) {
     pairingRule: block.pairing_rule
   };
 
-  const computedHash = computeBlockHash(header);
-  return crypto.timingSafeEqual(
-    Buffer.from(computedHash, HASH_ENCODING),
-    Buffer.from(block.block_hash, HASH_ENCODING)
-  );
+  try {
+    const computedHash = computeBlockHash(header);
+    if (typeof block.block_hash !== 'string' || !/^[0-9a-f]{64}$/.test(block.block_hash)) return false;
+    const computedBytes = Buffer.from(computedHash, HASH_ENCODING);
+    const storedBytes = Buffer.from(block.block_hash, HASH_ENCODING);
+    return computedBytes.length === 32 && storedBytes.length === 32 &&
+      crypto.timingSafeEqual(computedBytes, storedBytes);
+  } catch (error) {
+    return false;
+  }
 }
 
 /**
@@ -349,6 +354,8 @@ function verifySignatureReadOnly(blockNumber, role) {
     };
   }
   const publicKey = loadPublicKeyReadOnly(role);
+  const trustedFingerprint = crypto.createHash('sha256')
+    .update(Buffer.from(publicKey, 'utf8')).digest('hex').substring(0, 16).toUpperCase();
   if (signatureRecord.signed_block_hash !== block.block_hash) {
     return {
       valid: false,
@@ -358,6 +365,16 @@ function verifySignatureReadOnly(blockNumber, role) {
       status: VERIFICATION_STATUS.INVALID,
       signedHash: signatureRecord.signed_block_hash,
       currentHash: block.block_hash
+    };
+  }
+
+  if (typeof block.block_hash !== 'string' || !/^[0-9a-f]{64}$/.test(block.block_hash) ||
+      typeof signatureRecord.signature !== 'string' || !/^[0-9a-f]{128}$/.test(signatureRecord.signature) ||
+      signatureRecord.algorithm !== SIGNATURE_ALGORITHM || signatureRecord.key_fingerprint !== trustedFingerprint) {
+    return {
+      valid: false, role, blockNumber, fingerprint: trustedFingerprint,
+      reason: 'Signature or signer metadata has invalid encoding or does not match the trusted key',
+      status: VERIFICATION_STATUS.INVALID
     };
   }
 
@@ -375,7 +392,7 @@ function verifySignatureReadOnly(blockNumber, role) {
     role,
     blockNumber,
     signerId: signatureRecord.signer_id,
-    fingerprint: signatureRecord.key_fingerprint,
+    fingerprint: trustedFingerprint,
     algorithm: signatureRecord.algorithm,
     signedBlockHash: signatureRecord.signed_block_hash,
     signedAt: signatureRecord.signed_at,
@@ -450,8 +467,25 @@ function verifySignature(blockNumber, role) {
     };
   }
 
-  // Verify signature using the correct public key for this role
+  // Verify against the configured role key and bind the stored fingerprint to
+  // that key. A database-provided fingerprint alone is not signer identity.
   const publicKey = getSignerPublicKey(role);
+  const trustedFingerprint = crypto.createHash('sha256')
+    .update(Buffer.from(publicKey, 'utf8')).digest('hex').substring(0, 16).toUpperCase();
+  if (typeof block.block_hash !== 'string' || !/^[0-9a-f]{64}$/.test(block.block_hash) ||
+      typeof signatureRecord.signature !== 'string' || !/^[0-9a-f]{128}$/.test(signatureRecord.signature) ||
+      signatureRecord.algorithm !== SIGNATURE_ALGORITHM || signatureRecord.key_fingerprint !== trustedFingerprint) {
+    ledgerDb.prepare('UPDATE block_signatures SET verification_status = ? WHERE id = ?')
+      .run(VERIFICATION_STATUS.INVALID, signatureRecord.id);
+    return {
+      valid: false,
+      role,
+      blockNumber,
+      fingerprint: trustedFingerprint,
+      reason: 'Signature or signer metadata has invalid encoding or does not match the configured key',
+      status: VERIFICATION_STATUS.INVALID
+    };
+  }
   const blockHashBuffer = Buffer.from(block.block_hash, HASH_ENCODING);
   const signatureBuffer = Buffer.from(signatureRecord.signature, HASH_ENCODING);
 
@@ -474,7 +508,7 @@ function verifySignature(blockNumber, role) {
     role,
     blockNumber,
     signerId: signatureRecord.signer_id,
-    fingerprint: signatureRecord.key_fingerprint,
+    fingerprint: trustedFingerprint,
     algorithm: signatureRecord.algorithm,
     signedBlockHash: signatureRecord.signed_block_hash,
     signedAt: signatureRecord.signed_at,

@@ -74,6 +74,10 @@ function generateEventHash(canonicalEvent) {
  * @returns {boolean} True if hash matches, false otherwise
  */
 function verifyEventHash(canonicalEvent, salt, expectedHash) {
+  if (typeof canonicalEvent !== 'string' || !Buffer.isBuffer(salt) || salt.length !== SALT_LENGTH ||
+      typeof expectedHash !== 'string' || !/^[0-9a-f]{64}$/.test(expectedHash)) {
+    return false;
+  }
   const combined = combineSaltAndEvent(salt, canonicalEvent);
 
   const hash = crypto.createHash(HASH_ALGORITHM);
@@ -81,15 +85,10 @@ function verifyEventHash(canonicalEvent, salt, expectedHash) {
   const computedHash = hash.digest(HASH_ENCODING);
 
   // Use timing-safe comparison
-  try {
-    return crypto.timingSafeEqual(
-      Buffer.from(computedHash, HASH_ENCODING),
-      Buffer.from(expectedHash, HASH_ENCODING)
-    );
-  } catch (error) {
-    // If lengths differ, timingSafeEqual throws - treat as mismatch
-    return false;
-  }
+  const computedBytes = Buffer.from(computedHash, HASH_ENCODING);
+  const expectedBytes = Buffer.from(expectedHash, HASH_ENCODING);
+  return computedBytes.length === 32 && expectedBytes.length === 32 &&
+    crypto.timingSafeEqual(computedBytes, expectedBytes);
 }
 
 /**

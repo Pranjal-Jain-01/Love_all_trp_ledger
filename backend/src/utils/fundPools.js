@@ -1,0 +1,21 @@
+const PUBLIC_FUND_POOLS = ["FOOD", "EDUCATION", "HEALTHCARE", "BIO_DIVERSITY", "OPERATIONS"];
+
+const FUND_POOL_NAME_TO_PUBLIC_POOL = new Map([
+  ["FOOD", "FOOD"],
+  ["FOOD FUND", "FOOD"],
+  ["EDUCATION", "EDUCATION"],
+  ["EDUCATION FUND", "EDUCATION"],
+  ["HEALTHCARE", "HEALTHCARE"],
+  ["HEALTHCARE FUND", "HEALTHCARE"],
+  ["BIO_DIVERSITY", "BIO_DIVERSITY"],
+  ["BIO DIVERSITY", "BIO_DIVERSITY"],
+  ["BIO DIVERSITY FUND", "BIO_DIVERSITY"],
+  ["OPERATIONS", "OPERATIONS"],
+  ["OPERATIONS FUND", "OPERATIONS"],
+]);
+
+function mapFundPoolName(name) {
+  return FUND_POOL_NAME_TO_PUBLIC_POOL.get(String(name || "").trim().toUpperCase()) || null;
+}
+
+module.exports = { PUBLIC_FUND_POOLS, mapFundPoolName };

@@ -26,7 +26,9 @@ const CONTRIBUTION_FIELDS = [
 ];
 
 const MEAL_FIELDS = [...COMMON_FIELDS, 'mealCount'];
+const MEAL_PROVENANCE_FIELDS = ['fundingProvenanceReference', 'fundingProvenanceHash'];
 const SUPPORTED_FIELDS = [...new Set([...CONTRIBUTION_FIELDS, ...MEAL_FIELDS])];
+SUPPORTED_FIELDS.push(...MEAL_PROVENANCE_FIELDS);
 const VALID_EVENT_TYPES = ['CONTRIBUTION_RECEIVED', 'MEAL_DISTRIBUTION_VERIFIED'];
 const VALID_SOURCE_ORIGINS = ['DOMESTIC', 'FOREIGN'];
 const VALID_FUND_NATURES = ['GENERAL', 'CORPUS'];
@@ -46,6 +48,17 @@ function validateCommonField(field, value) {
     case 'sourceRecordReference':
       if (typeof value !== 'string' || value.trim() === '') {
         throw new Error(`Invalid ${field}: must be a non-empty string`);
+      }
+      break;
+    case 'fundingProvenanceReference':
+      if (typeof value !== 'string' ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+        throw new Error('Invalid fundingProvenanceReference');
+      }
+      break;
+    case 'fundingProvenanceHash':
+      if (typeof value !== 'string' || !/^[0-9a-f]{64}$/i.test(value)) {
+        throw new Error('Invalid fundingProvenanceHash');
       }
       break;
     case 'sequenceNumber':
@@ -108,7 +121,17 @@ function canonicalizeEvent(event) {
   const requiredFields = event.eventType === 'MEAL_DISTRIBUTION_VERIFIED'
     ? MEAL_FIELDS
     : CONTRIBUTION_FIELDS;
-  const allowedFields = new Set(requiredFields);
+  const hasProvenanceReference = Object.prototype.hasOwnProperty.call(event, 'fundingProvenanceReference');
+  const hasProvenanceHash = Object.prototype.hasOwnProperty.call(event, 'fundingProvenanceHash');
+  if (hasProvenanceReference !== hasProvenanceHash) {
+    throw new Error('Funding provenance reference and hash must be supplied together');
+  }
+  const allowedFields = new Set([
+    ...requiredFields,
+    ...(event.eventType === 'MEAL_DISTRIBUTION_VERIFIED' && hasProvenanceReference
+      ? MEAL_PROVENANCE_FIELDS
+      : []),
+  ]);
 
   for (const key of eventKeys) {
     if (!allowedFields.has(key)) throw new Error(`Unsupported field for ${event.eventType}: ${key}`);
@@ -121,7 +144,10 @@ function canonicalizeEvent(event) {
   }
 
   const normalized = {};
-  for (const field of [...requiredFields].sort()) {
+  const fieldsToSerialize = event.eventType === 'MEAL_DISTRIBUTION_VERIFIED' && hasProvenanceReference
+    ? [...requiredFields, ...MEAL_PROVENANCE_FIELDS]
+    : requiredFields;
+  for (const field of [...fieldsToSerialize].sort()) {
     let value = event[field];
     if (COMMON_FIELDS.includes(field)) value = validateCommonField(field, value);
     if (field === 'eventType' && !VALID_EVENT_TYPES.includes(value)) {
@@ -133,6 +159,7 @@ function canonicalizeEvent(event) {
     if (field === 'mealCount' && (!Number.isInteger(value) || value < 0)) {
       throw new Error(`Invalid mealCount: ${value}. Must be a non-negative integer`);
     }
+    if (MEAL_PROVENANCE_FIELDS.includes(field)) value = validateCommonField(field, value);
     normalized[field] = value;
   }
   return JSON.stringify(normalized);

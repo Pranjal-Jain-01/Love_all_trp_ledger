@@ -89,6 +89,34 @@ async function getPublicStats(req, res) {
   }
 }
 
+async function getPublicTransparencyTotals(req, res) {
+  try {
+    const totals = await publicService.getPublicTransparencyTotals();
+    res.json({ success: true, message: "Simulated public totals fetched successfully", data: totals });
+  } catch (error) {
+    const sanitizeDiagnosticText = (value) => String(value ?? "")
+      .replace(/\b(?:postgres(?:ql)?|https?):\/\/\S+/gi, "[redacted-url]")
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted-email]")
+      .replace(/\b(password|passwd|token|authorization|secret|credential)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]");
+    const identifier = (value) => typeof value === "string" && /^[A-Za-z0-9_.\"`-]+$/.test(value)
+      ? value
+      : undefined;
+    const meta = error && typeof error === "object" && error.meta && typeof error.meta === "object"
+      ? error.meta
+      : {};
+    const diagnostic = {
+      name: sanitizeDiagnosticText(error?.name || "Error"),
+      code: identifier(error?.code),
+      message: sanitizeDiagnosticText(error?.message || "No error message provided"),
+      model: identifier(meta.modelName || meta.model),
+      column: identifier(meta.column || meta.field_name || meta.fieldName),
+      table: identifier(meta.table),
+    };
+    console.error("Public transparency totals request failed", diagnostic);
+    res.status(500).json({ success: false, message: "Public totals are temporarily unavailable" });
+  }
+}
+
 module.exports = {
   getPublicOrganisations,
   getPublicOrganisationById,
@@ -98,4 +126,5 @@ module.exports = {
   getPublicActivityById,
   searchPublic,
   getPublicStats,
+  getPublicTransparencyTotals,
 };

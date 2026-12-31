@@ -153,6 +153,8 @@ model User {
   organisationMemberships OrganisationMembership[]
   uploadedDocuments Document[] @relation("uploadedBy")
   assignedTasks AssignmentTask[] @relation("TaskAssignee")
+  createdPoolExpenses      PoolExpense[]         @relation("PoolExpenseCreator")
+  addedPoolExpenseEvidence PoolExpenseEvidence[] @relation("PoolExpenseEvidenceAdder")
 
   @@map("users")
 }
@@ -163,7 +165,8 @@ model Contribution {
   source        String
   purpose       String
   totalAmount   Decimal  @map("total_amount") @db.Decimal(14, 2)
-  isSimulated   Boolean  @default(true) @map("is_simulated")
+  currency      String   @default("INR")
+  isSimulated   Boolean  @default(false) @map("is_simulated")
   createdAt     DateTime @default(now()) @map("created_at")
 
   allocations ContributionAllocation[]
@@ -177,6 +180,7 @@ model FundPool {
   description String?
 
   allocations ContributionAllocation[]
+  poolExpenses PoolExpense[]
 
   @@map("fund_pools")
 }
@@ -190,6 +194,7 @@ model ContributionAllocation {
 
   contribution Contribution @relation(fields: [contributionId], references: [id])
   fundPool     FundPool     @relation(fields: [fundPoolId], references: [id])
+  fundingSource FundingSource?
 
   @@unique([contributionId, fundPoolId])
   @@map("contribution_allocations")
@@ -203,18 +208,26 @@ model FundingSource {
   availableBalance Decimal          @default(0) @db.Decimal(14, 2)
   currency        String            @default("INR")
   isActive        Boolean           @default(true)
+  isSimulated     Boolean           @default(false) @map("is_simulated")
+  organisationId  String?           @db.Uuid
+  originAllocationId String?        @unique @db.Uuid
+
+  organisation    Organisation?          @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  originAllocation ContributionAllocation? @relation(fields: [originAllocationId], references: [id], onDelete: Restrict)
 
   transfers       Transfer[]
 
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
+  @@index([organisationId])
   @@index([sourceType])
 }
 
 model Partner {
   id                 String              @id @default(uuid())
   name               String
+  organisationId     String?             @db.Uuid
 
   registrationStatus RegistrationStatus  @default(PENDING)
   isActive           Boolean             @default(true)
@@ -226,12 +239,14 @@ model Partner {
   twelveABStatus     CertificateStatus   @default(NOT_REQUIRED)
   eightyGStatus      CertificateStatus   @default(NOT_REQUIRED)
 
+  organisation       Organisation?       @relation(fields: [organisationId], references: [id], onDelete: Restrict)
   transfers          Transfer[]
 
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
   @@index([registrationStatus])
+  @@index([organisationId])
 }
 
 model Transfer {
@@ -248,6 +263,7 @@ model Transfer {
   currency        String         @default("INR")
 
   isOnwardTransfer Boolean       @default(true)
+  isSimulated     Boolean        @default(false) @map("is_simulated")
 
   status          TransferStatus @default(REJECTED)
 
@@ -292,11 +308,14 @@ model Organisation {
   status String @default("PENDING_REVIEW")
 
   users User[]
+  fundingSources FundingSource[]
+  partners Partner[]
   programmes Programme[]
   activities ActivityEvent[]
   memberships OrganisationMembership[]
   ledgerAccounts LedgerAccount[]
   ledgerEntries LedgerEntry[]
+  poolExpenses PoolExpense[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -319,6 +338,7 @@ model Programme {
   organisation    Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   assignments     ProgrammeAssignment[]
   activities      ActivityEvent[]
+  poolExpenses    PoolExpense[]
 
   @@index([organisationId])
   @@index([status])
@@ -339,6 +359,7 @@ model ActivityEvent {
   impactState          String   @default("NOT_SUBMITTED")
   submittedAt          DateTime?
   independentReviewRequired Boolean @default(false)
+  isSimulated          Boolean  @default(false) @map("is_simulated")
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -463,10 +484,58 @@ model Document {
   uploadedBy      User               @relation("uploadedBy", fields: [uploadedById], references: [id])
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
+  poolExpenseEvidence PoolExpenseEvidence[] @relation("PoolExpenseDocument")
 
   @@index([entityType, entityId])
   @@index([uploadedById])
   @@index([previousVersionId])
+}
+
+model PoolExpense {
+  id                String   @id(map: "pool_expenses_pkey") @default(uuid()) @db.Uuid
+  organisationId    String   @map("organisation_id") @db.Uuid
+  fundPoolId        String   @map("fund_pool_id") @db.Uuid
+  programmeId       String?  @map("programme_id") @db.Uuid
+  amount            Decimal  @db.Decimal(14, 2)
+  currency          String   @default("INR") @db.VarChar(3)
+  category          String   @db.VarChar(80)
+  description       String   @db.Text
+  spentAt           DateTime @map("spent_at") @db.Timestamp(3)
+  evidenceReference String?  @map("evidence_reference") @db.VarChar(255)
+  isSimulated       Boolean  @default(true) @map("is_simulated")
+  createdByUserId   String   @map("created_by_user_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(3)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "pool_expenses_organisation_id_fkey")
+  fundPool     FundPool     @relation(fields: [fundPoolId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "pool_expenses_fund_pool_id_fkey")
+  programme    Programme?   @relation(fields: [programmeId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "pool_expenses_programme_id_fkey")
+  createdBy    User         @relation("PoolExpenseCreator", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "pool_expenses_created_by_user_id_fkey")
+
+  evidence PoolExpenseEvidence[]
+
+  @@index([organisationId, spentAt(sort: Desc)], map: "pool_expenses_organisation_spent_at_idx")
+  @@index([fundPoolId], map: "pool_expenses_fund_pool_id_idx")
+  @@index([programmeId], map: "pool_expenses_programme_id_idx")
+  @@index([isSimulated], map: "pool_expenses_is_simulated_idx")
+  @@map("pool_expenses")
+}
+
+model PoolExpenseEvidence {
+  id            String   @id(map: "pool_expense_evidence_pkey") @default(uuid()) @db.Uuid
+  poolExpenseId String   @map("pool_expense_id") @db.Uuid
+  documentId    String   @map("document_id") @db.Uuid
+  evidenceKind  String   @map("evidence_kind") @db.VarChar(32)
+  addedByUserId String   @map("added_by_user_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(3)
+
+  poolExpense PoolExpense @relation(fields: [poolExpenseId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "pool_expense_evidence_expense_id_fkey")
+  document    Document    @relation("PoolExpenseDocument", fields: [documentId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "pool_expense_evidence_document_id_fkey")
+  addedBy     User        @relation("PoolExpenseEvidenceAdder", fields: [addedByUserId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "pool_expense_evidence_added_by_user_id_fkey")
+
+  @@unique([poolExpenseId, documentId], map: "pool_expense_evidence_unique_document")
+  @@index([poolExpenseId], map: "pool_expense_evidence_pool_expense_id_idx")
+  @@map("pool_expense_evidence")
 }
 
 // ============================================
@@ -500,6 +569,7 @@ model DisbursementSchedule {
   scheduledDate   DateTime
   amount          Decimal                      @db.Decimal(19, 4)
   status          DisbursementScheduleStatus   @default(PENDING)
+  isSimulated     Boolean                      @default(false) @map("is_simulated")
   processedAt     DateTime?
   failureReason   String?
   notes           String?

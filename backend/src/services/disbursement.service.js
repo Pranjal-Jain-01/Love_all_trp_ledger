@@ -63,17 +63,31 @@ async function getDisbursementById(id) {
 }
 
 async function createDisbursement(data) {
-  return prisma.disbursementSchedule.create({
-    data: {
-      transferId: data.transferId,
-      scheduledDate: new Date(data.scheduledDate),
-      amount: data.amount,
-      status: data.status || "PENDING",
-      notes: data.notes,
-    },
-    include: {
-      transfer: { select: { id: true, purpose: true, amount: true, currency: true, status: true } },
-    },
+  return prisma.$transaction(async (tx) => {
+    const transfer = await tx.transfer.findUnique({
+      where: { id: data.transferId },
+      select: { id: true, isSimulated: true },
+    });
+    if (!transfer) {
+      const error = new Error("Transfer not found");
+      error.statusCode = 404;
+      error.code = "TRANSFER_NOT_FOUND";
+      throw error;
+    }
+
+    return tx.disbursementSchedule.create({
+      data: {
+        transferId: data.transferId,
+        scheduledDate: new Date(data.scheduledDate),
+        amount: data.amount,
+        status: data.status || "PENDING",
+        isSimulated: transfer.isSimulated === true,
+        notes: data.notes,
+      },
+      include: {
+        transfer: { select: { id: true, purpose: true, amount: true, currency: true, status: true } },
+      },
+    });
   });
 }
 
@@ -97,20 +111,39 @@ async function deleteDisbursement(id) {
   return prisma.disbursementSchedule.delete({ where: { id } });
 }
 
-async function processDisbursement(id, userId) {
-  return prisma.$transaction(async (tx) => {
-    const disbursement = await tx.disbursementSchedule.update({
-      where: { id },
-      data: { status: "PROCESSED", processedAt: new Date() },
-    });
-
-    await tx.transfer.update({
-      where: { id: disbursement.transferId },
-      data: { status: "COMPLETED", processedAt: new Date() },
-    });
-
-    return disbursement;
+async function processDisbursementInTransaction(tx, id) {
+  const processedAt = new Date();
+  const disbursement = await tx.disbursementSchedule.update({
+    where: { id },
+    data: { status: "PROCESSED", processedAt },
   });
+
+  return { disbursement };
+}
+
+async function createAndProcessReleasedTransferInTransaction(tx, transfer) {
+  if (!transfer || transfer.status !== "RELEASED") {
+    throw new Error("Only a released transfer can be processed as a disbursement");
+  }
+
+  const disbursement = await tx.disbursementSchedule.create({
+    data: {
+      transferId: transfer.id,
+      scheduledDate: transfer.releasedAt || new Date(),
+      amount: transfer.amount,
+      status: "SCHEDULED",
+      isSimulated: transfer.isSimulated === true,
+      notes: "Created from a validated transfer release",
+    },
+  });
+
+  const processed = await processDisbursementInTransaction(tx, disbursement.id);
+  return { ...processed, transfer };
+}
+
+async function processDisbursement(id, userId) {
+  const result = await prisma.$transaction((tx) => processDisbursementInTransaction(tx, id));
+  return result.disbursement;
 }
 
 async function cancelDisbursement(id, reason) {
@@ -163,6 +196,7 @@ module.exports = {
   updateDisbursement,
   deleteDisbursement,
   processDisbursement,
+  createAndProcessReleasedTransferInTransaction,
   cancelDisbursement,
   getUpcomingDisbursements,
   exportDisbursements,

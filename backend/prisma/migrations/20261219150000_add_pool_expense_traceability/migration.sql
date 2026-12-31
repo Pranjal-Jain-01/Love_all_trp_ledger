@@ -47,7 +47,7 @@ CREATE INDEX "pool_expenses_is_simulated_idx"
 CREATE TABLE "pool_expense_evidence" (
     "id" UUID NOT NULL,
     "pool_expense_id" UUID NOT NULL,
-    "document_id" TEXT NOT NULL,
+    "document_id" UUID NOT NULL,
     "evidence_kind" VARCHAR(32) NOT NULL,
     "added_by_user_id" UUID NOT NULL,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

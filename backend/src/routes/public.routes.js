@@ -11,5 +11,6 @@ router.get("/activities", publicController.getPublicActivities);
 router.get("/activities/:id", publicController.getPublicActivityById);
 router.get("/search", publicController.searchPublic);
 router.get("/stats", publicController.getPublicStats);
+router.get("/transparency-totals", publicController.getPublicTransparencyTotals);
 
 module.exports = router;
