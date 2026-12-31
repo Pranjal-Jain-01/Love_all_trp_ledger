@@ -165,6 +165,7 @@ describe("server-owned simulation markers", () => {
       },
       disbursementSchedule: {
         create: jest.fn(async ({ data }) => ({ id: "disbursement-test", ...data })),
+        findUnique: jest.fn(async () => ({ id: "disbursement-test", transfer: { status: "RELEASED" } })),
         update: jest.fn(async ({ data }) => ({ id: "disbursement-test", transferId: "transfer-test", ...data })),
       },
     };
@@ -185,7 +186,7 @@ describe("server-owned simulation markers", () => {
   test.each([false, true])("disbursement creation derives its marker from the linked transfer (%s)", async (isSimulated) => {
     const tx = {
       transfer: {
-        findUnique: jest.fn().mockResolvedValue({ id: "transfer-test", isSimulated }),
+        findUnique: jest.fn().mockResolvedValue({ id: "transfer-test", status: "RELEASED", isSimulated }),
       },
       disbursementSchedule: {
         create: jest.fn(async ({ data }) => data),
@@ -197,12 +198,14 @@ describe("server-owned simulation markers", () => {
       transferId: "transfer-test",
       scheduledDate: "2026-12-28T00:00:00.000Z",
       amount: "8.00",
-      status: "PENDING",
       isSimulated: !isSimulated,
     });
 
     expect(created.isSimulated).toBe(isSimulated);
-    expect(tx.disbursementSchedule.create.mock.calls[0][0].data.isSimulated).toBe(isSimulated);
+    expect(tx.disbursementSchedule.create.mock.calls[0][0].data).toMatchObject({
+      status: "PENDING",
+      isSimulated,
+    });
   });
 
   test("trusted synthetic seed upserts mark only create data and preserve existing rows on rerun", () => {

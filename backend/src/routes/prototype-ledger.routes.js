@@ -6,6 +6,7 @@ const {
 } = require("../ledger-prototype/block.service");
 const { getDatabase: getEventDb } = require("../ledger-prototype/database");
 const receiptService = require("../ledger-prototype/receipt.service");
+const signatureService = require("../ledger-prototype/signature.service");
 const { authenticate } = require("../middleware/auth.middleware");
 const { requireRole } = require("../middleware/role.middleware");
 const multer = require("multer");
@@ -74,6 +75,7 @@ function requireActiveMembership(req, res, next) {
 // Daily block hash: the most recent (final) block's hash for today, labeled simulated.
 function getDailyBlockHash() {
   const ledgerDb = initializePrivateLedger();
+  signatureService.initializeSignatureTable();
   const blocks = ledgerDb
     .prepare("SELECT * FROM ledger_blocks ORDER BY block_number DESC LIMIT 1")
     .all();
@@ -84,6 +86,10 @@ function getDailyBlockHash() {
 
   const block = blocks[0];
   const blockHashCheck = verifyBlockHash(block.block_number, ledgerDb);
+  const finalisationCheck = signatureService.checkFinalisationConditions(block.block_number);
+  if (block.status !== signatureService.BLOCK_STATUS.FINAL || !finalisationCheck.canFinalise) {
+    return null;
+  }
 
   return {
     label: "Daily block hash (prototype, SIMULATED)",
@@ -133,7 +139,7 @@ router.get("/daily-block-hash", (req, res) => {
     if (!daily) {
       return res.status(404).json({
         error: "No daily block hash available",
-        message: "No blocks found in the private ledger.",
+        message: "No final, integrity-verified block is available for publication.",
       });
     }
     res.json(daily);
