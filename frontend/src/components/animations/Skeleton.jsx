@@ -30,10 +30,17 @@ function injectReducedMotionStyle() {
   document.head.appendChild(style);
 }
 
-export function Skeleton({ className = '', width = '100%', height = '16px', radius = '4px' }) {
+export function Skeleton({
+  className = '',
+  width = '100%',
+  height = '16px',
+  radius = '4px',
+  ...rest
+}) {
   injectReducedMotionStyle();
   return (
     <div
+      {...rest}
       className={`animate-shimmer rounded-md ${className}`}
       style={{
         width,
