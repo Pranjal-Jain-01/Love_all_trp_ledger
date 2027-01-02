@@ -3,9 +3,10 @@
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
-class ApiClient {
+export class ApiClient {
   constructor() {
     this.baseURL = API_BASE_URL;
+    this.refreshPromise = null;
     this.defaultHeaders = {
       'Content-Type': 'application/json',
     };
@@ -39,26 +40,29 @@ class ApiClient {
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`;
     const config = {
-      headers: this.getHeaders(options.headers),
       ...options,
+      headers: this.getHeaders(options.headers),
     };
 
     try {
-      const response = await fetch(url, config);
+      let response = await fetch(url, config);
 
       // Handle token refresh on 401
       if (response.status === 401 && !endpoint.includes('/auth/')) {
         const refreshed = await this.refreshToken();
-        if (refreshed) {
-          // Retry with new token
-          config.headers = this.getHeaders(options.headers);
-          return fetch(url, config);
-        } else {
-          // Redirect to login
-          this.setAuthToken(null);
-          window.location.href = '/login';
-          return;
+        if (!refreshed) {
+          this.expireSession();
+          throw new ApiError('Session expired. Please sign in again.', 401, null);
         }
+
+        // Retry once with the refreshed token and the original custom headers.
+        config.headers = this.getHeaders(options.headers);
+        const retryResponse = await fetch(url, config);
+        if (retryResponse.status === 401) {
+          this.expireSession();
+          throw new ApiError('Session expired. Please sign in again.', 401, null);
+        }
+        response = retryResponse;
       }
 
       const data = await response.json();
@@ -76,6 +80,17 @@ class ApiClient {
 
   // Token refresh
   async refreshToken() {
+    if (this.refreshPromise) return this.refreshPromise;
+
+    this.refreshPromise = this.performTokenRefresh();
+    try {
+      return await this.refreshPromise;
+    } finally {
+      this.refreshPromise = null;
+    }
+  }
+
+  async performTokenRefresh() {
     try {
       const refreshToken = localStorage.getItem('refreshToken');
       if (!refreshToken) return false;
@@ -88,6 +103,7 @@ class ApiClient {
 
       if (response.ok) {
         const data = await response.json();
+        if (!data.accessToken) return false;
         this.setAuthToken(data.accessToken);
         if (data.refreshToken) {
           localStorage.setItem('refreshToken', data.refreshToken);
@@ -98,6 +114,12 @@ class ApiClient {
     } catch {
       return false;
     }
+  }
+
+  expireSession() {
+    this.setAuthToken(null);
+    localStorage.removeItem('refreshToken');
+    window.dispatchEvent(new CustomEvent('loveall:session-expired'));
   }
 
   // HTTP methods

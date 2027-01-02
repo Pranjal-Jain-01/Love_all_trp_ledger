@@ -9,6 +9,7 @@ export function Sidebar({
   organisation = { name: 'Sahyadri Rural Trust' },
   title = 'Admin Workspace',
   logo = 'account_balance',
+  onLogout,
   subtitle = 'ASIP · Atria Foundation'
 }) {
   return (
@@ -67,13 +68,14 @@ export function Sidebar({
           <p className="font-label text-label-sm text-umber-container/70">Active Organisation</p>
           <p className="font-label text-label-md text-on-umber truncate">{organisation.name}</p>
         </div>
-        <NavLink
-          to="/"
+        <button
+          type="button"
+          onClick={() => Promise.resolve(onLogout?.()).catch(() => {})}
           className="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
           <span>Switch Role / Sign Out</span>
-        </NavLink>
+        </button>
       </div>
     </aside>
   );

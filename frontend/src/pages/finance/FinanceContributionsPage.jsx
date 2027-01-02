@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { SlideUp, StaggeredList, ScaleIn, Skeleton } from '../../components/animations';
 
 export function FinanceContributionsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { logout } = useAuth();
 
   // ---- Records (simulated) ----
   const [records, setRecords] = useState([
@@ -290,13 +292,14 @@ export function FinanceContributionsPage() {
             <p className="font-label text-label-sm text-umber-container/70">Active Organisation</p>
             <p className="font-label text-label-md text-on-umber truncate">Sahyadri Rural Trust</p>
           </div>
-          <a
-            href="/"
+          <button
+            type="button"
+            onClick={() => Promise.resolve(logout()).catch(() => {})}
             className="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
             <span>Switch Role / Sign Out</span>
-          </a>
+          </button>
         </div>
       </aside>
 

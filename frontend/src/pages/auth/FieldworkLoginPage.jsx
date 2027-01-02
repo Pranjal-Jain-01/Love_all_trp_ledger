@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { authService } from '../../services/auth/auth.service';
+import { useAuth } from '../../context/AuthContext';
 import { SlideUp, ScaleIn } from '../../components/animations';
 
 export function FieldworkLoginPage() {
   const navigate = useNavigate();
+  const { loginNgo, USER_ROLES } = useAuth();
   const [orgCode, setOrgCode] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -32,22 +33,11 @@ export function FieldworkLoginPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await authService.loginNgo({
+      const response = await loginNgo({
         ngoid: orgCode.trim(),
         password,
-      });
-      const userData = response.user;
-
-      // Map backend role to frontend role
-      const backendToFrontendRole = {
-        ORG_ADMIN: 'ngo_admin',
-        FINANCE_OFFICER: 'finance_officer',
-        PROGRAMME_MANAGER: 'programme_manager',
-        SUPERVISOR: 'supervisor',
-        FIELD_WORKER: 'field_worker',
-        USER: 'ngo_admin',
-      };
-      const actualUserRole = backendToFrontendRole[userData?.role] || 'ngo_admin';
+      }, USER_ROLES.FIELD_WORKER);
+      const actualUserRole = response.role;
 
       // Field portal is only for field workers
       if (actualUserRole !== 'field_worker') {

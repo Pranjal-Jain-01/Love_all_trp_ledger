@@ -31,7 +31,7 @@ import { StaggeredList, ScaleIn } from '../../components/animations';
 // - PATCH /approve and /reject require supervisor role
 
 export function FieldEntryPage() {
-  const { user, loading: authLoading, isAuthenticated, selectedRole, setSelectedRole, USER_ROLES } = useAuth();
+  const { user, loading: authLoading, isAuthenticated, selectedRole, USER_ROLES } = useAuth();
   const { currentOrganisation } = useOrganisationContext();
   const navigate = useNavigate();
 
@@ -432,7 +432,6 @@ export function FieldEntryPage() {
   };
 
   const handleRoleSwitch = (role) => {
-    setSelectedRole(role);
     setRoleSwitchOpen(false);
     if (role === USER_ROLES.SUPERVISOR) {
       setView('supervisor');
@@ -493,7 +492,7 @@ export function FieldEntryPage() {
           type="button"
           onClick={() => handleRoleSwitch(USER_ROLES.FIELD_WORKER)}
           className={`px-3 py-1.5 rounded-md text-label-sm font-medium transition-colors ${
-            selectedRole === USER_ROLES.FIELD_WORKER
+            view !== 'supervisor'
               ? 'bg-warning text-on-warning'
               : 'bg-surface-container-low text-on-surface hover:bg-surface-container-low'
           }`}
@@ -504,7 +503,7 @@ export function FieldEntryPage() {
           type="button"
           onClick={() => handleRoleSwitch(USER_ROLES.SUPERVISOR)}
           className={`px-3 py-1.5 rounded-md text-label-sm font-medium transition-colors ${
-            selectedRole === USER_ROLES.SUPERVISOR
+            view === 'supervisor'
               ? 'bg-warning text-on-warning'
               : 'bg-surface-container-low text-on-surface hover:bg-surface-container-low'
           }`}

@@ -3,6 +3,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { MobileDrawer } from './MobileDrawer';
 import { SlideUp } from '../animations/SlideUp';
+import { useAuth } from '../../context/AuthContext';
 
 // PageLayout component - composes Sidebar, Header, MobileDrawer, and main content
 export function PageLayout({
@@ -29,6 +30,7 @@ export function PageLayout({
   contentClassName = '',
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const { logout } = useAuth();
 
   // Combine breadcrumbs with default home if not provided
   const fullBreadcrumbs = breadcrumbs.length > 0 ? breadcrumbs : [{ label: 'Dashboard', href: '/' }];
@@ -45,6 +47,7 @@ export function PageLayout({
         title={sidebarTitle}
         logo={sidebarLogo}
         subtitle={sidebarSubtitle}
+        onLogout={logout}
       />
 
       {/* Desktop Persistent Sidebar */}
@@ -55,6 +58,7 @@ export function PageLayout({
         title={sidebarTitle}
         logo={sidebarLogo}
         subtitle={sidebarSubtitle}
+        onLogout={logout}
       />
 
       {/* Main Column */}
@@ -66,6 +70,7 @@ export function PageLayout({
           showNotifications={showNotifications}
           user={user}
           onMenuClick={() => setIsMobileMenuOpen(true)}
+          onLogout={logout}
         >
           {profileMenuItems}
         </Header>

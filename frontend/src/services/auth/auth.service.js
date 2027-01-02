@@ -38,9 +38,13 @@ export const authService = {
     try {
       await apiClient.post('/auth/logout');
     } finally {
-      apiClient.setAuthToken(null);
-      localStorage.removeItem('refreshToken');
+      this.clearLocalSession();
     }
+  },
+
+  clearLocalSession() {
+    apiClient.setAuthToken(null);
+    localStorage.removeItem('refreshToken');
   },
 
   // Get current user profile
@@ -80,9 +84,9 @@ export const authService = {
 
   // Refresh token
   async refreshToken() {
-    const refreshToken = localStorage.getItem('refreshToken');
-    if (!refreshToken) throw new Error('No refresh token');
-    return apiClient.post('/auth/refresh', { refreshToken });
+    const refreshed = await apiClient.refreshToken();
+    if (!refreshed) throw new Error('Session expired. Please sign in again.');
+    return true;
   },
 
   // Check if authenticated

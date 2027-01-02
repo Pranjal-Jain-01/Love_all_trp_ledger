@@ -8,11 +8,17 @@ export function Header({
   showNotifications = true,
   user = { name: 'User', role: 'Role', initials: 'US' },
   onMenuClick,
+  onLogout,
   children
 }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileMenuRef = useRef(null);
   const profileBtnRef = useRef(null);
+
+  const handleLogout = () => {
+    setShowProfileMenu(false);
+    Promise.resolve(onLogout?.()).catch(() => {});
+  };
 
   // Close profile menu when clicking outside
   useEffect(() => {
@@ -120,14 +126,25 @@ export function Header({
             role="menu"
           >
             {children?.map((child, index) => (
-              <NavLink
-                key={index}
-                to={child.href}
-                className="block px-gutter-md py-2 font-body text-body-sm text-umber hover:bg-surface-container-low"
-                onClick={() => setShowProfileMenu(false)}
-              >
-                {child.label}
-              </NavLink>
+              String(child.label).toLowerCase().includes('sign out') ? (
+                <button
+                  key={index}
+                  type="button"
+                  className="block w-full text-left px-gutter-md py-2 font-body text-body-sm text-error hover:bg-error-container/40"
+                  onClick={handleLogout}
+                >
+                  {child.label}
+                </button>
+              ) : (
+                <NavLink
+                  key={index}
+                  to={child.href}
+                  className="block px-gutter-md py-2 font-body text-body-sm text-umber hover:bg-surface-container-low"
+                  onClick={() => setShowProfileMenu(false)}
+                >
+                  {child.label}
+                </NavLink>
+              )
             ))}
             {!children && (
               <>
@@ -145,13 +162,13 @@ export function Header({
                 >
                   Platform Settings
                 </NavLink>
-                <NavLink
-                  to="/"
-                  className="block px-gutter-md py-2 font-body text-body-sm text-error hover:bg-error-container/40 border-t border-outline-variant"
-                  onClick={() => setShowProfileMenu(false)}
+                <button
+                  type="button"
+                  className="block w-full text-left px-gutter-md py-2 font-body text-body-sm text-error hover:bg-error-container/40 border-t border-outline-variant"
+                  onClick={handleLogout}
                 >
                   Sign Out
-                </NavLink>
+                </button>
               </>
             )}
           </div>

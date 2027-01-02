@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
 import { useOrganisationContext } from '../../context/OrganisationContext';
@@ -20,6 +21,7 @@ const APPROVAL_STATE_CLASSES = {
 };
 
 export function FieldSubmissionsPage() {
+  const { logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { currentOrganisation } = useOrganisationContext();
 
@@ -160,15 +162,16 @@ export function FieldSubmissionsPage() {
               {currentOrganisation?.name || 'Current organisation'}
             </p>
           </div>
-          <a
-            href="/"
+          <button
+            type="button"
+            onClick={() => Promise.resolve(logout()).catch(() => {})}
             className="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               logout
             </span>
             <span>Switch Role / Sign Out</span>
-          </a>
+          </button>
         </div>
       </aside>
 
@@ -233,15 +236,16 @@ export function FieldSubmissionsPage() {
             </nav>
           </div>
           <div className="p-gutter-md border-t border-on-umber/10">
-            <a
-              href="/"
+            <button
+              type="button"
+              onClick={() => Promise.resolve(logout()).catch(() => {})}
               className="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 font-label text-label-md"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 logout
               </span>
               <span>Switch Role / Sign Out</span>
-            </a>
+            </button>
           </div>
         </aside>
       </div>

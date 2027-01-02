@@ -1,106 +1,60 @@
-// useAuth Hook - Frontend authentication hook
-// Mirrors backend/middleware/auth.middleware.js
-
-import { useState, useEffect, useCallback } from 'react';
-import { authService } from '../services/auth/auth.service';
-import { routes } from '../routes';
+// Backward-compatible hook path. AuthContext owns the single application
+// authentication lifecycle so callers do not create separate restore state.
+import { useState, useCallback } from 'react';
+import { useAuth as useSharedAuth } from '../context/AuthContext';
 
 export function useAuth() {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const auth = useSharedAuth();
   const [error, setError] = useState(null);
-
-  // Check authentication status on mount
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
-  const checkAuth = useCallback(async () => {
-    if (!authService.isAuthenticated()) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const profile = await authService.getProfile();
-      setUser(profile.user || profile);
-    } catch (err) {
-      // Token might be expired, try refresh
-      try {
-        await authService.refreshToken();
-        const profile = await authService.getProfile();
-        setUser(profile.user || profile);
-      } catch {
-        authService.logout();
-        setUser(null);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const login = useCallback(async (credentials) => {
     setError(null);
     try {
-      const response = await authService.login(credentials);
-      setUser(response.user);
-      return response;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+      return await auth.login(credentials);
+    } catch (loginError) {
+      setError(loginError.message);
+      throw loginError;
     }
-  }, []);
+  }, [auth.login]);
 
   const register = useCallback(async (userData) => {
     setError(null);
     try {
-      const response = await authService.register(userData);
-      return response;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+      return await auth.register(userData);
+    } catch (registerError) {
+      setError(registerError.message);
+      throw registerError;
     }
-  }, []);
-
-  const logout = useCallback(async () => {
-    await authService.logout();
-    setUser(null);
-    window.location.href = routes.auth.login;
-  }, []);
+  }, [auth.register]);
 
   const updateProfile = useCallback(async (data) => {
     setError(null);
     try {
-      const response = await authService.updateProfile(data);
-      setUser(response.user);
-      return response;
-    } catch (err) {
-      setError(err.message);
-      throw err;
+      return await auth.updateProfile(data);
+    } catch (profileError) {
+      setError(profileError.message);
+      throw profileError;
     }
-  }, []);
+  }, [auth.updateProfile]);
 
   const changePassword = useCallback(async (data) => {
     setError(null);
     try {
-      return await authService.changePassword(data);
-    } catch (err) {
-      setError(err.message);
-      throw err;
+      return await auth.changePassword(data);
+    } catch (passwordError) {
+      setError(passwordError.message);
+      throw passwordError;
     }
-  }, []);
+  }, [auth.changePassword]);
 
   return {
-    user,
-    loading,
+    ...auth,
     error,
-    isAuthenticated: !!user,
     login,
     register,
-    logout,
     updateProfile,
     changePassword,
-    checkAuth,
+    checkAuth: auth.refreshAuth,
   };
 }
 

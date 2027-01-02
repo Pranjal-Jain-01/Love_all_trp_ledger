@@ -1,9 +1,11 @@
-// AuthContext - Global authentication state management with role-based access
+﻿// AuthContext - Global authentication state management with role-based access
 // Provides auth state, role, and methods to all components
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/auth/auth.service';
 import { routes } from '../routes';
+import { resolveFrontendRole } from '../utils/authRoles';
 
 // Define available roles and their permissions
 export const USER_ROLES = {
@@ -115,52 +117,125 @@ export const MOCK_USERS = {
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedRole, setSelectedRole] = useState(null);
 
-  // Initialize auth on mount
-  useEffect(() => {
-    initAuth();
-  }, []);
-
   const initAuth = useCallback(async () => {
-    if (!authService.isAuthenticated()) {
+    setLoading(true);
+    const hasAccessToken = authService.isAuthenticated();
+    const hasRefreshToken = Boolean(localStorage.getItem('refreshToken'));
+    if (!hasAccessToken && !hasRefreshToken) {
+      setUser(null);
+      setSelectedRole(null);
       setLoading(false);
       return;
     }
 
     try {
-      const response = await authService.getProfile();
-      setUser(response.user || response);
-      setLoading(false);
-    } catch (err) {
-      try {
+      let response;
+      if (hasAccessToken) {
+        try {
+          response = await authService.getProfile();
+        } catch {
+          await authService.refreshToken();
+          response = await authService.getProfile();
+        }
+      } else {
         await authService.refreshToken();
-        const response = await authService.getProfile();
-        setUser(response.user || response);
-      } catch {
-        authService.logout();
-        setUser(null);
-      } finally {
-        setLoading(false);
+        response = await authService.getProfile();
       }
+
+      const userData = response.user || response;
+      const resolvedRole = resolveFrontendRole(userData);
+      if (!resolvedRole) {
+        authService.clearLocalSession();
+        setUser(null);
+        setSelectedRole(null);
+        return;
+      }
+      setUser(userData);
+      setSelectedRole(resolvedRole);
+    } catch {
+      authService.clearLocalSession();
+      setUser(null);
+      setSelectedRole(null);
+    } finally {
+      setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    void initAuth();
+  }, [initAuth]);
+
+  useEffect(() => {
+    const onSessionExpired = () => {
+      setUser(null);
+      setSelectedRole(null);
+      setLoading(false);
+      navigate(routes.auth.login, { replace: true });
+    };
+    window.addEventListener('loveall:session-expired', onSessionExpired);
+    return () => window.removeEventListener('loveall:session-expired', onSessionExpired);
+  }, [navigate]);
 
   const login = useCallback(async (credentials, role) => {
     const response = await authService.login(credentials);
-    const userData = response.user || MOCK_USERS[role];
+    let userData = response.user || null;
+    if (response.accessToken) {
+      try {
+        const profile = await authService.getProfile();
+        userData = profile.user || profile;
+      } catch (error) {
+        authService.clearLocalSession();
+        throw error;
+      }
+    }
+
+    userData ||= MOCK_USERS[role] || null;
+    const resolvedRole = resolveFrontendRole(userData) || (!response.accessToken ? role : null);
+    if (response.accessToken && !resolvedRole) {
+      authService.clearLocalSession();
+      throw new Error('This account does not have a supported organisation workspace role.');
+    }
+    if (role && resolvedRole && role !== resolvedRole) {
+      authService.clearLocalSession();
+      setUser(null);
+      setSelectedRole(null);
+      return { ...response, user: userData, role: resolvedRole };
+    }
     setUser(userData);
-    setSelectedRole(role);
-    return { ...response, user: userData, role };
+    setSelectedRole(resolvedRole);
+    return { ...response, user: userData, role: resolvedRole };
   }, []);
 
-  const setRole = useCallback((role) => {
-    setSelectedRole(role);
-    if (MOCK_USERS[role]) {
-      setUser(MOCK_USERS[role]);
+  const loginNgo = useCallback(async (credentials, expectedRole = null) => {
+    const response = await authService.loginNgo(credentials);
+    let userData = response.user || null;
+    try {
+      const profile = await authService.getProfile();
+      userData = profile.user || profile;
+    } catch (error) {
+      authService.clearLocalSession();
+      throw error;
     }
+
+    const resolvedRole = resolveFrontendRole(userData);
+    if (!resolvedRole) {
+      authService.clearLocalSession();
+      throw new Error('This account does not have a supported organisation workspace role.');
+    }
+    if (expectedRole && resolvedRole !== expectedRole) {
+      authService.clearLocalSession();
+      setUser(null);
+      setSelectedRole(null);
+      return { ...response, user: userData, role: resolvedRole };
+    }
+    setUser(userData);
+    setSelectedRole(resolvedRole);
+    return { ...response, user: userData, role: resolvedRole };
   }, []);
 
   const register = useCallback(async (userData) => {
@@ -168,15 +243,28 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await authService.logout();
-    setUser(null);
-    setSelectedRole(null);
-    window.location.href = routes.auth.login;
-  }, []);
+    try {
+      await authService.logout();
+    } finally {
+      setUser(null);
+      setSelectedRole(null);
+      navigate(routes.auth.login, { replace: true });
+    }
+  }, [navigate]);
 
   const updateUser = useCallback((userData) => {
     setUser(prev => prev ? { ...prev, ...userData } : null);
   }, []);
+
+  const updateProfile = useCallback(async (data) => {
+    const response = await authService.updateProfile(data);
+    const userData = response.user || response;
+    updateUser(userData);
+    if (userData.role || userData.organisationRole) setSelectedRole(resolveFrontendRole(userData));
+    return response;
+  }, [updateUser]);
+
+  const changePassword = useCallback((data) => authService.changePassword(data), []);
 
   const hasPermission = useCallback((routeName) => {
     if (!selectedRole) return false;
@@ -198,13 +286,17 @@ export function AuthProvider({ children }) {
     user,
     loading,
     selectedRole,
-    setSelectedRole: setRole,
     isAuthenticated: !!user,
     login,
+    loginNgo,
     register,
     logout,
     updateUser,
+    updateProfile,
+    changePassword,
+    error: null,
     refreshAuth: initAuth,
+    checkAuth: initAuth,
     hasPermission,
     canAccess,
     isAdmin,

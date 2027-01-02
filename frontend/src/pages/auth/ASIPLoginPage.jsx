@@ -52,21 +52,10 @@ export function ASIPLoginPage() {
     try {
       // Call backend login API
       const response = await login({ email, password }, selectedRole);
-      const userData = response.user;
-
-      // Map backend role to frontend role
-      const backendToFrontendRole = {
-        'ORG_ADMIN': 'ngo_admin',
-        'FINANCE_OFFICER': 'finance_officer',
-        'PROGRAMME_MANAGER': 'programme_manager',
-        'SUPERVISOR': 'supervisor',
-        'FIELD_WORKER': 'field_worker',
-        'USER': 'ngo_admin',
-      };
-      const actualUserRole = backendToFrontendRole[userData?.role] || 'ngo_admin';
+      const actualUserRole = response.role;
 
       // SECURITY CHECK: Verify selected role matches actual user role
-      if (selectedRole !== actualUserRole) {
+      if (!actualUserRole || selectedRole !== actualUserRole) {
         const roleLabels = {
           'ngo_admin': 'NGO Administrator',
           'finance_officer': 'Finance Officer',
@@ -75,7 +64,7 @@ export function ASIPLoginPage() {
           'field_worker': 'Field Worker',
         };
         const selectedLabel = roleLabels[selectedRole] || selectedRole;
-        const actualLabel = roleLabels[actualUserRole] || actualUserRole;
+        const actualLabel = roleLabels[actualUserRole] || 'an unassigned workspace';
 
         setShowError(true);
         setErrorMessage(
