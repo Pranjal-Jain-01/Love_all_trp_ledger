@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
 import apiClient from '../../services/api';
-import { Skeleton, ScaleIn, StaggeredList } from '../../components/animations';
+import { ScaleIn, StaggeredList } from '../../components/animations';
+import { DetailPageSkeleton } from '@/components/skeletons';
 
 // Ledger Receipt Page - Prototype
 // Displays a receipt proving ledger inclusion of a simulated event.
@@ -102,8 +103,7 @@ export function LedgerReceiptPage() {
         ]}
       >
         <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-          <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
-          <p className="font-body text-body-md text-on-surface-variant">Loading receipt…</p>
+          <DetailPageSkeleton />
         </div>
       </PageLayout>
     );

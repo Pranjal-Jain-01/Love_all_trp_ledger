@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../../hooks/useApi';
 import { publicService } from '../../services/public/public.service';
 import { routes } from '../../routes';
+import { DashboardSkeleton } from '@/components/skeletons';
 
 const EMPTY_MESSAGE = 'No data to show for now';
 
@@ -135,14 +136,7 @@ export function PublicDashboardPage() {
   });
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col items-center justify-center py-gutter-xl">
-        <div className="flex flex-col items-center justify-center gap-gutter-md min-h-[200px]">
-          <span className="material-symbols-outlined text-[48px] text-umber" aria-hidden="true">history</span>
-          <p className="font-body text-body-md text-on-surface-variant">Loading public transparency data…</p>
-        </div>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   return (
@@ -161,7 +155,7 @@ export function PublicDashboardPage() {
               <span className="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
             </button>
 
-            <Link to={routes.public.home} className="flex items-center gap-gutter-sm shrink-0">
+            <Link to={routes.public.dashboard} className="flex items-center gap-gutter-sm shrink-0">
               <div className="w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0" aria-hidden="true">
                 <span className="material-symbols-outlined text-[18px] text-on-primary">account_balance</span>
               </div>
@@ -174,7 +168,7 @@ export function PublicDashboardPage() {
 
           <nav aria-label="Public transparency navigation" className="hidden md:flex items-center gap-1">
             <Link
-              to={routes.public.home}
+              to={routes.public.dashboard}
               aria-current="page"
               className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md whitespace-nowrap"
             >
@@ -193,7 +187,7 @@ export function PublicDashboardPage() {
               Traceability Explorer
             </Link>
             <Link
-              to={routes.public.grants}
+              to={routes.public.ledger}
               className="px-gutter-md py-2 rounded text-umber-container/85 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors whitespace-nowrap"
             >
               Expense Explorer
@@ -214,10 +208,10 @@ export function PublicDashboardPage() {
           hidden={!isMobileMenuOpen}
           className="border-t border-on-umber/10 bg-umber px-gutter-md py-3 flex flex-col gap-1"
         >
-          <Link to={routes.public.home} aria-current="page" className="px-3 py-2 rounded bg-primary text-on-primary font-label text-label-md whitespace-nowrap">Public Dashboard</Link>
+          <Link to={routes.public.dashboard} aria-current="page" className="px-3 py-2 rounded bg-primary text-on-primary font-label text-label-md whitespace-nowrap">Public Dashboard</Link>
           <Link to={routes.public.ledger} className="px-3 py-2 rounded text-umber-container/85 hover:bg-umber-hover font-label text-label-md whitespace-nowrap">Public Ledger</Link>
           <Link to={routes.public.traceability} className="px-3 py-2 rounded text-umber-container/85 hover:bg-umber-hover font-label text-label-md whitespace-nowrap">Traceability Explorer</Link>
-          <Link to={routes.public.grants} className="px-3 py-2 rounded text-umber-container/85 hover:bg-umber-hover font-label text-label-md whitespace-nowrap">Expense Explorer</Link>
+          <Link to={routes.public.ledger} className="px-3 py-2 rounded text-umber-container/85 hover:bg-umber-hover font-label text-label-md whitespace-nowrap">Expense Explorer</Link>
         </div>
       </header>
 

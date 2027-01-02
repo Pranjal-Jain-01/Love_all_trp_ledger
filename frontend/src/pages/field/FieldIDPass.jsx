@@ -5,6 +5,7 @@ import { useOrganisationContext } from '../../context/OrganisationContext';
 import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
 import DataError from '../../components/common/DataError';
+import { ProfileSkeleton } from '@/components/skeletons';
 
 // Field Worker ID Pass Page
 // Digital identity card for field workers. Printable and follows the
@@ -52,14 +53,7 @@ export function FieldIDPass() {
   const passClass = `${basePassClass} ${printing ? 'h-[297mm] w-[210mm] mx-auto break-inside-avoid' : 'max-h-[560px] aspect-[0.71]'}`;
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-        <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
-          hourglass_empty
-        </span>
-        <p className="font-body text-body-md text-on-surface-variant">Loading ID Pass…</p>
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
   if (error) {
@@ -203,6 +197,7 @@ export function FieldIDPass() {
               </button>
               <button
                 type="button"
+                onClick={handlePrint}
                 className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[18px]">save</span>

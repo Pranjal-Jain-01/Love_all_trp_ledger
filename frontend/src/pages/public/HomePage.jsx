@@ -7,7 +7,8 @@ import { routes } from '../../routes';
 import { useApi } from '../../hooks/useApi';
 import { publicService } from '../../services/public/public.service';
 import DataError from '../../components/common/DataError';
-import { SlideUp, Skeleton, StaggeredList } from '../../components/animations';
+import { SlideUp, StaggeredList } from '../../components/animations';
+import { CardGridSkeleton } from '@/components/skeletons';
 
 export function HomePage() {
   // Load public stats and programmes from the backend.
@@ -60,7 +61,7 @@ export function HomePage() {
             <Link to={routes.auth.register} className="btn btn-primary btn-lg">
               Get Started
             </Link>
-            <Link to={routes.public.programmes} className="btn btn-outline btn-lg">
+            <Link to={routes.public.dashboard} className="btn btn-outline btn-lg">
               Browse Programmes
             </Link>
           </div>
@@ -110,12 +111,7 @@ export function HomePage() {
       <section className="stats">
         <div className="container">
           {loading ? (
-            <div className="stats-grid">
-              <div className="stat"><Skeleton width="72px" height="24px" /></div>
-              <div className="stat"><Skeleton width="96px" height="16px" /></div>
-              <div className="stat"><Skeleton width="80px" height="24px" /></div>
-              <div className="stat"><Skeleton width="64px" height="16px" /></div>
-            </div>
+            <CardGridSkeleton cardCount={4} />
           ) : (
             <div className="stats-grid">
               <div className="stat">

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { SlideUp, StaggeredList, ScaleIn, Skeleton } from '../../components/animations';
+import { SlideUp, StaggeredList, ScaleIn } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
 
 export function FinanceContributionsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -700,11 +701,7 @@ export function FinanceContributionsPage() {
 
             {currentViewState === 'loading' && (
               <div id="loading-state" className="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
-                <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
-                <p className="font-title text-title-md text-umber">Loading contribution records...</p>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  Fetching classified incoming receipts and purpose pool balances.
-                </p>
+                <TableSkeleton rowCount={4} />
               </div>
             )}
 

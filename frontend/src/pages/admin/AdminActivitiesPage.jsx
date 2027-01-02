@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { StaggeredList } from '../../components/animations';
+import { ActivityListSkeleton } from '@/components/skeletons';
 
 /**
  * AdminActivitiesPage - Activity Management page for NGO Admin
@@ -608,9 +609,7 @@ export function AdminActivitiesPage() {
 
         {/* Loading State */}
         <div id="loading-state" className={`p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm ${currentViewState === 'loading' ? '' : 'hidden'}`}>
-          <span className="material-symbols-outlined text-[28px] text-primary animate-spin" aria-hidden="true">progress_activity</span>
-          <p className="font-title text-title-md text-umber">Loading activity records...</p>
-          <p className="font-body text-body-sm text-on-surface-variant">Synchronising operational submissions and supervisor verification statuses.</p>
+          <ActivityListSkeleton itemCount={4} />
         </div>
 
         {/* Error State */}

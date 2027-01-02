@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../../services/api';
 import { StaggeredList } from '../../components/animations';
 import { PageLayout } from '../../components/layout/PageLayout';
+import { TableSkeleton } from '@/components/skeletons';
 import { routes } from '../../routes';
 
 // Supervisor Verification Queue
@@ -31,6 +32,7 @@ function RecordCard({ record, index, verifying, onVerify }) {
   const recordId = record.recordId || record.record_id || '—';
   const isVerifying = verifying.has(recordId);
   const hasPhoto = Boolean(record.photoAsset);
+  const [inspecting, setInspecting] = useState(false);
   // Backend returns jobId/location/mealCount/photoAsset in camelCase.
   // Worker attribution comes from meal_record_authorizations (submitted_by_id);
   // the serializer omits personal details, so we fall back to a generic label.
@@ -42,11 +44,13 @@ function RecordCard({ record, index, verifying, onVerify }) {
   const approvalState = record.approvalState || 'pending';
 
   const handleInspect = () => {
-    // Prototype: open the standalone Activity Inspection & Sign-Off page for this record.
-    window.location.href = `/supervisor-review/SupervisorReview.html?record=${encodeURIComponent(recordId)}`;
+    // Open an in-page review drawer using the existing record data instead of
+    // navigating to a standalone HTML file (no such route is registered).
+    setInspecting(true);
   };
 
   return (
+    <>
     <article
       className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg hover:bg-surface-container-low/50 hover:border-primary/40 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-gutter-md"
       style={{ animationDelay: `${index * 40}ms`, animation: 'slideUp 0.4s ease-out forwards', opacity: '0' }}
@@ -117,6 +121,56 @@ function RecordCard({ record, index, verifying, onVerify }) {
         </div>
       </div>
     </article>
+
+    {/* In-page record inspection drawer (replaces standalone SupervisorReview.html) */}
+    {inspecting && (
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setInspecting(false)}>
+        <div className="bg-surface rounded-xl max-w-md w-full max-h-[75vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+          <div className="p-4 border-b border-border flex items-center justify-between">
+            <h3 className="font-headline text-headline-sm text-umber">Record Inspection</h3>
+            <button className="btn btn-ghost" onClick={() => setInspecting(false)}>✕</button>
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-on-surface-variant">Record ID</p>
+                <p className="font-mono text-mono-sm text-umber">{recordId}</p>
+              </div>
+              <div>
+                <p className="text-on-surface-variant">Worker</p>
+                <p className="font-medium text-umber">{workerName}</p>
+              </div>
+              <div>
+                <p className="text-on-surface-variant">Programme</p>
+                <p className="font-medium text-umber">{programme}</p>
+              </div>
+              <div>
+                <p className="text-on-surface-variant">Location</p>
+                <p className="font-medium text-umber">{location}</p>
+              </div>
+              <div>
+                <p className="text-on-surface-variant">Meals</p>
+                <p className="font-mono text-mono-sm text-umber tabular-nums">{meals}</p>
+              </div>
+              <div>
+                <p className="text-on-surface-variant">Photo on file</p>
+                <p className="font-medium text-umber">{hasPhoto ? 'Yes' : 'No'}</p>
+              </div>
+            </div>
+            <div>
+              <p className="text-on-surface-variant text-sm">Approval State</p>
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-label text-label-sm ${approvalState === 'approved' ? 'bg-success-container text-on-success-container' : approvalState === 'rejected' ? 'bg-error-container text-on-error-container' : 'bg-warning-container text-on-warning-container'}`}>
+                {approvalState.replace('_', ' ')}
+              </span>
+            </div>
+            <div className="pt-4 border-t border-border flex gap-2 justify-end">
+              <button className="btn btn-secondary" onClick={() => setInspecting(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+  </>
   );
 }
 
@@ -260,10 +314,7 @@ export function SupervisorVerificationQueue() {
 
         {/* Loading / empty / queue list */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center py-gutter-xl">
-            <span className="material-symbols-outlined text-[32px] text-primary animate-ping-small" aria-hidden="true">refresh</span>
-            <p className="mt-gutter-md font-body text-body-md text-on-surface-variant">Loading verification queue…</p>
-          </div>
+          <TableSkeleton rowCount={4} />
         ) : records.length === 0 ? (
           <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-gutter-lg">
             <div className="flex flex-col items-center justify-center text-center py-gutter-lg">

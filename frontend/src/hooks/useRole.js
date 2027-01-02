@@ -33,7 +33,7 @@ const PERMISSIONS = {
   'doc:share': ['reviewer', 'manager', 'admin', 'superadmin'],
 
   // Contribution permissions
-  'contrib:create': ['member', 'contributor', 'reviewer', 'manager', 'admin', 'superadmin'],
+  'contrib:create': ['member', 'contributor', 'reviewer', 'manager', 'admin', 'superadmin', 'ngo_admin', 'finance_officer'],
   'contrib:read': ['viewer', 'member', 'contributor', 'reviewer', 'manager', 'admin', 'superadmin'],
   'contrib:update': ['contributor', 'reviewer', 'manager', 'admin', 'superadmin'],
   'contrib:submit': ['contributor', 'reviewer', 'manager', 'admin', 'superadmin'],

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
-import { StaggeredList, Skeleton } from '../../components/animations';
+import { StaggeredList } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
 
 // Admin User Management Page
 // NGO Administrator - Table view for managing users across the organisation
@@ -239,10 +240,7 @@ export function AdminUsersPage() {
               <p className="font-body text-body-md text-on-surface-variant">Manage user accounts, roles, and access across your organisation.</p>
             </div>
           </div>
-          <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
-            <Skeleton width="40px" height="40px" radius="full" className="mx-auto mb-4" />
-            <p className="font-body text-body-md text-on-surface-variant">Loading users...</p>
-          </div>
+          <TableSkeleton rowCount={4} />
         </div>
       </PageLayout>
     );

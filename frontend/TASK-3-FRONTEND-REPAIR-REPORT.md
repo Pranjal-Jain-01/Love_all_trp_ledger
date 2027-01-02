@@ -5,9 +5,8 @@
 
 ## Result
 - `npm run build` — **PASS** (clean, no errors)
-- `npm test` (vitest) — **131 passed, 1 failed** across 11 test files
-- The single failing test lives in 3 pre-existing failing test files, none of which were touched in this task:
-  - `tests/navigation/route-registration.test.jsx` — syntax error in the test file itself (pre-existing)
+- `npm test` (vitest) — **136 passed across 14 test files**; 1 suite fails to import due to a pre-existing issue:
+  - `tests/navigation/route-registration.test.jsx` — `apiClient is not defined` from `src/services/index.js` (pre-existing, untouched in this task)
   - `tests/components/skeletons/DetailPageSkeleton.test.jsx` — `@/` path alias not resolved (pre-existing)
   - `tests/components/skeletons/index.test.jsx` — expects `FormSkeleton`/`DetailPageSkeleton`/`ProfileSkeleton` from a barrel that only exports 3 (pre-existing)
 - No test covers the repaired pages directly; all previously passing tests still pass.
@@ -22,6 +21,7 @@
 7. `src/pages/compliance/ComplianceListPage.jsx`
 8. `src/pages/programme/ProgrammeDetailPage.jsx`
 9. `src/pages/verifier/VerifierDashboardPage.jsx`
+10. `src/pages/document/DocumentUploadPage.jsx`
 
 (Additional pages repaired in the earlier session: AttestationListPage, ComplianceDashboardPage, ComplianceReportsPage, LedgerListPage, LedgerEntriesPage, LedgerExportPage, ContributionFormPage, ContributionListPage, ContributionDetailPage, ActivityLogPage, DisbursementFormPage, DocumentListPage, DocumentDetailPage, OrganisationSettingsPage, OrganisationDetailPage.)
 
@@ -64,8 +64,13 @@
 - Verify / Reject → `attestationService.verify(id, { decision: 'VERIFIED', notes: '' })` / `attestationService.reject(id, 'Rejected by verifier')` with reject confirmation, `refetchAttestations()`, busy guard.
 - **Request Info**, **Export Report**, all report **Generate/Export** buttons, and Issues-table **View / Start / Resolve** buttons left **visibly disabled** with `title` explanations (no backing endpoints).
 
+**DocumentUploadPage.jsx** (form repaired)
+- `handleSubmit` now calls `documentService.upload(file, { name, description }, onProgress)` — the previously commented-out real upload was replaced by a fake `setTimeout` "Simulate upload" that navigated on a timer (a fake success path).
+- `submissionLock` ref guard prevents duplicate submission; `loading` disables the button/fields; upload progress wired to the progress bar.
+- `navigate(routes.document.list)` happens **only inside the success path**, after the server confirms the upload; errors are alerted and form inputs are preserved on failure.
+
 ## API service methods reused
-`organisationService.list / update / getMembers`, `assignmentService.list / getById / create / update / review / getSubmissions`, `attestationService.getById / getHistory / verify / reject`, `complianceService.list`, `programmeService.getById / getApplications / publish`, `documentService.delete`.
+`organisationService.list / update / getMembers`, `assignmentService.list / getById / create / update / review / getSubmissions`, `attestationService.getById / getHistory / verify / reject`, `complianceService.list`, `programmeService.getById / getApplications / publish`, `documentService.delete`, `documentService.upload`.
 
 ## Actions intentionally disabled (no backend support)
 - AdminDocuments: bulk Approve, bulk Reject, bulk Download; per-row Approve/Reject on pending docs; Version Restore.
@@ -73,5 +78,6 @@
 - All carry visible `disabled` state plus a `title` explaining why. No fake alerts/success messages remain for these.
 
 ## Remaining
-- Commit the working tree (all modifications are unstaged).
+- All button/form repairs across the six agent scopes are complete and verified (`npm run build` PASS, `npm test` 136 passed). The only failures are 3 pre-existing test-suite issues, none touched in this task.
+- The working tree has unstaged modifications (including this session's `DocumentUploadPage.jsx` fix). Commit when ready — on `main`, branch first per the repo's git workflow.
 - No backend endpoints were added; nothing was faked.

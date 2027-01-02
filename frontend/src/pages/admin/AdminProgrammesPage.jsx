@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { programmeService } from '../../services/programme/programme.service';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { StaggeredList, ScaleIn } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
 
 const INITIAL_FORM = {
   name: '',
@@ -205,72 +206,69 @@ export function AdminProgrammesPage() {
         </ScaleIn>
       )}
 
-      {/* Stacked: Full-Width Dynamic Programme Table */}
-      <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-surface-container-low border-b border-outline-variant">
-            <tr>
-              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">ID</th>
-              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Programme Name</th>
-              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Status</th>
-              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Approved Budget</th>
-              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Period</th>
-              <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-outline-variant">
-            {loading ? (
+      {loading ? (
+        <TableSkeleton rowCount={4} />
+      ) : (
+        <section className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-surface-container-low border-b border-outline-variant">
               <tr>
-                <td colSpan={6} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
-                  Loading programmes...
-                </td>
+                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">ID</th>
+                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Programme Name</th>
+                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Status</th>
+                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Approved Budget</th>
+                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Period</th>
+                <th scope="col" className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Action</th>
               </tr>
-            ) : programmes.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
-                  No programmes found. Create one below.
-                </td>
-              </tr>
-            ) : (
-              programmes.map((prog, i) => {
-                const isSelected = selectedProgramme?.id === prog.id;
-                const shortId = prog.id.substring(0, 8);
-                const period = prog.startDate && prog.endDate
-                  ? `${formatDate(prog.startDate)} - ${formatDate(prog.endDate)}`
-                  : 'Not set';
-                return (
-                  <tr
-                    key={prog.id}
-                    onClick={() => setSelectedProgramme(prog)}
-                    className={`cursor-pointer transition-colors hover:bg-primary-container/15 ${
-                      isSelected ? 'bg-primary-container/25' : ''
-                    }`} animate-slide-up
-                    style={{ animationDelay: `${i * 50}ms` }}
-                  >
-                    <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">{shortId}</td>
-                    <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">{prog.name}</td>
-                    <td className="px-gutter-md py-3">
-                      <span className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${getStatusClass(prog.status)}`}>
-                        {prog.status}
-                      </span>
-                    </td>
-                    <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR {formatINR(prog.budget)}</td>
-                    <td className="px-gutter-md py-3 font-body text-body-sm text-on-surface-variant">{period}</td>
-                    <td className="px-gutter-md py-3 text-right">
-                      <a
-                        href={`/admin-programmes/${prog.id}/edit`}
-                        className="font-label text-label-sm text-primary hover:underline"
-                      >
-                        Edit
-                      </a>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </section>
+            </thead>
+            <tbody className="divide-y divide-outline-variant">
+              {programmes.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-gutter-md py-6 text-center text-on-surface-variant font-body text-body-md">
+                    No programmes found. Create one below.
+                  </td>
+                </tr>
+              ) : (
+                programmes.map((prog, i) => {
+                  const isSelected = selectedProgramme?.id === prog.id;
+                  const shortId = prog.id.substring(0, 8);
+                  const period = prog.startDate && prog.endDate
+                    ? `${formatDate(prog.startDate)} - ${formatDate(prog.endDate)}`
+                    : 'Not set';
+                  return (
+                    <tr
+                      key={prog.id}
+                      onClick={() => setSelectedProgramme(prog)}
+                      className={`cursor-pointer transition-colors hover:bg-primary-container/15 ${
+                        isSelected ? 'bg-primary-container/25' : ''
+                      }`} animate-slide-up
+                      style={{ animationDelay: `${i * 50}ms` }}
+                    >
+                      <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber">{shortId}</td>
+                      <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">{prog.name}</td>
+                      <td className="px-gutter-md py-3">
+                        <span className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${getStatusClass(prog.status)}`}>
+                          {prog.status}
+                        </span>
+                      </td>
+                      <td className="px-gutter-md py-3 font-mono text-mono-sm text-umber tabular-nums">INR {formatINR(prog.budget)}</td>
+                      <td className="px-gutter-md py-3 font-body text-body-sm text-on-surface-variant">{period}</td>
+                      <td className="px-gutter-md py-3 text-right">
+                        <a
+                          href={`/admin-programmes/${prog.id}/edit`}
+                          className="font-label text-label-sm text-primary hover:underline"
+                        >
+                          Edit
+                        </a>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {/* Stacked: Create Programme Form */}
       <section className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">

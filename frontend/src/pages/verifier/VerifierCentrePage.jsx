@@ -6,6 +6,7 @@ import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
 import DataError from '../../components/common/DataError';
 import { formatDate } from '../../utils/helpers';
+import { ActivityListSkeleton } from '@/components/skeletons';
 
 // Verifier navigation items
 const verifierNavigationItems = [
@@ -135,7 +136,7 @@ export function VerifierCentrePage() {
         {error ? (
           <DataError onRetry={refetch} />
         ) : loading ? (
-          <div className="py-20 text-center text-on-surface-variant">Loading verification centre data...</div>
+          <ActivityListSkeleton itemCount={4} />
         ) : (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">

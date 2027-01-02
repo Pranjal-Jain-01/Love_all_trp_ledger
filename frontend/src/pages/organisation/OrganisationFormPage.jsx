@@ -73,126 +73,176 @@ export function OrganisationFormPage() {
     }
   };
 
+  const inputClasses = (errorKey) =>
+    `w-full px-3 py-2 rounded-md bg-surface-container-lowest border text-body-sm text-on-surface placeholder:text-on-surface-variant/60
+     ${errors[errorKey] ? 'border-error/70 focus:border-error' : 'border-outline-variant focus:border-primary'}
+     focus:outline-none focus-visible:ring-2 focus-visible:ring-${errors[errorKey] ? 'error/30' : 'primary/20'}
+     disabled:bg-surface-container-low disabled:text-on-surface-variant/60 disabled:cursor-not-allowed
+     transition-colors duration-150`;
+
   return (
     <SlideUp duration={500} delay={60}>
-      <div className="page organisation-form-page">
-      <div className="page-header">
-        <Link to={routes.organisation.list} className="back-link">← Back</Link>
-        <h1>{isEdit ? 'Edit Organisation' : 'Create Organisation'}</h1>
-      </div>
-
-      <ScaleIn duration={400} delay={50}>
-        <div className="card">
-        <div className="card-body">
-          {error && <div className="alert alert-error">{error}</div>}
-
-          <form onSubmit={handleSubmit} className="form">
-            <div className="form-group">
-              <label htmlFor="name">Organisation Name *</label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                className={errors.name ? 'error' : ''}
-                placeholder="Enter organisation name"
-                disabled={loading || ctxLoading}
-              />
-              {errors.name && <span className="error-message">{errors.name}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="description">Description</label>
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                className={errors.description ? 'error' : ''}
-                placeholder="Describe your organisation"
-                rows={4}
-                disabled={loading || ctxLoading}
-              />
-              {errors.description && <span className="error-message">{errors.description}</span>}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="website">Website</label>
-              <input
-                type="url"
-                id="website"
-                name="website"
-                value={formData.website}
-                onChange={handleChange}
-                className={errors.website ? 'error' : ''}
-                placeholder="https://example.com"
-                disabled={loading || ctxLoading}
-              />
-              {errors.website && <span className="error-message">{errors.website}</span>}
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="address">Address</label>
-                <input
-                  type="text"
-                  id="address"
-                  name="address"
-                  value={formData.address}
-                  onChange={handleChange}
-                  className="form-control"
-                  placeholder="123 Main St, City, Country"
-                  disabled={loading || ctxLoading}
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="phone">Phone</label>
-                <input
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  className="form-control"
-                  placeholder="+1 (555) 123-4567"
-                  disabled={loading || ctxLoading}
-                />
+      <div className="min-h-screen bg-surface py-gutter-xl px-gutter-md sm:px-gutter-lg">
+        <CardShell>
+          <div className="p-gutter-lg pb-gutter-sm">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-gutter-md">
+              <div>
+                <Link
+                  to={routes.organisation.list}
+                  className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-umber hover:text-primary hover:underline transition-colors duration-150 mb-gutter-sm"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                  ← Back
+                </Link>
+                <h1 className="font-headline text-headline-lg text-umber mb-gutter-xs">{isEdit ? 'Edit Organisation' : 'Create Organisation'}</h1>
               </div>
             </div>
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="email">Contact Email</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                className="form-control"
-                placeholder="contact@example.com"
-                disabled={loading || ctxLoading}
-              />
-            </div>
+          <div className="p-gutter-lg">
+            {error && (
+              <div className="mb-gutter-lg rounded-md bg-error-container border border-error/30 p-gutter-md text-on-error-container" role="alert" aria-live="polite">
+                {error}
+              </div>
+            )}
 
-            <div className="form-actions">
-              <Link to={routes.organisation.list} className="btn btn-secondary">
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={loading || ctxLoading}
-              >
-                {loading ? (isEdit ? 'Updating...' : 'Creating...') : (isEdit ? 'Update' : 'Create')}
-              </button>
-            </div>
-          </form>
-        </div>
+            <form onSubmit={handleSubmit} className="space-y-gutter-lg">
+              <ScaleIn duration={400} delay={100}>
+                <div className="form-group">
+                  <label htmlFor="name" className="block mb-gutter-xs font-label text-label-md text-umber">
+                    Organisation Name <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    className={inputClasses('name')}
+                    placeholder="Enter organisation name"
+                    disabled={loading || ctxLoading}
+                  />
+                  {errors.name && (
+                    <span className="mt-gutter-xs block font-body text-xs text-error">{errors.name}</span>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="description" className="block mb-gutter-xs font-label text-label-md text-umber">
+                    Description
+                  </label>
+                  <textarea
+                    id="description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    className={inputClasses('description')}
+                    placeholder="Describe your organisation"
+                    rows={4}
+                    disabled={loading || ctxLoading}
+                  />
+                  {errors.description && (
+                    <span className="mt-gutter-xs block font-body text-xs text-error">{errors.description}</span>
+                  )}
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="website" className="block mb-gutter-xs font-label text-label-md text-umber">
+                    Website
+                  </label>
+                  <input
+                    type="url"
+                    id="website"
+                    name="website"
+                    value={formData.website}
+                    onChange={handleChange}
+                    className={inputClasses('website')}
+                    placeholder="https://example.com"
+                    disabled={loading || ctxLoading}
+                  />
+                  {errors.website && (
+                    <span className="mt-gutter-xs block font-body text-xs text-error">{errors.website}</span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+                  <div className="form-group">
+                    <label htmlFor="address" className="block mb-gutter-xs font-label text-label-md text-umber">
+                      Address
+                    </label>
+                    <input
+                      type="text"
+                      id="address"
+                      name="address"
+                      value={formData.address}
+                      onChange={handleChange}
+                      className={inputClasses('address')}
+                      placeholder="123 Main St, City, Country"
+                      disabled={loading || ctxLoading}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label htmlFor="phone" className="block mb-gutter-xs font-label text-label-md text-umber">
+                      Phone
+                    </label>
+                    <input
+                      type="tel"
+                      id="phone"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      className={inputClasses('phone')}
+                      placeholder="+1 (555) 123-4567"
+                      disabled={loading || ctxLoading}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="email" className="block mb-gutter-xs font-label text-label-md text-umber">
+                    Contact Email
+                  </label>
+                  <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    className={inputClasses('email')}
+                    placeholder="contact@example.com"
+                    disabled={loading || ctxLoading}
+                  />
+                </div>
+              </ScaleIn>
+
+              <div className="flex gap-gutter-sm pt-gutter-md">
+                <Link
+                  to={routes.organisation.list}
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-surface-container-low text-umber font-label text-label-md px-4 py-2 hover:bg-surface-container-low/90 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                >
+                  Cancel
+                </Link>
+                <button
+                  type="submit"
+                  className="rounded-md bg-primary text-on-primary font-label text-label-md px-4 py-2 hover:bg-primary-hover disabled:bg-primary/50 disabled:cursor-not-allowed transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                  disabled={loading || ctxLoading}
+                >
+                  {loading ? (isEdit ? 'Updating...' : 'Creating...') : (isEdit ? 'Update' : 'Create')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </CardShell>
       </div>
-      </ScaleIn>
-    </div>
     </SlideUp>
+  );
+}
+
+function CardShell({ children }) {
+  return (
+    <div className="max-w-md mx-auto bg-surface-container-lowest rounded-md border border-outline-variant shadow-sm overflow-hidden">
+      {children}
+    </div>
   );
 }
 

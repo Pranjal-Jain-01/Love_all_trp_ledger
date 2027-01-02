@@ -9,11 +9,13 @@ import { formatDate, formatCurrency } from '../../utils/helpers';
 import { useApi } from '../../hooks/useApi';
 import { publicService } from '../../services/public/public.service';
 import DataError from '../../components/common/DataError';
-import { SlideUp, StaggeredList, Skeleton } from '../../components/animations';
+import { SlideUp, StaggeredList } from '../../components/animations';
+import { CardGridSkeleton } from '@/components/skeletons';
 
 export function PublicProgrammesPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('published');
+  const [selectedProg, setSelectedProg] = useState(null);
 
   // Fetch programmes from the backend.
   const {
@@ -62,11 +64,7 @@ export function PublicProgrammesPage() {
             {error ? (
               <DataError onRetry={refetch} />
             ) : loading ? (
-              <div className="programmes-grid">
-                <Skeleton width="100%" height="170px" radius="8px" />
-                <Skeleton width="100%" height="170px" radius="8px" />
-                <Skeleton width="100%" height="170px" radius="8px" />
-              </div>
+              <CardGridSkeleton cardCount={3} />
             ) : filtered.length === 0 ? (
               <div className="empty-state">
                 <p>No programmes found</p>
@@ -74,7 +72,7 @@ export function PublicProgrammesPage() {
             ) : (
               <StaggeredList stagger={70}>
                 {filtered.map(prog => (
-                  <Link key={prog.id} to={routes.public.programmes} className="programme-card">
+                  <div key={prog.id} className="programme-card" onClick={() => setSelectedProg(prog)} style={{ cursor: 'pointer' }}>
                     <div className="programme-card-header">
                       <h3>{prog.title}</h3>
                       <span className={`badge badge-${prog.status === 'published' ? 'success' : 'secondary'}`}>
@@ -88,15 +86,70 @@ export function PublicProgrammesPage() {
                     </div>
                     <div className="programme-footer">
                       <span>{prog.organisationName}</span>
-                      <span className="btn btn-sm btn-outline">View Details</span>
+                      <button
+                        className="btn btn-sm btn-outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedProg(prog);
+                        }}
+                      >
+                        View Details
+                      </button>
                     </div>
-                  </Link>
+                  </div>
                 ))}
               </StaggeredList>
             )}
           </div>
         </main>
       </SlideUp>
+
+      {/* In-page programme detail drawer (no registered /public-programmes/:id route) */}
+      {selectedProg && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedProg(null)}>
+          <div className="bg-surface rounded-xl max-w-md w-full max-h-[75vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="p-4 border-b border-border flex items-center justify-between">
+              <h3 className="font-headline text-headline-sm text-umber">Programme Details</h3>
+              <button className="btn btn-ghost" onClick={() => setSelectedProg(null)}>✕</button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-on-surface-variant">Status</p>
+                  <p className="font-medium text-umber">{selectedProg.status}</p>
+                </div>
+                <div>
+                  <p className="text-on-surface-variant">Organisation</p>
+                  <p className="font-medium text-umber">{selectedProg.organisationName}</p>
+                </div>
+                <div>
+                  <p className="text-on-surface-variant">Budget</p>
+                  <p className="font-mono text-mono-sm text-umber tabular-nums">{formatCurrency(selectedProg.totalBudget, selectedProg.currency)}</p>
+                </div>
+                <div>
+                  <p className="text-on-surface-variant">Currency</p>
+                  <p className="font-mono text-mono-sm text-umber">{selectedProg.currency}</p>
+                </div>
+                <div>
+                  <p className="text-on-surface-variant">Application Starts</p>
+                  <p className="font-mono text-mono-sm text-umber">{formatDate(selectedProg.applicationStartDate)}</p>
+                </div>
+                <div>
+                  <p className="text-on-surface-variant">Application Ends</p>
+                  <p className="font-mono text-mono-sm text-umber">{formatDate(selectedProg.applicationEndDate)}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-on-surface-variant text-sm">Description</p>
+                <p className="font-medium text-umber">{selectedProg.shortDescription || selectedProg.description || 'No description'}</p>
+              </div>
+              <div className="pt-4 border-t border-border flex gap-2 justify-end">
+                <button className="btn btn-secondary" onClick={() => setSelectedProg(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

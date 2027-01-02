@@ -8,6 +8,7 @@ import DataError from '../../components/common/DataError';
 import { routes } from '../../routes';
 import { useApi } from '../../hooks/useApi';
 import { StaggeredList, ScaleIn } from '../../components/animations';
+import { FormSkeleton } from '@/components/skeletons';
 
 // Field Entry Page - Meal Distribution Record Entry & Supervisor Approval
 //
@@ -458,15 +459,6 @@ export function FieldEntryPage() {
     { label: 'Meal Entry' },
   ];
 
-  const loader = (label) => (
-    <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-      <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
-        hourglass_empty
-      </span>
-      <p className="font-body text-body-md text-on-surface-variant">{label}</p>
-    </div>
-  );
-
   const roleSwitchBanner = (
     <section
       aria-label="Role switch"
@@ -524,10 +516,10 @@ export function FieldEntryPage() {
       ]}
     >
       {authLoading ? (
-        loader('Loading Field Entry…')
+        <FormSkeleton />
       ) : view === 'supervisor' ? (
         supervisorLoading ? (
-          loader('Loading Supervisor Review…')
+          <FormSkeleton />
         ) : supervisorError ? (
           <DataError onRetry={refetchSupervisor} />
         ) : (

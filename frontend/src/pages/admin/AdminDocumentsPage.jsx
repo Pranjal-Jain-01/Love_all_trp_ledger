@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
-import { StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
+import { StaggeredList, ScaleIn } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
 import { documentService } from '../../services/document/document.service';
 import { organisationService } from '../../services/organisation/organisation.service';
 import { programmeService } from '../../services/programme/programme.service';
@@ -298,9 +299,18 @@ export function AdminDocumentsPage() {
   // Bulk actions
   const handleBulkAction = async (action) => {
     if (selectedIds.size === 0) return;
-    // TODO: Implement bulk API calls
-    alert(`Bulk ${action} ${selectedIds.size} documents - implement API call`);
-    setSelectedIds(new Set());
+    if (action === 'delete') {
+      if (!window.confirm(`Delete ${selectedIds.size} selected document(s)?`)) return;
+      try {
+        await Promise.all([...selectedIds].map(id => documentService.delete(id)));
+        setSelectedIds(new Set());
+        await fetchDocuments();
+      } catch (err) {
+        alert(err.message || 'Failed to delete selected documents');
+      }
+      return;
+    }
+    // No backend endpoint exists for bulk approve/reject/download; those buttons stay disabled.
   };
 
   // Upload handlers
@@ -456,7 +466,7 @@ export function AdminDocumentsPage() {
                     <p className="font-medium text-umber">Version {v}</p>
                     <p className="text-sm text-on-surface-variant">Updated by {doc.uploadedBy?.name || doc.uploadedById} • {formatDate(doc.updatedAt || doc.createdAt)}</p>
                   </div>
-                  {v !== doc.version && <button className="btn btn-ghost btn-sm" disabled>Restore</button>}
+                  {v !== doc.version && <button className="btn btn-ghost btn-sm" disabled title="Restore is not backed by a backend endpoint">Restore</button>}
                 </div>
               );
             })}
@@ -665,9 +675,7 @@ export function AdminDocumentsPage() {
   if (loading && documents.length === 0) {
     return (
       <PageLayout>
-        <div className="flex items-center justify-center h-64">
-          <Skeleton width="40px" height="40px" radius="full" className="mx-auto" />
-        </div>
+        <TableSkeleton rowCount={4} />
       </PageLayout>
     );
   }
@@ -789,9 +797,9 @@ export function AdminDocumentsPage() {
           <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <span className="font-medium text-primary">{selectedIds.size} document{selectedIds.size !== 1 ? 's' : ''} selected</span>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-secondary btn-sm" onClick={() => handleBulkAction('approve')}>✓ Approve</button>
-              <button className="btn btn-secondary btn-sm" onClick={() => handleBulkAction('reject')}>✕ Reject</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => handleBulkAction('download')}>⬇️ Download</button>
+              <button className="btn btn-secondary btn-sm" disabled title="Bulk approve is not backed by a backend endpoint">✓ Approve</button>
+              <button className="btn btn-secondary btn-sm" disabled title="Bulk reject is not backed by a backend endpoint">✕ Reject</button>
+              <button className="btn btn-ghost btn-sm" disabled title="Bulk download is not backed by a backend endpoint">⬇️ Download</button>
               <button className="btn btn-ghost btn-sm text-error" onClick={() => handleBulkAction('delete')}>🗑️ Delete</button>
               <button className="btn btn-ghost btn-sm" onClick={() => setSelectedIds(new Set())}>Clear</button>
             </div>
@@ -921,8 +929,8 @@ export function AdminDocumentsPage() {
                             >📋</button>
                             {doc.status === 'pending' && (
                               <>
-                                <button className="btn btn-ghost btn-sm text-green-600" aria-label="Approve" disabled>✓</button>
-                                <button className="btn btn-ghost btn-sm text-red-600" aria-label="Reject" disabled>✕</button>
+                                <button className="btn btn-ghost btn-sm text-green-600" aria-label="Approve" disabled title="Document approve is not backed by a backend endpoint">✓</button>
+                                <button className="btn btn-ghost btn-sm text-red-600" aria-label="Reject" disabled title="Document reject is not backed by a backend endpoint">✕</button>
                               </>
                             )}
                           </div>

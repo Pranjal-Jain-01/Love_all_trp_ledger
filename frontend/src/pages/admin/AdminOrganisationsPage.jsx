@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { formatDate } from '../../utils/helpers';
 import { Link } from 'react-router-dom';
+import { organisationService } from '../../services';
+import { TableSkeleton } from '@/components/skeletons';
 
 export function AdminOrganisationsPage() {
   const [orgs, setOrgs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [toggling, setToggling] = useState(new Set());
 
   // Navigation items for Admin sidebar
   const adminNavigationItems = [
@@ -40,42 +43,26 @@ export function AdminOrganisationsPage() {
   const loadOrganisations = async () => {
     setLoading(true);
     try {
-      // Admin API call to fetch all organisations
-      // For now using mock data
-      const mockOrgs = [
-        {
-          id: 'org-1',
-          name: 'Sahyadri Rural Trust',
-          ownerName: 'Priya Nair',
-          memberCount: 24,
-          programmeCount: 7,
-          isActive: true,
-          createdAt: '2024-01-15'
-        },
-        {
-          id: 'org-2',
-          name: 'Test Organisation',
-          ownerName: 'Org Admin',
-          memberCount: 3,
-          programmeCount: 2,
-          isActive: true,
-          createdAt: '2024-03-20'
-        },
-        {
-          id: 'org-3',
-          name: 'Rural Development Foundation',
-          ownerName: 'Admin User',
-          memberCount: 12,
-          programmeCount: 4,
-          isActive: false,
-          createdAt: '2024-06-10'
-        },
-      ];
-      setOrgs(mockOrgs);
+      const response = await organisationService.list();
+      setOrgs(response.data || response || []);
     } catch (err) {
       console.error('Failed to load organisations:', err);
+      setOrgs([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleActive = async (org) => {
+    if (toggling.has(org.id)) return;
+    setToggling(prev => new Set([...prev, org.id]));
+    try {
+      await organisationService.update(org.id, { isActive: !org.isActive });
+      await loadOrganisations();
+    } catch (err) {
+      alert(err.message || `Failed to ${org.isActive ? 'suspend' : 'activate'} organisation`);
+    } finally {
+      setToggling(prev => { const next = new Set(prev); next.delete(org.id); return next; });
     }
   };
 
@@ -98,10 +85,10 @@ export function AdminOrganisationsPage() {
           <h1 className="font-headline text-headline-lg text-umber">Organisation Management</h1>
           <p className="font-body text-body-md text-on-surface-variant">Manage all organisations in the system</p>
         </div>
-        <a href="/org-register" className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer self-start">
+        <Link to="/org-register" className="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover transition-colors cursor-pointer self-start">
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">domain_add</span>
           <span>Register New Organisation</span>
-        </a>
+        </Link>
       </div>
 
       <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm overflow-hidden">
@@ -128,9 +115,7 @@ export function AdminOrganisationsPage() {
 
         <div className="p-gutter-lg">
           {loading ? (
-            <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" aria-label="Loading"></div>
-            </div>
+            <TableSkeleton rowCount={4} />
           ) : filtered.length === 0 ? (
             <div className="text-center py-12">
               <span className="material-symbols-outlined text-[48px] text-on-surface-variant/50" aria-hidden="true">business</span>
@@ -154,7 +139,7 @@ export function AdminOrganisationsPage() {
                   {filtered.map((org, i) => (
                     <tr key={org.id} className="hover:bg-surface-container/50 transition-colors animate-slide-up" style={{ animationDelay: `${i * 60}ms` }}>
                       <td className="px-gutter-md py-3 font-body text-body-md text-umber font-medium">
-                        <Link to={`/admin/organisations/${org.id}`} className="text-primary hover:underline">
+                        <Link to={`/organisations/${org.id}`} className="text-primary hover:underline">
                           {org.name}
                         </Link>
                       </td>
@@ -169,15 +154,20 @@ export function AdminOrganisationsPage() {
                       <td className="px-gutter-md py-3 font-mono text-mono-sm text-on-surface-variant">{formatDate(org.createdAt)}</td>
                       <td className="px-gutter-md py-3">
                         <div className="flex items-center gap-gutter-sm">
-                          <Link to={`/admin/organisations/${org.id}`} className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-sm hover:bg-surface-container-low transition-colors">
+                          <Link to={`/organisations/${org.id}`} className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-sm hover:bg-surface-container-low transition-colors">
                             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
                             <span>View</span>
                           </Link>
-                          <button className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-sm hover:bg-surface-container-low transition-colors">
+                          <Link to={`/organisations/${org.id}/edit`} className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-md border border-outline-variant bg-surface-container-lowest text-umber font-label text-label-sm hover:bg-surface-container-low transition-colors">
                             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
                             <span>Edit</span>
-                          </button>
-                          <button className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-md border border-error/50 bg-error-container/50 text-error font-label text-label-sm hover:bg-error-container/70 transition-colors">
+                          </Link>
+                          <button
+                            onClick={() => handleToggleActive(org)}
+                            disabled={toggling.has(org.id)}
+                            title={toggling.has(org.id) ? 'Please wait...' : 'Toggle active status via the organisation update endpoint'}
+                            className="inline-flex items-center gap-1 px-gutter-sm py-1.5 rounded-md border border-error/50 bg-error-container/50 text-error font-label text-label-sm hover:bg-error-container/70 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                          >
                             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{org.isActive ? 'pause_circle' : 'play_circle'}</span>
                             <span>{org.isActive ? 'Suspend' : 'Activate'}</span>
                           </button>

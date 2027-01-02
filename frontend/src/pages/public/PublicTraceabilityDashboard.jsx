@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { poolExpensePublicService } from "../../services/public/pool-expense.service.js";
 import DataError from "../../components/common/DataError";
 import { SlideUp, StaggeredList, Skeleton } from "../../components/animations";
@@ -80,8 +81,8 @@ export function PublicTraceabilityDashboard() {
       <main className="min-h-screen bg-surface text-on-surface">
       <header className="border-b border-outline-variant bg-umber text-on-umber">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 md:px-8">
-          <a href="/public-ledger" className="font-title text-title-lg">LoveAll Ledger</a>
-          <a href="/" className="font-label text-label-md underline underline-offset-4">Partner Portal</a>
+          <Link to="/public-ledger" className="font-title text-title-lg">LoveAll Ledger</Link>
+          <Link to="/" className="font-label text-label-md underline underline-offset-4">Partner Portal</Link>
         </div>
       </header>
 

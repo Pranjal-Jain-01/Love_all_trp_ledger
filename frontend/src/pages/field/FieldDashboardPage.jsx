@@ -9,6 +9,7 @@ import DataError from '../../components/common/DataError';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { StaggeredList } from '../../components/animations';
+import { DashboardSkeleton } from '@/components/skeletons';
 
 // Field Worker Dashboard Page - Role Guarded
 // Only visible when logged in as a field worker. Admins view field data
@@ -74,14 +75,7 @@ export function FieldDashboardPage() {
   }, [refetchProgrammes, refetchMeals]);
 
   if (authLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-        <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
-          hourglass_empty
-        </span>
-        <p className="font-body text-body-md text-on-surface-variant">Loading Field Worker Dashboard...</p>
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   const loading = programmesLoading || mealsLoading;
@@ -201,12 +195,7 @@ export function FieldDashboardPage() {
       ]}
     >
       {loading ? (
-        <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-          <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
-            hourglass_empty
-          </span>
-          <p className="font-body text-body-md text-on-surface-variant">Loading Field Worker Dashboard...</p>
-        </div>
+        <DashboardSkeleton />
       ) : error ? (
         <DataError onRetry={refetch} message={programmesError?.message} />
       ) : (

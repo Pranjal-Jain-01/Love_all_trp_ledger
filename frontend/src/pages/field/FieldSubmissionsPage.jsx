@@ -6,6 +6,7 @@ import DataError from '../../components/common/DataError';
 import { routes } from '../../routes';
 import { formatDate } from '../../utils/helpers';
 import { SlideUp, StaggeredList } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
 
 const APPROVAL_STATE_LABELS = {
   pending: 'Pending Review',
@@ -46,14 +47,7 @@ export function FieldSubmissionsPage() {
   }
 
   if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-gutter-md">
-        <span className="material-symbols-outlined text-[40px] text-on-surface-variant" aria-hidden="true">
-          hourglass_empty
-        </span>
-        <p className="font-body text-body-md text-on-surface-variant">Loading Activity Submissions…</p>
-      </div>
-    );
+    return <TableSkeleton />;
   }
 
   return (

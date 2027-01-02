@@ -1,7 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { PageLayout } from '../../components/layout/PageLayout';
-import { StaggeredList, Skeleton } from '../../components/animations';
+import { StaggeredList } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
+import { routes } from '../../routes';
+import DataError from '../../components/common/DataError';
+import { assignmentService } from '../../services/assignment/assignment.service';
+import { useApi } from '../../hooks/useApi';
 
 // Admin Employee Assignments Page
 // NGO Administrator - Matches the "Staff & Task Assignment" design
@@ -53,10 +58,14 @@ export function AdminAssignmentsPage() {
 
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [assignmentsLoading, setAssignmentsLoading] = useState(true);
   const [assignments, setAssignments] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
+  const createSectionRef = useRef(null);
+  const navigate = useNavigate();
 
   // Drawer state (assignment details)
   const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
@@ -125,7 +134,7 @@ export function AdminAssignmentsPage() {
     setForm((prev) => ({ ...prev }));
   };
 
-  const submitAssignment = () => {
+  const submitAssignment = async () => {
     const title = form.title.trim();
     const start = form.startDate;
     const due = form.dueDate;
@@ -145,33 +154,43 @@ export function AdminAssignmentsPage() {
       return;
     }
     document.getElementById('form-error-box').hidden = true;
-    const newId = 'ASN-SIM-00' + (assignments.length + 1);
-    const newAssignment = {
-      id: newId,
-      programme: programmeInfo.name,
-      programmeCode: selectedProgramme,
-      category: programmeInfo.cat,
-      worker: selectedWorkers.map((w) => w.name).join(', '),
-      workerId: selectedWorkers[0].id,
-      role: selectedWorkers[0].role,
-      department: 'Field Operations',
-      startDate: start,
-      endDate: due,
-      status: 'PENDING_ACCEPTANCE',
-      location: form.location,
-      hoursLogged: 0,
-      tasksCompleted: 0,
-      desc: form.desc,
-      acceptance: 'Awaiting Worker Response',
-      submissions: '0 Records',
-      evStatus: 'Not Submitted',
-    };
-    setAssignments((prev) => [newAssignment, ...prev]);
-    setBannerText(`Assignment ${newId} created and dispatched to ${selectedWorkers.map((w) => w.name).join(', ')}.`);
-    setBannerVariant('success');
-    setBannerOpen(true);
-    setForm(defaultForm);
-    setWorkers((prev) => prev.map((w) => ({ ...w, selected: false })));
+
+    setSubmitting(true);
+    try {
+      await assignmentService.create({
+        programmeCode: selectedProgramme,
+        title,
+        description: form.desc,
+        type: form.type,
+        location: form.location,
+        startDate: start,
+        endDate: due,
+        priority: form.priority,
+        deliverable: form.deliverable,
+        qty: form.qty,
+        unit: form.unit,
+        workerIds: selectedWorkers.map((w) => w.id),
+        workers: selectedWorkers.map((w) => ({
+          userId: w.id,
+          role: w.role,
+          ownership: w.ownership,
+          responsibility: w.resp,
+        })),
+      });
+      await refetch();
+      setBannerText('Assignment created and dispatched to selected workers.');
+      setBannerVariant('success');
+      setBannerOpen(true);
+      setForm(defaultForm);
+      setWorkers((prev) => prev.map((w) => ({ ...w, selected: false })));
+      setPage(1);
+      createSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      document.getElementById('form-error-msg').textContent = err.message || 'Failed to create assignment.';
+      document.getElementById('form-error-box').hidden = false;
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const saveDraft = () => {
@@ -180,145 +199,23 @@ export function AdminAssignmentsPage() {
     setBannerOpen(true);
   };
 
-  // Mock data for assignments (mirrors HTML design)
-  const mockAssignments = [
-    {
-      id: 'ASN-SIM-001',
-      programme: 'Rural STEM Bridge Labs',
-      programmeCode: 'PRG-EDU-02',
-      category: 'EDUCATION',
-      worker: 'Rahul Sharma',
-      workerId: 'FW-SIM-024',
-      role: 'Field Coordinator',
-      department: 'Field Operations',
-      startDate: '2026-04-01',
-      endDate: '2027-03-31',
-      status: 'ACTIVE',
-      location: 'Satara District, Maharashtra',
-      hoursLogged: 342,
-      tasksCompleted: 28,
-      desc: 'Deliver Grade 8 solar circuit workshop and log student attendance roster at Wardha Learning Centre.',
-      acceptance: 'Accepted',
-      submissions: '1 Record',
-      evStatus: 'Pending Supervisor Review',
-    },
-    {
-      id: 'ASN-SIM-002',
-      programme: 'Mid-Day Nutrition Drive',
-      programmeCode: 'PRG-FOD-01',
-      category: 'FOOD',
-      worker: 'Ananya Rao',
-      workerId: 'FW-SIM-018',
-      role: 'Field Worker',
-      department: 'Operations',
-      startDate: '2026-06-15',
-      endDate: '2027-06-14',
-      status: 'PENDING_ACCEPTANCE',
-      location: 'Pune District, Maharashtra',
-      hoursLogged: 518,
-      tasksCompleted: 45,
-      desc: 'Log fortified meal distribution counts across Nashik primary centres.',
-      acceptance: 'Awaiting Worker Response',
-      submissions: '0 Records',
-      evStatus: 'Not Submitted',
-    },
-    {
-      id: 'ASN-SIM-003',
-      programme: 'Western Ghats Reforestation',
-      programmeCode: 'PRG-BIO-04',
-      category: 'BIO_DIVERSITY',
-      worker: 'Vikram Patil',
-      workerId: 'FW-SIM-019',
-      role: 'Field Worker',
-      department: 'Field Operations',
-      startDate: '2026-08-01',
-      endDate: '2027-07-31',
-      status: 'PENDING_ACCEPTANCE',
-      location: 'Kolhapur District, Maharashtra',
-      hoursLogged: 0,
-      tasksCompleted: 0,
-      desc: 'Audit sapling survival rates along contour trenches.',
-      acceptance: 'Accepted',
-      submissions: '1 Record',
-      evStatus: 'Pending Supervisor Review',
-    },
-    {
-      id: 'ASN-SIM-004',
-      programme: 'Core Compliance & Field Ops',
-      programmeCode: 'PRG-OPS-05',
-      category: 'OPERATIONS',
-      worker: 'Priya Nair',
-      workerId: 'EMP-042-001',
-      role: 'NGO Administrator',
-      department: 'Administration',
-      startDate: '2025-04-01',
-      endDate: '2026-03-31',
-      status: 'COMPLETED',
-      location: 'All Districts',
-      hoursLogged: 1240,
-      tasksCompleted: 156,
-      desc: 'Consolidate prenatal clinic attendance sheet for Satara cluster.',
-      acceptance: 'Accepted',
-      submissions: '1 Record',
-      evStatus: 'Approved by Supervisor',
-    },
-    {
-      id: 'ASN-SIM-005',
-      programme: 'Rural STEM Bridge Labs',
-      programmeCode: 'PRG-EDU-02',
-      category: 'EDUCATION',
-      worker: 'Anita Desai',
-      workerId: 'EMP-042-003',
-      role: 'Finance Officer',
-      department: 'Finance',
-      startDate: '2026-05-01',
-      endDate: '2027-04-30',
-      status: 'ACTIVE',
-      location: 'Satara District, Maharashtra',
-      hoursLogged: 267,
-      tasksCompleted: 19,
-      desc: 'Verify roster & upload session photos for Wardha Learning Centre.',
-      acceptance: 'Accepted',
-      submissions: '1 Record',
-      evStatus: 'Approved by Supervisor',
-    },
-    {
-      id: 'ASN-SIM-006',
-      programme: 'Mid-Day Nutrition Drive',
-      programmeCode: 'PRG-FOD-01',
-      category: 'FOOD',
-      worker: 'Rajesh Kumar',
-      workerId: 'EMP-042-002',
-      role: 'Field Coordinator',
-      department: 'Field Operations',
-      startDate: '2026-07-01',
-      endDate: '2027-06-30',
-      status: 'PENDING_ACCEPTANCE',
-      location: 'Pune District, Maharashtra',
-      hoursLogged: 0,
-      tasksCompleted: 0,
-      desc: 'Coordinate student kits & venue setup at Nashik primary centres.',
-      acceptance: 'Awaiting Worker Response',
-      submissions: '0 Records',
-      evStatus: 'Not Submitted',
-    },
-  ];
+
+  const { data, loading, error, refetch } = useApi(
+    () => assignmentService.list(),
+    []
+  );
 
   useEffect(() => {
     const qp = searchParams.get('programme');
     if (qp && programmes[qp] && qp !== selectedProgramme) {
       setSelectedProgramme(qp);
     }
-    setTimeout(() => {
-      setAssignments(mockAssignments);
-      setAssignmentsLoading(false);
-      if (qp && programmes[qp]) {
-        setBannerText(`Assigning field workers to ${programmes[qp].name}.`);
-        setBannerVariant('success');
-        setBannerOpen(true);
-      }
-    }, 500);
-  }, []);
+  }, [searchParams, selectedProgramme]);
+
+  useEffect(() => {
+    setAssignments(data?.data || []);
+    setPage(1);
+  }, [data]);
 
   const getStatusConfig = (status) => {
     const configs = {
@@ -360,6 +257,10 @@ export function AdminAssignmentsPage() {
     return true;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredAssignments.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedAssignments = filteredAssignments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   const formatDate = (dateStr) => {
     return new Date(dateStr).toLocaleDateString('en-IN', {
       day: 'numeric',
@@ -378,11 +279,62 @@ export function AdminAssignmentsPage() {
     setActiveAsnId(null);
   };
 
+  const handleReassign = async () => {
+    if (!activeAsn) return;
+    const userId = window.prompt('Reassign this assignment to worker ID:');
+    if (!userId) return;
+    const role = window.prompt('Role for this worker:', activeAsn.role || 'Field Worker');
+    if (role === null) return;
+    try {
+      await assignmentService.assign(activeAsn.id, userId, role);
+      await refetch();
+      setBannerText(`Assignment ${activeAsn.id} reassigned to ${userId}.`);
+      setBannerVariant('success');
+      setBannerOpen(true);
+      closeDetailsDrawer();
+    } catch (err) {
+      alert(err.message || 'Reassign failed');
+    }
+  };
+
+  const handleCancelAssignment = async () => {
+    if (!activeAsn) return;
+    if (!window.confirm(`Cancel assignment ${activeAsn.id}? This cannot be undone.`)) return;
+    try {
+      await assignmentService.delete(activeAsn.id);
+      await refetch();
+      setBannerText(`Assignment ${activeAsn.id} cancelled.`);
+      setBannerVariant('success');
+      setBannerOpen(true);
+      closeDetailsDrawer();
+    } catch (err) {
+      alert(err.message || 'Cancel failed');
+    }
+  };
+
+  // Reset to first page when filters/search change
+  useEffect(() => {
+    setPage(1);
+  }, [filteredAssignments]);
+
   const handleViewAssignment = (id) => {
     openDetailsDrawer(id);
   };
 
-  if (assignmentsLoading) {
+  if (error) {
+    return (
+      <PageLayout
+        navigationItems={adminNavigationItems}
+        activeRoute="/admin-assignments"
+        breadcrumbs={breadcrumbs}
+        pageTitle="Staff & Task Assignment"
+        pageDescription="Assign field workers and employees to programmes and activities, define responsibilities and track task ownership."
+      >
+        <DataError onRetry={refetch} />
+      </PageLayout>
+    );
+  }
+  if (loading) {
     return (
       <PageLayout
         navigationItems={adminNavigationItems}
@@ -398,12 +350,7 @@ export function AdminAssignmentsPage() {
               <p className="font-body text-body-md text-on-surface-variant">Assign field workers and employees to programmes and activities, define responsibilities and track task ownership.</p>
             </div>
           </div>
-          <div className="flex flex-col gap-gutter-md" role="status" aria-live="polite">
-            <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
-              <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
-              <p className="font-body text-body-md text-on-surface-variant">Loading assignments...</p>
-            </div>
-          </div>
+          <TableSkeleton rowCount={4} />
         </main>
       </PageLayout>
     );
@@ -424,9 +371,8 @@ export function AdminAssignmentsPage() {
           id="new-assignment-btn"
           className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg shadow-sm transition-colors cursor-pointer self-start"
           onClick={() => {
-            setBannerText('New assignment created and dispatched to selected workers.');
-            setBannerVariant('success');
-            setBannerOpen(true);
+            setBannerOpen(false);
+            createSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_task</span>
@@ -440,9 +386,6 @@ export function AdminAssignmentsPage() {
           <div className="flex flex-col gap-1.5 max-w-3xl">
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <h1 className="font-headline text-headline-lg text-umber">Staff & Task Assignment</h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">
-                SIMULATED DATA
-              </span>
             </div>
             <p className="font-body text-body-md text-on-surface-variant text-pretty">
               Assign field workers and employees to programmes and activities, define responsibilities and track task ownership.
@@ -453,7 +396,7 @@ export function AdminAssignmentsPage() {
               type="button"
               id="view-history-btn"
               className="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-umber font-label text-label-lg transition-colors cursor-pointer"
-              onClick={() => setBannerOpen(false)}
+              onClick={() => navigate(routes.admin.activities)}
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
               <span>View Assignment History</span>
@@ -485,7 +428,7 @@ export function AdminAssignmentsPage() {
             </div>
             <div>
               <p className="font-headline text-headline-md text-umber tabular-nums">{assignments.length}</p>
-              <p className="font-body text-body-sm text-on-surface-variant">Across all programmes. <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+              <p className="font-body text-body-sm text-on-surface-variant">Across all programmes. </p>
             </div>
           </article>
           <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm">
@@ -497,7 +440,7 @@ export function AdminAssignmentsPage() {
             </div>
             <div>
               <p className="font-headline text-headline-md text-umber tabular-nums">{assignments.filter((a) => a.status === 'ACTIVE').length}</p>
-              <p className="font-body text-body-sm text-on-surface-variant">Currently assigned workers. <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+              <p className="font-body text-body-sm text-on-surface-variant">Currently assigned workers. </p>
             </div>
           </article>
           <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm">
@@ -509,7 +452,7 @@ export function AdminAssignmentsPage() {
             </div>
             <div>
               <p className="font-headline text-headline-md text-umber tabular-nums">{assignments.filter((a) => a.status === 'PENDING_ACCEPTANCE').length}</p>
-              <p className="font-body text-body-sm text-on-surface-variant">Awaiting worker response. <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+              <p className="font-body text-body-sm text-on-surface-variant">Awaiting worker response. </p>
             </div>
           </article>
           <article className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-md shadow-sm flex flex-col justify-between gap-gutter-sm">
@@ -521,7 +464,7 @@ export function AdminAssignmentsPage() {
             </div>
             <div>
               <p className="font-headline text-headline-md text-umber tabular-nums">{assignments.filter((a) => a.status === 'ACTIVE' || a.status === 'PENDING_ACCEPTANCE').length}</p>
-              <p className="font-body text-body-sm text-on-surface-variant">Requires attention. <span className="font-mono text-mono-sm text-outline">(SIMULATED)</span></p>
+              <p className="font-body text-body-sm text-on-surface-variant">Requires attention. </p>
             </div>
           </article>
         </StaggeredList>
@@ -1022,7 +965,7 @@ export function AdminAssignmentsPage() {
                 </tr>
               </thead>
               <tbody id="asn-tbody" className="divide-y divide-outline-variant">
-                {filteredAssignments.map((a, i) => {
+                {paginatedAssignments.map((a, i) => {
                   const statusConfig = getStatusConfig(a.status);
                   return (
                     <tr
@@ -1103,6 +1046,33 @@ export function AdminAssignmentsPage() {
               </div>
             )}
           </div>
+          {filteredAssignments.length > 0 && (
+            <div className="p-gutter-md md:px-gutter-lg border-t border-outline-variant bg-surface-container-low flex items-center justify-between">
+              <div className="font-body text-body-sm text-on-surface-variant">
+                Page {safePage} of {totalPages} · {filteredAssignments.length} assignment(s)
+              </div>
+              <div className="flex items-center gap-gutter-sm">
+                <button
+                  id="asn-prev-page"
+                  type="button"
+                  disabled={safePage === 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container-low text-umber font-label text-label-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Prev
+                </button>
+                <button
+                  id="asn-next-page"
+                  type="button"
+                  disabled={safePage === totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container-low text-umber font-label text-label-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </main>
 
@@ -1199,8 +1169,8 @@ export function AdminAssignmentsPage() {
 
           <div className="px-gutter-lg py-gutter-md border-t border-outline-variant bg-surface-container-low flex flex-wrap items-center justify-between gap-gutter-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <button id="d-reassign-btn" type="button" className="px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-umber font-label text-label-sm cursor-pointer">Reassign Worker</button>
-              <button id="d-cancel-btn" type="button" className="px-3 py-1.5 rounded border border-error/30 bg-error-container text-on-error-container font-label text-label-sm cursor-pointer">Cancel Assignment</button>
+              <button id="d-reassign-btn" type="button" className="px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-umber font-label text-label-sm cursor-pointer" onClick={handleReassign}>Reassign Worker</button>
+              <button id="d-cancel-btn" type="button" className="px-3 py-1.5 rounded border border-error/30 bg-error-container text-on-error-container font-label text-label-sm cursor-pointer" onClick={handleCancelAssignment}>Cancel Assignment</button>
             </div>
             <a href="/admin-activities" className="font-label text-label-md text-primary hover:underline">View Submissions →</a>
           </div>

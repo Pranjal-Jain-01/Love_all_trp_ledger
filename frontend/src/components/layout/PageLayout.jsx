@@ -31,7 +31,8 @@ export function PageLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Combine breadcrumbs with default home if not provided
-  const fullBreadcrumbs = breadcrumbs.length > 0 ? breadcrumbs : [{ label: 'Dashboard', href: '/' }];
+  // Default to the registered public dashboard, not the login route '/'.
+  const fullBreadcrumbs = breadcrumbs.length > 0 ? breadcrumbs : [{ label: 'Dashboard', href: '/dashboard' }];
 
   return (
     <div className={`flex min-h-screen bg-surface text-on-surface font-body antialiased ${className}`}>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
 import DataError from '../../components/common/DataError';
-import { Skeleton, StaggeredList } from '../../components/animations';
+import { StaggeredList } from '../../components/animations';
+import { CardGridSkeleton } from '@/components/skeletons';
 import { publicService } from '../../services/public/public.service';
 
 const initialLoadState = { loading: true, error: null, data: null };
@@ -70,17 +71,10 @@ export function PublicTraceabilityPage() {
     };
   }, [loadStats, loadVerifiedImpact]);
 
-  const statValue = (key) => {
-    if (statsState.loading) return <Skeleton className="h-8 w-20 rounded" />;
-    return isCount(statsState.data?.[key]) ? statsState.data[key].toLocaleString() : 'Unavailable';
-  };
+  const statValue = (key) => isCount(statsState.data?.[key]) ? statsState.data[key].toLocaleString() : 'Unavailable';
 
-  const impactCount = impactState.loading
-    ? <Skeleton className="h-8 w-20 rounded" />
-    : impactState.data ? impactState.data.count.toLocaleString() : 'Unavailable';
-  const verifiedMeals = impactState.loading
-    ? <Skeleton className="h-8 w-20 rounded" />
-    : impactState.data ? impactState.data.totalMealsVerified.toLocaleString() : 'Unavailable';
+  const impactCount = impactState.data ? impactState.data.count.toLocaleString() : 'Unavailable';
+  const verifiedMeals = impactState.data ? impactState.data.totalMealsVerified.toLocaleString() : 'Unavailable';
 
   return (
     <PageLayout>
@@ -96,22 +90,26 @@ export function PublicTraceabilityPage() {
         {statsState.error && <DataError message={statsState.error} onRetry={() => { void loadStats(); }} />}
         <section aria-labelledby="platform-totals-title" className="space-y-3">
           <h2 id="platform-totals-title" className="font-headline text-headline-md text-umber">Platform totals</h2>
-          <StaggeredList className="grid gap-4 sm:grid-cols-2" stagger={70}>
-            <StatCard
-              label="Active organisations"
-              value={statValue('organisations')}
-              detail="Organisations whose backend status is active."
-              icon="🏢"
-              color="bg-blue-100 text-blue-600"
-            />
-            <StatCard
-              label="Active programmes"
-              value={statValue('programmes')}
-              detail="Programmes whose backend status is active."
-              icon="📋"
-              color="bg-purple-100 text-purple-600"
-            />
-          </StaggeredList>
+          {statsState.loading ? (
+            <CardGridSkeleton cardCount={2} />
+          ) : (
+            <StaggeredList className="grid gap-4 sm:grid-cols-2" stagger={70}>
+              <StatCard
+                label="Active organisations"
+                value={statValue('organisations')}
+                detail="Organisations whose backend status is active."
+                icon="🏢"
+                color="bg-blue-100 text-blue-600"
+              />
+              <StatCard
+                label="Active programmes"
+                value={statValue('programmes')}
+                detail="Programmes whose backend status is active."
+                icon="📋"
+                color="bg-purple-100 text-purple-600"
+              />
+            </StaggeredList>
+          )}
           {!statsState.loading && !statsState.error &&
             (!isCount(statsState.data?.organisations) || !isCount(statsState.data?.programmes)) && (
               <p className="text-body-sm text-on-surface-variant" role="status">
@@ -135,22 +133,26 @@ export function PublicTraceabilityPage() {
 
           {impactState.error && <DataError message={impactState.error} onRetry={() => { void loadVerifiedImpact(); }} />}
 
-          <StaggeredList className="grid gap-4 sm:grid-cols-2" stagger={70}>
-            <StatCard
-              label="Approved meal records"
-              value={impactCount}
-              detail="Count of attributed records approved by a supervisor."
-              icon="task_alt"
-              color="bg-success-container text-success"
-            />
-            <StatCard
-              label="Total verified meals"
-              value={verifiedMeals}
-              detail="Sum of meal counts from those approved records."
-              icon="restaurant"
-              color="bg-primary-container text-primary"
-            />
-          </StaggeredList>
+          {impactState.loading ? (
+            <CardGridSkeleton cardCount={2} />
+          ) : (
+            <StaggeredList className="grid gap-4 sm:grid-cols-2" stagger={70}>
+              <StatCard
+                label="Approved meal records"
+                value={impactCount}
+                detail="Count of attributed records approved by a supervisor."
+                icon="task_alt"
+                color="bg-success-container text-success"
+              />
+              <StatCard
+                label="Total verified meals"
+                value={verifiedMeals}
+                detail="Sum of meal counts from those approved records."
+                icon="restaurant"
+                color="bg-primary-container text-primary"
+              />
+            </StaggeredList>
+          )}
 
           {!impactState.loading && !impactState.error && impactState.data?.count === 0 && (
             <p className="rounded-md bg-surface-container-low p-4 text-body-sm text-on-surface-variant" role="status">

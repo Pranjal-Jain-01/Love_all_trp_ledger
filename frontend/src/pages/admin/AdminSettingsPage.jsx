@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { PageLayout } from '../../components/layout/PageLayout';
-import { StaggeredList, Skeleton, ScaleIn } from '../../components/animations';
+import { StaggeredList, ScaleIn } from '../../components/animations';
+import { FormSkeleton } from '@/components/skeletons';
 
 // Admin Settings Page
 // NGO Administrator - Settings management for the organisation
@@ -129,10 +130,7 @@ export function AdminSettingsPage() {
                 <p className="font-body text-body-md text-on-surface-variant">Configure organisation settings, notifications, security, and integrations.</p>
               </div>
             </div>
-            <div className="p-gutter-lg bg-surface-container-lowest border border-outline-variant rounded-md flex flex-col items-center justify-center min-h-[200px]">
-              <Skeleton width="48px" height="48px" radius="full" className="mx-auto mb-4" />
-              <p className="font-body text-body-md text-on-surface-variant">Loading settings...</p>
-            </div>
+            <FormSkeleton />
           </ScaleIn>
         </main>
       </PageLayout>

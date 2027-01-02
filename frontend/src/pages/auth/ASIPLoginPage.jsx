@@ -120,6 +120,7 @@ export function ASIPLoginPage() {
     <div className="relative min-h-screen flex flex-col lg:flex-row bg-umber text-on-umber font-body antialiased selection:bg-primary selection:text-on-primary">
       {/* Full-bleed gradient background */}
       <div className="absolute inset-0 bg-gradient-to-r from-umber/85 via-umber/55 to-umber/40" aria-hidden="true" />
+      <img src="https://imgs.search.brave.com/hAS--8skAKkMfP7zIixV94tV-T2sx7JHIa95mo3XTSQ/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9pbWFn/ZXMuc3RvY2tjYWtl/LmNvbS9wdWJsaWMv/OC8yLzUvODI1NTY2/ZGQtMjk4ZS00ZGE0/LTgzNjAtODRmMTcx/MDJiZmRlX2xhcmdl/L3ZpbGxhZ2UtZ29s/ZGVuLWhvdXItc3Rv/Y2tjYWtlLmpwZw" class="absolute inset-0 w-full h-full object-cover" data-stitch-original-src="c48761ec9a9fe458===../../images/atlas_fieldwork_photo.jpg"></img>
 
       {/* Left Docked Warm Cream Login Card */}
       <main className="relative z-10 w-full lg:w-[480px] shrink-0 bg-surface text-on-surface p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg shadow-2xl">

@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 // MobileDrawer component - slides over content on mobile
 export function MobileDrawer({
@@ -11,6 +12,7 @@ export function MobileDrawer({
   logo = 'account_balance',
   subtitle = 'ASIP · Atria Foundation'
 }) {
+  const { logout } = useAuth();
   if (!isOpen) return null;
 
   return (
@@ -75,14 +77,16 @@ export function MobileDrawer({
             <p className="font-label text-label-sm text-umber-container/70">Active Organisation</p>
             <p className="font-label text-label-md text-on-umber truncate">{organisation.name}</p>
           </div>
-          <NavLink
-            to="/"
-            className="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors"
-            onClick={onClose}
+          <button
+            onClick={() => {
+              logout();
+              onClose();
+            }}
+            className="flex items-center gap-gutter-sm px-gutter-sm py-2 rounded text-umber-container/80 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
             <span>Switch Role / Sign Out</span>
-          </NavLink>
+          </button>
         </div>
       </aside>
     </div>

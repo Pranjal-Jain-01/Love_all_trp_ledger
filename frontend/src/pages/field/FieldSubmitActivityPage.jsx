@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useOrganisationContext } from '../../context/OrganisationContext';
 import DataError from '../../components/common/DataError';
 import { useApi } from '../../hooks/useApi';
+import { FormSkeleton } from '@/components/skeletons';
 import { apiClient } from '../../services/api';
 
 const ACTIVITY_TYPES = [
@@ -99,7 +100,7 @@ export function FieldSubmitActivityPage() {
         </header>
 
         {error ? <DataError onRetry={refetch} message={error?.message} /> : loading ? (
-          <p className="font-body text-body-md text-on-surface-variant" role="status">Loading assigned programmes…</p>
+          <FormSkeleton />
         ) : programmes.length === 0 ? (
           <div className="bg-surface-container-lowest border border-outline-variant rounded-md p-gutter-lg font-body text-body-md text-on-surface-variant">
             No active programme assignments are available for this account.

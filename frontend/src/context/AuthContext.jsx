@@ -32,16 +32,31 @@ export const ROLE_PERMISSIONS = {
     'admin-organisations', 'admin-analytics', 'admin-documents', 'admin-activities',
     'admin-programmes-create', 'admin-programmes-edit',
     'finance-dashboard', 'finance-contributions', 'finance-transfers', 'finance-expense-new',
-    'field-dashboard', 'field-submissions', 'field-submit-activity',
+    'field-dashboard', 'field-submissions', 'field-submit-activity', 'field-entry', 'field-id-pass',
     'public-ledger', 'public-traceability',
     'verifier-dashboard', 'verifier-centre',
+    'ledger-receipt',
+    'supervisor-verification-queue',
+    'organisations', 'organisations-create', 'organisations-detail', 'organisations-edit',
+    'organisations-members', 'organisations-settings',
+    'activities', 'activities-log',
+    'contributions', 'contributions-create', 'contributions-detail', 'contributions-edit',
+    'disbursements', 'disbursements-create', 'disbursements-detail', 'disbursements-schedule',
+    'documents', 'documents-upload', 'documents-detail', 'documents-edit',
+    'assignments', 'assignments-create', 'assignments-detail', 'assignments-edit',
+    'programmes', 'programmes-create', 'programmes-detail', 'programmes-edit',
+    'ledger', 'ledger-entries', 'ledger-detail', 'ledger-export',
+    'compliance', 'compliance-list', 'compliance-reports', 'compliance-audit',
+    'attestations', 'attestations-detail',
   ],
   [USER_ROLES.FINANCE_OFFICER]: [
     'finance-dashboard', 'finance-contributions', 'finance-transfers', 'finance-expense-new',
+    'contributions', 'contributions-create', 'contributions-detail', 'contributions-edit',
+    'disbursements', 'disbursements-create', 'disbursements-detail', 'disbursements-schedule',
     'public-ledger',
   ],
   [USER_ROLES.FIELD_WORKER]: [
-    'field-dashboard', 'field-submissions', 'field-submit-activity',
+    'field-dashboard', 'field-submissions', 'field-submit-activity', 'field-entry', 'field-id-pass',
     'public-ledger',
   ],
   [USER_ROLES.SUPERVISOR]: [
@@ -57,6 +72,8 @@ export const ROLE_PERMISSIONS = {
     'finance-dashboard', 'field-dashboard',
     'admin-programmes-create', 'admin-programmes-edit',
     'public-ledger',
+    'organisations', 'organisations-detail', 'organisations-edit', 'organisations-members',
+    'programmes', 'programmes-create', 'programmes-detail', 'programmes-edit',
   ],
 };
 
@@ -243,3 +260,41 @@ export function useAuth() {
 export const useAuthContext = useAuth;
 
 export default AuthContext;
+
+/*
+PERMISSION CHANGES
+==================
+Expanded ROLE_PERMISSIONS in AuthContext.jsx so every route registered in
+App.jsx (via ProtectedRoute requiredPermission) has a matching entry for the
+appropriate role(s). Existing entries were preserved intact; only missing
+permissions were added. ROLE_DEFAULT_ROUTES, hasPermission(), canAccess(),
+isAdmin/isFinance/isField, MOCK_USERS, USER_ROLES, and the AuthProvider
+structure are unchanged.
+
+ngo_admin: 25 -> 67 (+42)
+  + ledger-receipt, field-entry, field-id-pass, supervisor-verification-queue
+  + organisations, organisations-create, organisations-detail, organisations-edit,
+    organisations-members, organisations-settings
+  + activities, activities-log
+  + contributions, contributions-create, contributions-detail, contributions-edit
+  + disbursements, disbursements-create, disbursements-detail, disbursements-schedule
+  + documents, documents-upload, documents-detail, documents-edit
+  + assignments, assignments-create, assignments-detail, assignments-edit
+  + programmes, programmes-create, programmes-detail, programmes-edit
+  + ledger, ledger-entries, ledger-detail, ledger-export
+  + compliance, compliance-list, compliance-reports, compliance-audit
+  + attestations, attestations-detail
+
+finance_officer: 5 -> 13 (+8)
+  + contributions, contributions-create, contributions-detail, contributions-edit
+  + disbursements, disbursements-create, disbursements-detail, disbursements-schedule
+
+field_worker: 4 -> 6 (+2)
+  + field-entry, field-id-pass
+
+supervisor: 13 -> 13 (unchanged)
+
+programme_manager: 8 -> 16 (+8)
+  + organisations, organisations-detail, organisations-edit, organisations-members
+  + programmes, programmes-create, programmes-detail, programmes-edit
+*/

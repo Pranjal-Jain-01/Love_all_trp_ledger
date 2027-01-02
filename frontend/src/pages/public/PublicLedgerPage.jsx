@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApi } from '../../hooks/useApi';
 import { publicService } from '../../services/public/public.service';
 import DataError from '../../components/common/DataError';
-import { SlideUp, Skeleton, StaggeredList } from '../../components/animations';
+import { SlideUp, StaggeredList } from '../../components/animations';
+import { TableSkeleton } from '@/components/skeletons';
 
 const pools = [
   {
@@ -127,19 +129,7 @@ export function PublicLedgerPage() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col items-center justify-center py-gutter-xl">
-        <div className="flex flex-col items-center justify-center gap-gutter-md min-h-[200px]">
-          <span className="material-symbols-outlined text-[48px] text-umber" aria-hidden="true">
-            history
-          </span>
-          <div className="flex flex-col items-center gap-gutter-sm">
-            <Skeleton width="200px" height="20px" radius="full" />
-            <Skeleton width="280px" height="16px" radius="4px" />
-          </div>
-        </div>
-      </div>
-    );
+    return <TableSkeleton />;
   }
 
   return (
@@ -148,7 +138,7 @@ export function PublicLedgerPage() {
       <header className="bg-umber text-on-umber border-b border-umber-hover sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-lg min-w-0">
-            <a href="/public-ledger" className="flex items-center gap-gutter-sm shrink-0">
+            <Link to="/public-ledger" className="flex items-center gap-gutter-sm shrink-0">
               <div className="w-8 h-8 rounded bg-primary flex items-center justify-center shrink-0" aria-hidden="true">
                 <span className="material-symbols-outlined text-[18px] text-on-primary">account_balance</span>
               </div>
@@ -156,18 +146,18 @@ export function PublicLedgerPage() {
                 <span className="font-title text-title-md text-on-umber leading-tight">LoveAll Ledger</span>
                 <span className="font-label text-label-sm text-umber-container/75 leading-tight">ASIP · Atria Foundation</span>
               </div>
-            </a>
+            </Link>
             <nav aria-label="Public transparency navigation" className="hidden md:flex items-center gap-1">
-              <a href="/public-ledger" aria-current="page" className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md">Public Ledger</a>
-              <a href="/public-traceability" className="px-gutter-md py-2 rounded text-umber-container/85 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors">Traceability Explorer</a>
+              <Link to="/public-ledger" aria-current="page" className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md">Public Ledger</Link>
+              <Link to="/public-traceability" className="px-gutter-md py-2 rounded text-umber-container/85 hover:bg-umber-hover hover:text-on-umber font-label text-label-md transition-colors">Traceability Explorer</Link>
             </nav>
           </div>
           <div className="flex items-center gap-gutter-md shrink-0">
             <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-umber-hover text-umber-container font-label text-label-sm">ATRIA FOUNDATION · PUBLIC LEDGER</span>
-            <a href="/" className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md border border-umber-container/30 text-on-umber hover:bg-umber-hover font-label text-label-md transition-colors">
+            <Link to="/" className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-md border border-umber-container/30 text-on-umber hover:bg-umber-hover font-label text-label-md transition-colors">
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">login</span>
               <span>Partner Portal</span>
-            </a>
+            </Link>
           </div>
         </div>
       </header>
@@ -186,10 +176,10 @@ export function PublicLedgerPage() {
             <p className="font-body text-body-lg text-on-surface-variant text-pretty">Publicly verifiable record of incoming charitable contributions, category pool allocations, and independently audited programme outcomes across Atria Foundation partner NGOs.</p>
           </div>
           <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
-            <a href="/public-traceability" className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm">
+            <Link to="/public-traceability" className="inline-flex items-center gap-1.5 px-gutter-md py-2.5 rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-primary-hover transition-colors shadow-sm">
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">account_tree</span>
               <span>Trace a Grant</span>
-            </a>
+            </Link>
           </div>
         </section>
 
@@ -301,10 +291,10 @@ export function PublicLedgerPage() {
                           </span>
                         </td>
                         <td className="px-gutter-md py-4 text-right">
-                          <a href="/public-traceability" className="inline-flex items-center gap-1 font-label text-label-md text-primary-hover hover:underline">
+                          <Link to="/public-traceability" className="inline-flex items-center gap-1 font-label text-label-md text-primary-hover hover:underline">
                             <span>Trace Fund</span>
                             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                          </a>
+                          </Link>
                         </td>
                       </tr>
                     );

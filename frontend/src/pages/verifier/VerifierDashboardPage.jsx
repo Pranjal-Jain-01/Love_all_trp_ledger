@@ -3,8 +3,11 @@ import { PageLayout } from '../../components/layout/PageLayout';
 import { StaggeredList } from '../../components/animations';
 import { useApi } from '../../hooks/useApi';
 import { apiClient } from '../../services/api';
+import { attestationService } from '../../services';
+import { useNavigate } from 'react-router-dom';
 import DataError from '../../components/common/DataError';
 import { formatDate } from '../../utils/helpers';
+import { DashboardSkeleton } from '@/components/skeletons';
 
 // Map a backend attestation to the dashboard's UI shape
 const mapAttestation = (a) => {
@@ -64,6 +67,8 @@ export function VerifierDashboardPage() {
   const [filterRisk, setFilterRisk] = useState('all');
   const [filterProgramme, setFilterProgramme] = useState('all');
   const [selectedAttestation, setSelectedAttestation] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const navigate = useNavigate();
 
   // Load attestations queue from the backend
   const {
@@ -171,11 +176,28 @@ export function VerifierDashboardPage() {
 
   const formatAmount = (amount) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 }).format(amount);
 
-  const handleAttestationAction = (action, attestation) => {
+  const handleAttestationAction = async (action, attestation) => {
+    if (actionBusy) return;
     const actionLabels = { verify: 'verify', reject: 'reject', request_more: 'request more info' };
     if (action === 'reject' && !window.confirm(`Reject attestation for "${attestation.activity}"?`)) return;
-    alert(`${actionLabels[action].charAt(0).toUpperCase() + actionLabels[action].slice(1)} action for "${attestation.activity}" - implement API call`);
-    setSelectedAttestation(null);
+    if (action === 'request_more') {
+      alert('Requesting more information is not backed by a backend endpoint yet.');
+      return;
+    }
+    setActionBusy(true);
+    try {
+      if (action === 'verify') {
+        await attestationService.verify(attestation.id, { decision: 'VERIFIED', notes: '' });
+      } else if (action === 'reject') {
+        await attestationService.reject(attestation.id, 'Rejected by verifier');
+      }
+      setSelectedAttestation(null);
+      refetchAttestations();
+    } catch (err) {
+      alert(err.message || `${actionLabels[action]} failed`);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   return (
@@ -183,7 +205,7 @@ export function VerifierDashboardPage() {
       {error ? (
         <DataError onRetry={refetchAll} />
       ) : loading ? (
-        <div className="py-20 text-center text-on-surface-variant">Loading verifier data...</div>
+        <DashboardSkeleton />
       ) : (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -192,8 +214,10 @@ export function VerifierDashboardPage() {
               <p className="text-on-surface-variant mt-1">Review attestations, monitor compliance, and track audit trail</p>
             </div>
             <div className="flex gap-2">
-              <button className="btn btn-secondary">📥 Export Report</button>
-              <button className="btn btn-primary">⚙️ Settings</button>
+              <button className="btn btn-secondary" disabled title="Export Report is not backed by a backend endpoint">📥 Export Report</button>
+              <button className="btn btn-primary" onClick={() => navigate('/admin-settings')}>
+                ⚙️ Settings
+              </button>
             </div>
           </div>
 
@@ -299,12 +323,12 @@ export function VerifierDashboardPage() {
                               </button>
                               {att.status === 'pending' && (
                                 <>
-                                  <button className="btn btn-ghost btn-sm text-blue-600" onClick={() => handleAttestationAction('verify', att)}>✓ Verify</button>
-                                  <button className="btn btn-ghost btn-sm text-red-600" onClick={() => handleAttestationAction('reject', att)}>✕ Reject</button>
+                                  <button className={`btn btn-ghost btn-sm text-blue-600 ${actionBusy ? 'opacity-60 cursor-not-allowed' : ''}`} disabled={actionBusy} onClick={() => handleAttestationAction('verify', att)}>✓ Verify</button>
+                                  <button className={`btn btn-ghost btn-sm text-red-600 ${actionBusy ? 'opacity-60 cursor-not-allowed' : ''}`} disabled={actionBusy} onClick={() => handleAttestationAction('reject', att)}>✕ Reject</button>
                                 </>
                               )}
                               {att.status === 'under_review' && (
-                                <button className="btn btn-ghost btn-sm text-blue-600" onClick={() => handleAttestationAction('verify', att)}>Complete Review</button>
+                                <button className={`btn btn-ghost btn-sm text-blue-600 ${actionBusy ? 'opacity-60 cursor-not-allowed' : ''}`} disabled={actionBusy} onClick={() => handleAttestationAction('verify', att)}>Complete Review</button>
                               )}
                             </div>
                           </td>
@@ -349,9 +373,9 @@ export function VerifierDashboardPage() {
                         </td>
                         <td className="p-3">
                           <div className="flex gap-1">
-                            <button className="btn btn-ghost btn-sm">👁️ View</button>
-                            {issue.status === 'open' && <button className="btn btn-ghost btn-sm text-blue-600">▶ Start</button>}
-                            {issue.status === 'in_progress' && <button className="btn btn-ghost btn-sm text-green-600">✓ Resolve</button>}
+                            <button className="btn btn-ghost btn-sm" disabled title="Issue detail view is not backed by a backend endpoint">👁️ View</button>
+                            {issue.status === 'open' && <button className="btn btn-ghost btn-sm text-blue-600" disabled title="Starting issue resolution is not backed by a backend endpoint">▶ Start</button>}
+                            {issue.status === 'in_progress' && <button className="btn btn-ghost btn-sm text-green-600" disabled title="Resolving issues is not backed by a backend endpoint">✓ Resolve</button>}
                           </div>
                         </td>
                       </tr>
@@ -403,7 +427,7 @@ export function VerifierDashboardPage() {
                     </div>
                     <span className="text-3xl">{report.icon}</span>
                   </div>
-                  <button className="btn btn-primary mt-4 w-full">{report.action}</button>
+                  <button className="btn btn-primary mt-4 w-full" disabled title={`The ${report.action.toLowerCase()} action is not backed by a backend endpoint`}>{report.action}</button>
                 </div>
               ))}
             </StaggeredList>
@@ -467,15 +491,15 @@ export function VerifierDashboardPage() {
                   <div className="pt-4 border-t border-border flex gap-3 justify-end">
                     {selectedAttestation.status === 'pending' && (
                       <>
-                        <button className="btn btn-secondary" onClick={() => handleAttestationAction('request_more', selectedAttestation)}>💬 Request Info</button>
-                        <button className="btn btn-secondary text-red-600 border-red-600 hover:bg-red-50" onClick={() => handleAttestationAction('reject', selectedAttestation)}>✕ Reject</button>
-                        <button className="btn btn-primary" onClick={() => handleAttestationAction('verify', selectedAttestation)}>✓ Verify & Approve</button>
+                        <button className="btn btn-secondary" disabled title="Requesting more info is not backed by a backend endpoint" onClick={() => handleAttestationAction('request_more', selectedAttestation)}>💬 Request Info</button>
+                        <button className={`btn btn-secondary text-red-600 border-red-600 hover:bg-red-50 ${actionBusy ? 'opacity-60 cursor-not-allowed' : ''}`} disabled={actionBusy} onClick={() => handleAttestationAction('reject', selectedAttestation)}>✕ Reject</button>
+                        <button className={`btn btn-primary ${actionBusy ? 'opacity-60 cursor-not-allowed' : ''}`} disabled={actionBusy} onClick={() => handleAttestationAction('verify', selectedAttestation)}>{actionBusy ? 'Verifying...' : '✓ Verify & Approve'}</button>
                       </>
                     )}
                     {selectedAttestation.status === 'under_review' && (
                       <>
-                        <button className="btn btn-secondary" onClick={() => handleAttestationAction('request_more', selectedAttestation)}>💬 Request Info</button>
-                        <button className="btn btn-primary" onClick={() => handleAttestationAction('verify', selectedAttestation)}>✓ Complete Review</button>
+                        <button className="btn btn-secondary" disabled title="Requesting more info is not backed by a backend endpoint" onClick={() => handleAttestationAction('request_more', selectedAttestation)}>💬 Request Info</button>
+                        <button className={`btn btn-primary ${actionBusy ? 'opacity-60 cursor-not-allowed' : ''}`} disabled={actionBusy} onClick={() => handleAttestationAction('verify', selectedAttestation)}>{actionBusy ? 'Verifying...' : '✓ Complete Review'}</button>
                       </>
                     )}
                     {(selectedAttestation.status === 'verified' || selectedAttestation.status === 'rejected') && (

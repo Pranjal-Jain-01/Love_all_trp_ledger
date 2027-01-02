@@ -1,21 +1,40 @@
 // Services Index
 // Central export for all frontend services
 
-export { apiClient, ApiError } from './api';
-export { authService } from './auth/auth.service';
-export { organisationService } from './organisation/organisation.service';
-export { documentService } from './document/document.service';
-export { contributionService } from './contribution/contribution.service';
-export { programmeService } from './programme/programme.service';
-export { assignmentService } from './assignment/assignment.service';
-export { activityService } from './activity/activity.service';
-export { attestationService } from './attestation/attestation.service';
-export { disbursementService } from './disbursement/disbursement.service';
-export { complianceService } from './compliance/compliance.service';
-export { ledgerService } from './ledger/ledger.service';
-export { publicService } from './public/public.service';
+// Import API client and services
+import { apiClient, ApiError } from './api';
+import { authService } from './auth/auth.service';
+import { organisationService } from './organisation/organisation.service';
+import { documentService } from './document/document.service';
+import { contributionService } from './contribution/contribution.service';
+import { programmeService } from './programme/programme.service';
+import { assignmentService } from './assignment/assignment.service';
+import { activityService } from './activity/activity.service';
+import { attestationService } from './attestation/attestation.service';
+import { disbursementService } from './disbursement/disbursement.service';
+import { complianceService } from './compliance/compliance.service';
+import { ledgerService } from './ledger/ledger.service';
+import { publicService } from './public/public.service';
 
-// Combined service object for easy access
+// Export individual services
+export {
+  apiClient,
+  ApiError,
+  authService,
+  organisationService,
+  documentService,
+  contributionService,
+  programmeService,
+  assignmentService,
+  activityService,
+  attestationService,
+  disbursementService,
+  complianceService,
+  ledgerService,
+  publicService,
+};
+
+// Combined service object
 export const services = {
   api: { apiClient, ApiError },
   auth: { authService },

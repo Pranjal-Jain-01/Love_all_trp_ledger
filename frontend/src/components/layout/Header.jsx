@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, Fragment } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 // Header component with breadcrumb, search, notifications, user menu
 export function Header({
@@ -13,6 +14,51 @@ export function Header({
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const profileMenuRef = useRef(null);
   const profileBtnRef = useRef(null);
+  const { isAdmin, logout } = useAuth();
+
+  // Render a single profile dropdown item. Sign-out (href "/") uses AuthContext-owned
+  // logout instead of navigating to the login route directly.
+  const renderProfileItem = (item, key) => {
+    if (item.href === '/') {
+      return (
+        <button
+          key={key}
+          type="button"
+          className="block px-gutter-md py-2 font-body text-body-sm text-error hover:bg-error-container/40 border-t border-outline-variant text-left w-full text-align-left"
+          onClick={() => {
+            logout();
+            setShowProfileMenu(false);
+          }}
+        >
+          {item.label}
+        </button>
+      );
+    }
+    return (
+      <NavLink
+        key={key}
+        to={item.href}
+        className="block px-gutter-md py-2 font-body text-body-sm text-umber hover:bg-surface-container-low"
+        onClick={() => setShowProfileMenu(false)}
+      >
+        {item.label}
+      </NavLink>
+    );
+  };
+
+  // Role-appropriate default profile items. Admin-only links are hidden from
+  // non-admin roles; sign-out always uses AuthContext-owned logout.
+  const defaultProfileItems = [
+    ...(isAdmin
+      ? [
+          { href: '/admin-org-profile', label: 'Organisation Profile' },
+          { href: '/admin-settings', label: 'Platform Settings' },
+        ]
+      : []),
+    { href: '/', label: 'Sign Out' },
+  ];
+
+  const profileItems = children?.length ? children : defaultProfileItems;
 
   // Close profile menu when clicking outside
   useEffect(() => {
@@ -119,41 +165,7 @@ export function Header({
             className="absolute right-0 mt-2 w-48 bg-surface-container-lowest border border-outline-variant rounded-md shadow-md py-1 z-30"
             role="menu"
           >
-            {children?.map((child, index) => (
-              <NavLink
-                key={index}
-                to={child.href}
-                className="block px-gutter-md py-2 font-body text-body-sm text-umber hover:bg-surface-container-low"
-                onClick={() => setShowProfileMenu(false)}
-              >
-                {child.label}
-              </NavLink>
-            ))}
-            {!children && (
-              <>
-                <NavLink
-                  to="/admin-org-profile"
-                  className="block px-gutter-md py-2 font-body text-body-sm text-umber hover:bg-surface-container-low"
-                  onClick={() => setShowProfileMenu(false)}
-                >
-                  Organisation Profile
-                </NavLink>
-                <NavLink
-                  to="/admin-settings"
-                  className="block px-gutter-md py-2 font-body text-body-sm text-umber hover:bg-surface-container-low"
-                  onClick={() => setShowProfileMenu(false)}
-                >
-                  Platform Settings
-                </NavLink>
-                <NavLink
-                  to="/"
-                  className="block px-gutter-md py-2 font-body text-body-sm text-error hover:bg-error-container/40 border-t border-outline-variant"
-                  onClick={() => setShowProfileMenu(false)}
-                >
-                  Sign Out
-                </NavLink>
-              </>
-            )}
+            {profileItems?.map((item, index) => renderProfileItem(item, index))}
           </div>
         </div>
       </div>
